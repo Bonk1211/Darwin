@@ -41,6 +41,12 @@
   & .workspace-counts dt { font-size: 12px; color: var(--muted); }
   & .workspace-counts dd { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
   & .view-bar { justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--inset); margin-bottom: 20px; flex-wrap: wrap; }
+  & .view-bar .island-generation {
+    margin-inline-start: auto; max-width: 100%; min-width: 0; padding: 4px 0;
+    flex-wrap: nowrap; justify-content: flex-end; gap: 8px;
+  }
+  & .island-generation label { margin: 0; white-space: nowrap; }
+  & .island-generation select { width: 22ch; min-width: 0; font-size: 13px; }
   & .workspace-views { display: flex; gap: 4px; flex-wrap: wrap; }
   & .workspace-views button {
     color: var(--muted); background: transparent; border: 0; border-bottom: 2px solid transparent;

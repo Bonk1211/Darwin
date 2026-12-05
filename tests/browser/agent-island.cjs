@@ -76,7 +76,7 @@ async function run() {
     assert.equal(await page.getByRole('tab', { name: 'Evidence', exact: true }).getAttribute('aria-selected'), 'true');
     await page.getByRole('tab', { name: 'Agent Island', exact: true }).click();
     await page.locator('#generation-select').selectOption('gen_initial');
-    assert.equal(await page.locator('.island-generation > span').count(), 0);
+    assert.equal(await page.locator('.view-bar').getByLabel('Inspect generation').inputValue(), 'gen_initial');
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     assert.equal(await page.locator('#generation-select').inputValue(), 'gen_initial');
     await page.getByRole('tab', { name: 'Agent Island', exact: true }).click();

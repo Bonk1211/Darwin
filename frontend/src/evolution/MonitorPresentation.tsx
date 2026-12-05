@@ -47,14 +47,13 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
           changeView(options[index]);
           document.getElementById(panel + index)?.focus();
         }}>{name}</button>)}
-    </div></div>
+    </div>
+      {dataMode !== 'local' && <div className="island-generation"><GenerationPicker /></div>}
+    </div>
     {(!standalone || scriptedDirector) && <div className="island-context">
       {!standalone && <span role="status">{dataMode === 'local' ? 'No Game Master connected.' : connection}</span>}
       {scriptedDirector && <span className="pill">Scripted director</span>}
       {!standalone && <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>}
-    </div>}
-    {dataMode !== 'local' && <div className="island-generation"><div><GenerationPicker /></div>
-      {!selectedGenerationId && <span>Following latest generation</span>}
     </div>}
     <div role="tabpanel" id={panel} aria-labelledby={panel + options.indexOf(view)}>
     <div hidden={view !== 'Agent Island'}>
