@@ -10,23 +10,30 @@ import { SessionEventLog } from './SessionEventLog';
 import { RouteComparison } from './RouteComparison';
 import { MonitorPresentation, type MonitorView } from './MonitorPresentation';
 import { MonitorSceneProvider } from './monitorScenes';
+import bridge from './portraits/bridge.webp';
+import dragon from './portraits/dragon.webp';
+import closedGate from './portraits/gate-closed.webp';
+import openGate from './portraits/gate-open.webp';
+import player from './portraits/player.webp';
+import seal from './portraits/seal.webp';
+import sideRoute from './portraits/side-route.webp';
 
-const factLabels: Record<FactKey, string> = {
-  'dragon.alive': 'Dragon alive',
-  'dragon.can_hear': 'Dragon can hear',
-  'dragon.distracted': 'Dragon distracted',
-  'dragon.alert': 'Dragon alert',
-  'gate.open': 'Gate open',
-  'seal.owner': 'Seal held by',
-  'route.side_entered': 'Side route entered',
-  'bridge.active': 'Bridge active',
-  'player.region': 'Player region',
+const factCards: Record<FactKey, { label: string; portrait: string }> = {
+  'dragon.alive': { label: 'Dragon alive', portrait: dragon },
+  'dragon.can_hear': { label: 'Dragon can hear', portrait: dragon },
+  'dragon.distracted': { label: 'Dragon distracted', portrait: dragon },
+  'dragon.alert': { label: 'Dragon alert', portrait: dragon },
+  'gate.open': { label: 'Gate open', portrait: closedGate },
+  'seal.owner': { label: 'Seal held by', portrait: seal },
+  'route.side_entered': { label: 'Side route entered', portrait: sideRoute },
+  'bridge.active': { label: 'Bridge active', portrait: bridge },
+  'player.region': { label: 'Player region', portrait: player },
 };
 
 function formatFact(value: boolean | number | string) {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'number') return String(value);
-  return value.charAt(0).toUpperCase() + value.slice(1);
+  return (value.charAt(0).toUpperCase() + value.slice(1)).replaceAll('_', ' ');
 }
 
 function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
@@ -113,13 +120,14 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
         {consequences.length > 0 ? <SessionEventLog events={consequences} label="World event log" /> : <p className="muted">No linked world event.</p>}
         {factKeys.length > 0 && <>
           <h4>{generation ? `State used for planning · revision ${generation.source_revision}` : `Current state · revision ${snapshot?.revision}`}</h4>
-          <dl className="monitor-facts">{factKeys.map((key) => {
+          <dl className="planning-facts">{factKeys.map((key) => {
             const value = facts[key];
             const current = snapshot?.facts[key];
             const changed = generation && snapshot && snapshot.revision >= generation.source_revision &&
               current !== undefined && current !== value;
+            const { label, portrait } = factCards[key];
             return <div key={key}>
-              <dt>{factLabels[key]}</dt>
+              <dt><img src={key === 'gate.open' && value === true ? openGate : portrait} alt="" width="120" height="78" />{label}</dt>
               <dd>{value === undefined ? 'Not recorded in planning facts' : formatFact(value)}
                 {changed && <small className="monitor-reference">Now {formatFact(current)} · revision {snapshot.revision}</small>}
               </dd>
