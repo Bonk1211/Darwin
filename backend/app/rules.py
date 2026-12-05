@@ -75,6 +75,15 @@ MS_ROUTE_SIDE_ENTERED = 'ms_route_side_entered'
 MS_BRIDGE_ACTIVATED = 'ms_bridge_activated'
 
 
+def seal_bypassed_guard(state: WorldState) -> bool:
+    """Use the route and dragon state at pickup, even if the player rang the bell later."""
+    milestones = state.recorded_milestone_ids
+    if MS_SEAL_COLLECTED not in milestones:
+        return False
+    before_pickup = milestones[:milestones.index(MS_SEAL_COLLECTED)]
+    return MS_ROUTE_SIDE_ENTERED in before_pickup and MS_DRAGON_DISTRACTED not in before_pickup
+
+
 def ms_region_entered(region_id: str) -> str:
     """Only first entry into a reserved (bridge-activated) region is a milestone."""
     return _bounded_id(f'ms_region_{region_id}')

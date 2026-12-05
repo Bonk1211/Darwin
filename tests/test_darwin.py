@@ -359,6 +359,52 @@ def test_ties_break_by_preparation_units_then_original_order():
         assert [r.candidate_id for r in rank(order, validations, neutral)] == [c.candidate_id for c in order]
 
 
+def test_seal_bypass_favors_a_valid_new_scene_only_for_the_replan():
+    state = seal_owned()
+    distract = plan('distract', mechanic_tags=['sound_distraction'], interactions=[RING],
+                    objective={'objective_id': 'distract_guard', 'description': 'Ring the existing bell',
+                               'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': 'ring_bell_1'}}]},
+                    intent_matches=['no_harm'])
+    bridge = bridge_plan(intent_matches=[])
+    cands = [distract, bridge]
+    bypass = make_context(state, seal_bypass=True)
+    validations = validate_all(cands, state, bypass)
+    assert all(v.eligible for v in validations)
+    result = select(cands, validations, bypass)
+    assert result.selected_candidate_id == bridge.candidate_id
+    assert 'bypass favors a new playable scene' in result.reason
+    assert [r.preparation_units for r in result.ranking] == [2, 0]
+
+    # The seal is still owned on future generations, but the route preference is spent.
+    assert select(cands, validations, make_context(state)).selected_candidate_id == distract.candidate_id
+    # An explicit preference remains ahead of the route tie-breaker.
+    stated = make_context(state, seal_bypass=True, stated_intents=[StatedIntent('ev_1', frozenset({'no_harm'}), 7, False)])
+    assert select(cands, validations, stated).selected_candidate_id == distract.candidate_id
+    # Generating geometry cannot rescue an unplayable proposal.
+    bad_bridge = bridge_plan(scene_spec={**BRIDGE_SPEC, 'dimensions_m': (4.0, 0.4, 3.0)})
+    cands = [distract, bad_bridge]
+    result = select(cands, validate_all(cands, state, bypass), bypass)
+    assert result.selected_candidate_id == distract.candidate_id and SCENE_SPEC_FIT in result.reason
+
+
+@pytest.mark.parametrize(('ring_id', 'winner'), [('ring_bell_1', 'cand_bridge'), ('ring_bell_2', 'cand_new_bell')])
+def test_bypass_credits_a_generated_bell_only_when_its_own_ring_advances_the_objective(ring_id, winner):
+    state = seal_owned()
+    bell = new_bell((2.5, 0.0, 1.5))
+    bell = CandidatePlan.model_validate({
+        **bell.model_dump(), 'mechanic_tags': ['sound_distraction'], 'preconditions': [], 'intent_matches': [],
+        'interactions': [RING], 'objective': {'objective_id': 'distract', 'description': 'Ring the bell',
+            'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': ring_id}}]},
+    })
+    cands = [bell, bridge_plan()]
+    context = make_context(state, seal_bypass=True)
+    validations = validate_all(cands, state, context)
+    assert all(v.eligible for v in validations)
+    result = select(cands, validations, context)
+    assert result.selected_candidate_id == winner
+    assert ('bypass favors a new playable scene' in result.reason) == (winner == 'cand_bridge')
+
+
 def test_no_goal_or_intent_gives_neutral_scores():
     state = base_state()
     neutral = ctx(state, objective=False)

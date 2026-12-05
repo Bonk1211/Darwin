@@ -79,6 +79,12 @@ def selected(record: GenerationRecord) -> CandidatePlan | None:
     return next((c for c in record.candidates if c.candidate_id == record.selection.selected_candidate_id), None)
 
 
+def seal_bypass_reason(record: GenerationRecord, state: WorldState) -> str | None:
+    if record.inherited_facts.get('seal.owner') != state.player_id and rules.seal_bypassed_guard(state):
+        return f'{state.player_id} took {SEAL_ID} through the side passage with the dragon undistracted, bypassing the previous plan.'
+    return None
+
+
 def plan_interactions(plan: CandidatePlan) -> list:
     seen, out = set(), []
     for interaction in [*plan.interactions, *(i for e in plan.entities for i in e.interactions)]:
@@ -220,6 +226,8 @@ class Engine:
                     if task['status'] in ('running', 'pending'): task['status'] = 'cancelled'
                 infos.append(await self._commit(sid, state, None, [], now, reason='recovery', kv=[(f'agent_run:{record.generation_id}', trace)]))
             if record.status not in ('planning', 'selecting'):
+                if record.status == 'awaiting_client' and (reason := seal_bypass_reason(record, state)):
+                    infos.append(await self._supersede(sid, state, now, record, reason))
                 continue
             drafts = [ev_gen('system.error', record.generation_id, code='INTERRUPTED',
                              message=f'The server restarted while generation {record.generation_id} was {record.status}; '
@@ -283,8 +291,9 @@ class Engine:
         elif goals:
             kind, extra = 'goal', [goals[-1].source_event_id]
         elif meaningful:
-            if self._live_active(state, gens):
-                return None  # the active continuation still owns the unfinished objective
+            bypass = any(m.milestone_id == rules.MS_SEAL_COLLECTED for m in meaningful) and rules.seal_bypassed_guard(state)
+            if self._live_active(state, gens) and not bypass:
+                return None
             kind, extra = 'milestone', []
         elif not gens:
             kind, extra = 'session_start', []
@@ -404,6 +413,16 @@ class Engine:
         trigger = await self._request(sid, state, gens)
         if trigger is None:
             return None, []
+        seal_bypass = (trigger.kind == 'milestone' and rules.MS_SEAL_COLLECTED in trigger.milestone_ids
+                       and rules.seal_bypassed_guard(state))
+        infos = []
+        if seal_bypass:
+            for prior in gens:
+                if prior.status == 'active' and (reason := seal_bypass_reason(prior, state)):
+                    infos.append(await self._supersede(sid, state, now, prior, reason))
+                    state = infos[-1].state
+            if infos:
+                gens = await self.store.list_generations(sid)
         await self.store.save_pending_trigger(sid, None)
         gen_id = self.rt.ids('gen')
         record = GenerationRecord(
@@ -414,10 +433,10 @@ class Engine:
             selection=None, status='planning', superseded_reason=None, outcome_event_ids=[], scene_id=None)
         info = await self._commit(sid, state, None, [ev_gen('generation.started', gen_id, generation_id=gen_id)], now, generations=[record])
         ctx = build_context(state, trigger=trigger, recent_outcomes=await self.store.recent_events(sid, ('outcome.committed',), 20),
-                            superseded_summaries=self._superseded_summaries(gens))
-        sel_ctx = darwin.make_context(state, scene_limits=self.limits())
+                            superseded_summaries=self._superseded_summaries(gens), seal_bypass=seal_bypass)
+        sel_ctx = darwin.make_context(state, scene_limits=self.limits(), seal_bypass=seal_bypass)
         logger.info('generation.started session=%s generation=%s trigger=%s', sid, gen_id, trigger.kind)
-        return (gen_id, state, ctx, sel_ctx), [info]
+        return (gen_id, state, ctx, sel_ctx), [*infos, info]
 
     async def _fail(self, sid: str, gen_id: str, code: str, message: str, state: WorldState, now: datetime):
         record = await self.store.get_generation(sid, gen_id)
@@ -458,7 +477,8 @@ class Engine:
         state = await self.store.load_state(sid)
         record = await self.store.get_generation(sid, gen_id)
         plan = selected(record)
-        reason = darwin.supersession_reason(plan, state, darwin.make_context(state, scene_limits=self.limits()))
+        reason = (darwin.supersession_reason(plan, state, darwin.make_context(state, scene_limits=self.limits()))
+                  or seal_bypass_reason(record, state))
         if reason is not None:
             return [await self._supersede(sid, state, now, record, self._explain(record, state, reason))]
         if plan.scene_spec is None:
@@ -611,17 +631,21 @@ class Engine:
 
     async def _supersede(self, sid: str, state: WorldState, now: datetime, record: GenerationRecord, reason: str, *,
                    lead: list[EventDraft] = (), **kw):
-        """Mark a generation superseded with a concrete reason, retire its pending scenes and cancel its
-        undelivered dialogue. Event-only: committed world content is never touched."""
+        """Retire pending work and withdraw the objective if this generation still owns it."""
         reason = clip(reason)
         job = self._team_jobs.get((sid, record.generation_id))
         if job is not None: job.signal_cancel()
         status = await self._dialogue_status(sid, record)
         drafts = [*lead, ev_gen('generation.superseded', record.generation_id, record.scene_id, generation_id=record.generation_id, reason=reason)]
         scenes = [scene_copy(scene, status='superseded') for scene in await self._open_scenes(sid, record.generation_id)]
-        drafts += self._cancel_lines(record, selected(record), status)
+        plan = selected(record)
+        drafts += self._cancel_lines(record, plan, status)
+        new_state = None
+        if record.status == 'active' and plan and state.active_objective == plan.objective:
+            new_state = state.model_copy(update={'active_objective': None, 'revision': state.revision + 1})
+            drafts.append(EventDraft('world.changed', {'revision': new_state.revision}))
         logger.info('generation.superseded session=%s generation=%s', sid, record.generation_id)
-        return await self._commit(sid, state, None, drafts, now, scenes=scenes,
+        return await self._commit(sid, state, new_state, drafts, now, scenes=scenes,
                             generations=[gen_write(rec(record, status='superseded', superseded_reason=reason), drafts)],
                             kv=[(f'dialogue:{record.generation_id}', status)], **kw)
 
@@ -634,6 +658,8 @@ class Engine:
         state = await self.store.load_state(sid)
         if record.branch_id != state.branch_id:
             return None, f'Generation {record.generation_id} belongs to branch {record.branch_id}, but the world is on {state.branch_id}.'
+        if reason := seal_bypass_reason(record, state):
+            return None, reason
         failed = [ch for ch in darwin.check_still_valid(plan, state, darwin.make_context(state, scene_limits=self.limits())) if not ch.passed]
         if failed:
             return None, self._explain(record, state, f'{plan.candidate_id} is obsolete: ' + ' '.join(ch.detail for ch in failed))
@@ -673,7 +699,7 @@ class Engine:
         ctx = darwin.make_context(state, scene_limits=self.limits())
         for record in gens:
             if record.status in CHECKED_STATUSES and record.selection is not None:
-                reason = darwin.supersession_reason(selected(record), state, ctx)
+                reason = darwin.supersession_reason(selected(record), state, ctx) or seal_bypass_reason(record, state)
                 if reason is not None:
                     infos.append(await self._supersede(sid, state, now, record, self._explain(record, state, reason)))
         completed_events = {e.payload.objective_id: e.event_id for e in info.events if e.type == 'objective.completed'}

@@ -229,6 +229,33 @@ def test_set_goal_is_an_explicit_trigger_and_is_consumed_once(make):
     assert created['revision'] == 0 and len(gens(api)) == 2
 
 
+def test_seal_bypass_replaces_unfinished_bell_objective_once(make):
+    distract = {**d.prepared_bell(), 'mechanic_tags': ['sound_distraction'], 'interactions': [d.RING],
+                'objective': {'objective_id': 'distract_guard', 'description': 'Ring the old bell',
+                              'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': 'ring_bell_1'}}]}}
+    api = make([d.draft(distract, d.bridge_to_seal())])
+    api.create()
+    api.drain()
+    assert api.snapshot()['active_objective']['objective_id'] == 'distract_guard'
+    side_route_seal(api)
+    api.drain()
+    opening, fresh = gens(api)
+    assert opening.status == 'superseded' and 'undistracted' in opening.superseded_reason
+    assert fresh.parent_generation_id == opening.generation_id
+    assert fresh.trigger.kind == 'milestone' and 'ms_seal_collected' in fresh.trigger.milestone_ids
+    assert not any(e['payload']['objective_id'] == 'distract_guard' for e in of_type(api, 'objective.completed'))
+    assert len(api.director.calls) == 2
+    opening_ctx, fresh_ctx = [ctx for ctx, _ in api.director.calls]
+    assert not opening_ctx.seal_bypass and fresh_ctx.seal_bypass
+    assert fresh_ctx.active_objective is None and fresh_ctx.stated_intents == []
+    assert fresh_ctx.superseded_plans[-1].generation_id == opening.generation_id
+    assert fresh.status == 'awaiting_client'
+    assert api.interact(SEAL_ID, PICKUP_SEAL, approach=False)['status'] == 'rejected'
+    api.snapshot()
+    api.drain()
+    assert len(api.director.calls) == 2
+
+
 # ---------------------------------------------------------------------------- supersession and coalescing
 
 def test_seal_via_side_route_supersedes_pending_scene_and_late_ready_never_activates(make):
@@ -250,6 +277,26 @@ def test_seal_via_side_route_supersedes_pending_scene_and_late_ready_never_activ
     assert first.superseded_reason in late.json()['rejection']['message']
     assert all(e['payload']['generation_id'] != first.generation_id for e in of_type(api, 'scene.activated'))
     assert api.snapshot()['facts']['bridge.active'] is False
+
+
+@pytest.mark.parametrize('ring_first', [False, True])
+def test_only_an_undistracted_seal_bypass_replaces_compatible_pending_scene(make, ring_first):
+    api = make([d.draft(d.bridge_far(), d.bridge_to_seal())])
+    api.create()
+    api.drain()
+    [pending] = scenes(api, 'awaiting_client')
+    if ring_first:
+        api.interact('bell_1', 'ring_bell_1')
+        api.settle()
+    side_route_seal(api)
+    api.drain()
+    if ring_first:
+        assert len(gens(api)) == 1 and scene(api, pending.recipe.scene_id).status == 'awaiting_client'
+    else:
+        old, fresh = gens(api)
+        assert old.status == 'superseded' and 'undistracted' in old.superseded_reason
+        assert fresh.trigger.kind == 'milestone' and 'ms_seal_collected' in fresh.trigger.milestone_ids
+        assert load(api, pending).json()['status'] == 'rejected'
 
 
 def test_triggers_during_planning_coalesce_into_one_fresh_generation(make):
