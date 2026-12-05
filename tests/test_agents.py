@@ -1,0 +1,64 @@
+import pytest
+from pydantic import ValidationError
+from app.agents import BriefBatch, BuildBatch, NarrativeBatch, assemble
+from test_director import seal_owned_ctx
+from app.director import rehearsal_drafts
+
+
+def split_draft():
+    draft=rehearsal_drafts(seal_owned_ctx())
+    briefs=[]; builds=[]
+    for key,c in zip(('a','b'),draft.candidates):
+        d=c.model_dump()
+        entities=d.pop('entities'); nav=d.pop('navigation_patch'); scene=d.pop('scene_spec'); d.pop('dialogue')
+        d.update(key=key, geometry={'template':scene['template'],'socket_id':seal_owned_ctx().sockets[0].socket_id,'entity_id':entities[0]['entity_id']} if scene else None, narrative=None)
+        briefs.append(d)
+        if scene: builds.append(dict(key=key,entities=entities,navigation_patch=nav,scene_spec=scene))
+    return BriefBatch(candidates=briefs), BuildBatch(items=builds)
+
+
+def test_assembly_preserves_director_objectives():
+    briefs,built=split_draft()
+    result=assemble(briefs,built)
+    assert result.candidates[0].objective==briefs.candidates[0].objective
+    assert result.candidates[0].dialogue==[]
+    assert result.candidates[0].scene_spec==built.items[0].scene_spec
+
+
+@pytest.mark.parametrize('kind',['missing','extra','duplicate'])
+def test_builder_key_mismatch_rejected(kind):
+    briefs,built=split_draft()
+    items=list(built.items)
+    if kind=='missing': items=[]
+    if kind=='extra': items.append(items[0].model_copy(update={'key':'b'}))
+    if kind=='duplicate': items.append(items[0])
+    with pytest.raises(ValueError): assemble(briefs,BuildBatch(items=items))
+
+
+def test_authored_reuse_needs_no_build():
+    briefs,built=split_draft()
+    reused=assemble(briefs,built).candidates[1]
+    assert reused.entities==[] and reused.scene_spec is None
+    assert reused.navigation_patch.activate_region_ids==[]
+
+
+def test_two_mechanisms_still_required():
+    briefs,_=split_draft()
+    data=briefs.model_dump()
+    data['candidates'][1]['mechanic_tags']=data['candidates'][0]['mechanic_tags']
+    with pytest.raises(ValueError): BriefBatch.model_validate(data)
+
+
+@pytest.mark.parametrize('lines',[ [{'speaker_id':'dragon_1','text':'x'*201,'requires':[]}], [{'speaker_id':'dragon_1','text':'hi','requires':[]}]*3])
+def test_narrative_cannot_change_gameplay(lines):
+    with pytest.raises(ValidationError): NarrativeBatch(items=[{'key':'a','lines':lines}])
+    with pytest.raises(ValidationError): NarrativeBatch(items=[],objective={})
+
+
+def test_agent_evidence_roundtrip():
+    from app.contracts import AgentRunRecord, AgentTaskRecord
+    task=AgentTaskRecord(task_id='t1',role='director',attempt=1,status='succeeded',requested_model='openai/test',duration_ms=1.0)
+    record=AgentRunRecord(generation_id='g1',branch_id='b1',source_revision=0,tasks=[task])
+    assert AgentRunRecord.model_validate_json(record.model_dump_json())==record
+    with pytest.raises(ValidationError): task.model_validate({**task.model_dump(),'duration_ms':float('nan')})
+    with pytest.raises(ValidationError): record.model_validate({**record.model_dump(),'tasks':[task]*17})
