@@ -50,11 +50,13 @@ async (page) => {
       return route.fulfill({ json: snapshot });
     });
     const panel = p.getByRole('region', { name: 'Scene preparation and activation' });
+    const connectionStatus = p.locator('.island-context').getByRole('status');
     async function open() {
       const start = requests.length;
       await p.goto('http://127.0.0.1:5174/?session=session_mock');
+      await p.getByRole('button', { name: 'Activity View', exact: true }).click();
       await p.getByRole('button', { name: 'Build tools', exact: true }).click();
-      await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+      await connectionStatus.filter({ hasText: 'Connection: connected.' }).waitFor();
       return start;
     }
     function setStatus(status) {
@@ -91,8 +93,8 @@ async (page) => {
     const requestsBeforeRecovery = requests.length;
     failRequest = false;
     await p.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await p.getByRole('status').filter({ hasText: 'Connection: offline.' }).waitFor();
-    await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+    await connectionStatus.filter({ hasText: 'Connection: offline.' }).waitFor();
+    await connectionStatus.filter({ hasText: 'Connection: connected.' }).waitFor();
     await panel.getByText('Persisted scene recipe', { exact: true }).waitFor();
     check(snapshot.last_event_id === cursorBeforeRecovery, 'Recovery changed the test cursor');
     check(requests.slice(requestsBeforeRecovery).some(request => request.url.endsWith('/scenes/' + scene.recipe.scene_id)),
