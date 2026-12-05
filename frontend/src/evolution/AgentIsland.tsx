@@ -55,11 +55,24 @@ export function AgentIsland({ state, presence, active, idleMotion, onActivity }:
               <IslandScene state={state} presence={presence} selected={selected} reduced={reduced} idleMotion={idleMotion} onSelect={inspect} onHover={setHovered} onLabels={setLabels} onFailure={fail} />
             </Canvas>
           </IslandBoundary>}
-          {!failed && labels.filter(label => label.id === selected || label.id === hovered).map(label => <span key={label.id} className={`island-map-label ${selected === label.id ? 'is-selected' : ''}`}
+          {!failed && labels.filter(label => label.id === 'gateway' && (label.id === selected || label.id === hovered)).map(label => <span key={label.id} className="island-map-label"
             style={{ left: `${label.x}%`, top: `${label.y}%` }}>{roleInfo[label.id].name}</span>)}
           {failed && <div className="island-fallback" role="alert"><p>The 3D island is unavailable. Recorded role details remain accessible below.</p><button onClick={onActivity}>Open Overview</button></div>}
           <div className="island-map-legend">Router → Director → World Builder → Validator → Gateway<br />Narrator writes guidance in parallel</div>
         </div>
+          <div className="island-bubbles" aria-label="Agent output bubbles">
+            {state.roles.filter(label => label.id !== 'gateway').map(label => {
+              const agent = state.roles.find(item => item.id === label.id)!;
+              return <button key={label.id} type="button" className={`island-bubble status-${agent.status}`}
+                data-agent-bubble={label.id} aria-label={`Inspect ${roleInfo[label.id].name} output`}
+                aria-pressed={selected === label.id} onClick={() => inspect(label.id)}
+                >
+                <strong>{roleInfo[label.id].name} <StatusIcon status={agent.status} /></strong>
+                <small>{state.live ? statusInfo[agent.status].label : 'Recorded · ' + statusInfo[agent.status].label}</small>
+                <span>{agent.errors.at(-1) ?? (agent.evidence.join('\n') || agent.stage)}</span>
+              </button>;
+            })}
+          </div>
         <div className="island-role-buttons" aria-label="Inspect pipeline roles">
           {roleIds.map(id => {
             const r = state.roles.find(item => item.id === id)!;

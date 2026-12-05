@@ -85,3 +85,17 @@
 @container monitor (max-width: 620px) {
   .monitor-presentation .view-bar .workspace-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 }
+
+/* Keep streaming output outside the canvas so it cannot obscure the island. */
+.island-bubbles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 16px; background: #1c2b24; }
+.island-bubble { min-width: 0; height: 140px; padding: 12px; border: 1px solid #81977a; border-radius: 14px; background: #172820; text-align: left; }
+.island-bubble[aria-pressed="true"] { border-color: #ffe7b0; }
+.island-bubble strong { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; }
+.island-bubble small { display: block; font-size: 12px; margin: 4px 0; }
+.island-bubble > span { display: block; max-height: 66px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #edf0df; font-size: 13px; line-height: 1.5; }
+@container monitor (max-width: 620px) {
+  .island-bubbles { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
+}
+@container monitor (max-width: 360px) {
+  .island-bubbles { grid-template-columns: minmax(0, 1fr); }
+}

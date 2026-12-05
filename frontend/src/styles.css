@@ -83,7 +83,7 @@ input { min-width: 0; width: 100%; background: #101813; color: #e0e9dd; border: 
 .local-surface:focus-visible { outline: 3px solid #dceca9; outline-offset: -4px; }
 .local-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.game-page { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: clip; }
+.game-page { max-width: none; padding: 12px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: clip; }
 .game-page > :not(.workspace) { flex-shrink: 0; }
 .game-page .workspace { flex: 1; min-height: 0; display: grid; gap: 16px; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .game-page .workspace:is(.mode-demo, .game-with-sidebar) { grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); }
@@ -173,3 +173,6 @@ input { min-width: 0; width: 100%; background: #101813; color: #e0e9dd; border: 
 .game-page select { max-width: 100%; padding: 8px; border: 1px solid #415749; border-radius: 4px; background: #18241f; color: #dfebda; }
 :where(button, input, select, summary, a, [tabindex]):focus-visible { outline: 2px solid #dceca9; outline-offset: 3px; }
 @media (pointer: coarse) { button, input, select, summary { min-height: 44px; } summary { align-content: center; } }
+
+.game-page:fullscreen { background: #101616; }
+.game-page .game-sidebar[hidden] { display: none; }

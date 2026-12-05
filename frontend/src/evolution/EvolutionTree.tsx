@@ -47,7 +47,7 @@ export function EvolutionTree({ inspectProposal }: Props) {
           {edges.map(({from, to}, i) => {
             const ax = x(from.depth), bx = x(to.depth), ay = y(from.row), by = y(to.row);
             const bend = (ax + bx) / 2;
-            return <path key={i} className={to.item.kind === 'Proposal' ? 'proposal-wire' : ''}
+            return <path key={i} className={to.item.kind === 'Proposal' && to.item.mark !== 'chosen' ? 'proposal-wire' : ''}
               d={`M ${ax} ${ay} C ${bend} ${ay}, ${bend} ${by}, ${bx} ${by}`} />;
           })}
         </svg>}
@@ -63,6 +63,6 @@ export function EvolutionTree({ inspectProposal }: Props) {
         })}
       </div>
     </div>
-    <footer>{summaries.length ? <><span><i/>Generation history</span><span><i className="dashed"/>Proposal</span></> : 'Waiting for a generation'}</footer>
+    <footer>{summaries.length ? <><span><i/>Selected story path</span><span><i className="dashed"/>Alternative / rejected proposal</span></> : 'Waiting for a generation'}</footer>
   </section>;
 }

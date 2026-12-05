@@ -11,7 +11,7 @@ const records = new Map(demo.generations.map(g => [g.generation_id, g]));
 test('generation and proposal edges use real parents and each leaf has its own row', () => {
   const {points, edges, rows} = positionLineage(buildLineage([...summaries].reverse(), records, null));
   const leaves = points.filter(p => !p.item.children.length);
-  assert.equal(rows, 4);
+  assert.equal(rows, 3);
   assert.equal(new Set(leaves.map(p => p.row)).size, leaves.length);
   for (const {from,to} of edges) {
     assert.equal(to.depth, from.depth + 1);
@@ -19,6 +19,7 @@ test('generation and proposal edges use real parents and each leaf has its own r
     if (to.item.kind === 'Generation') {
       const summary = summaries.find(s => s.generation_id === to.item.generationId)!;
       assert.equal(summary.parent_generation_id, from.item.generationId ?? null);
+      if (from.item.kind === 'Proposal') assert.equal(from.item.candidateId, records.get(from.item.generationId!)?.selection?.selected_candidate_id);
     }
   }
   for (const point of points.filter(p => p.item.children.length)) {
@@ -37,3 +38,10 @@ test('an unavailable parent starts a separate tree and empty history keeps the w
   assert.equal(empty.points[0].item.title, 'Prepared world');
   assert.equal(empty.edges.length, 0);
 });
+
+ test('completed scenarios retain selected and alternative proposals as the story advances', () => {
+  const history = demo.generations.map(record => ({ ...record, status: 'completed' as const }));
+  const graph = positionLineage(buildLineage(summaries, new Map(history.map(record => [record.generation_id, record])), null));
+  assert.equal(graph.points.filter(point => point.item.kind === 'Proposal').length, history.reduce((sum, record) => sum + record.candidates.length, 0));
+  assert.ok(graph.edges.some(edge => edge.from.item.kind === 'Proposal' && edge.to.item.kind === 'Generation'));
+ });

@@ -35,7 +35,7 @@ from openai import (
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from app.contracts import (
-    FACT_TYPES, Barrier, CandidatePlan, Entity, Facts, FactKey, GenerationTrigger, IntentTag, Interaction, MechanicTag,
+    FACT_TYPES, Barrier, CandidatePlan, Entity, Facts, FactKey, GenerationRecord, GenerationTrigger, IntentTag, Interaction, MechanicTag,
     Objective, OutcomeCommittedEvent, OutcomeKind, Predicate, Region,
 )
 from app.navigation import region_at
@@ -157,6 +157,16 @@ class SupersededSummary(ContextModel):
     reason: str
 
 
+class DecisionMemory(ContextModel):
+    generation_id: str
+    parent_generation_id: str | None
+    status: str
+    selected_candidate_id: str | None
+    selection_reason: str | None
+    proposals: list[dict[str, Any]]
+    outcome_event_ids: list[int]
+
+
 class MechanicSpec(ContextModel):
     tag: MechanicTag
     summary: str
@@ -214,6 +224,7 @@ class DirectorContext(ContextModel):
     stated_intents: list[StatedIntent]
     recent_outcomes: list[CommittedOutcome]
     superseded_plans: list[SupersededSummary]
+    decision_history: list[DecisionMemory] = Field(default_factory=list)
     supported: SupportedGrammar
     mechanics: list[MechanicSpec]
     entities: list[Entity]
@@ -279,6 +290,7 @@ def build_context(
     recent_outcomes: Sequence[CommittedOutcome | OutcomeCommittedEvent] = (),
     stated_intents: Sequence[StatedIntent] | None = None,
     superseded_summaries: Sequence[SupersededSummary] = (),
+    previous_generations: Sequence[GenerationRecord] = (),
     scenario: Scenario = SCENARIO,
 ) -> DirectorContext:
     """Compact, bounded Director input from committed state.
@@ -316,6 +328,17 @@ def build_context(
         completed_objective_ids=list(state.completed_objective_ids),
         activated_interaction_ids=list(state.activated_interaction_ids),
         stated_intents=intents, recent_outcomes=outcomes, superseded_plans=superseded,
+        decision_history=[DecisionMemory(
+            generation_id=record.generation_id, parent_generation_id=record.parent_generation_id,
+            status=record.status, selected_candidate_id=record.selection.selected_candidate_id if record.selection else None,
+            selection_reason=_clip(record.selection.reason, MAX_DETAIL_TEXT) if record.selection else None,
+            proposals=[{'candidate_id': candidate.candidate_id, 'title': _clip(candidate.title, MAX_DETAIL_TEXT),
+                        'objective': _clip(candidate.objective.description, MAX_DETAIL_TEXT),
+                        'eligible': next((check.eligible for check in record.validation if check.candidate_id == candidate.candidate_id), None),
+                        'objective_completed': candidate.objective.objective_id in state.completed_objective_ids}
+                       for candidate in record.candidates], outcome_event_ids=list(record.outcome_event_ids))
+            for record in [item for item in previous_generations
+                           if item.branch_id == state.branch_id and item.source_revision <= state.revision][-20:]],
         supported=_supported(), mechanics=_mechanics(),
         entities=[entity.model_copy(deep=True) for entity in state.entities],
         regions=[r.model_copy(deep=True) for r in state.navigation.regions],
@@ -557,6 +580,7 @@ class DirectorProvider(Protocol):
 SYSTEM_PROMPT = """You are the Director of Darwin Engine, a small authored adventure. Propose exactly TWO internal candidate plans for the NEXT playable story beat. Candidates are engine-internal proposals, never a menu shown to the player: the player may ignore both and act freely, and the server validates and selects.
 
 Hard rules:
+Use decision_history to recall earlier scenarios and alternatives. Unselected proposals are hypothetical; selection alone does not prove completion. Trust current facts, objective_completed and committed outcomes for what happened.
 1. Use only the supported grammar in context.supported and context.mechanics: walking plus the interactions inspect, pickup, toggle, ring and release; mechanic tags sound_distraction, switch_door, item_retrieval, bridge_crossing, guardian_rescue; procedural scenes only template "bridge", "bell" or "shackle", template_version 1, dimensions_m 0.1-12, detail "none" or bridge-only "railings"; materials are supplied by trusted Three.js templates. No new mechanics, physics, combat, harming characters, climbing, vehicles, fire or code.
 2. Ground the beat in committed consequences: context.recent_outcomes, context.facts, the player's position, region and inventory, and the trigger. Put the event IDs you relied on in grounded_in_event_ids; cite only IDs present in context.
 3. Never reissue a completed objective (context.completed_objective_ids) or a goal the current facts already satisfy. Example: if facts["seal.owner"] is the player, do not propose retrieving the seal.

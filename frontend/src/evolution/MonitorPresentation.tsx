@@ -11,7 +11,7 @@ import { useMonitorAgents } from './monitorAgents';
 import './island.css';
 
 const viewKey = 'darwin.monitor.presentation';
-const views = ['Overview', 'Agent Island', 'Evidence', 'Build tools'] as const;
+const views = ['Overview', 'Agent Island', 'Evidence'] as const;
 export type MonitorView = typeof views[number];
 function readView(options: readonly MonitorView[]): MonitorView {
   try {

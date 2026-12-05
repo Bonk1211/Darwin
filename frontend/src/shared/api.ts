@@ -29,7 +29,12 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal, nu
         headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
         body: encoded, signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
-      const data = await response.json();
+      let data;
+      try { data = await response.json(); }
+      catch {
+        throw new ApiError(response.ok ? 502 : response.status, 'BACKEND_UNAVAILABLE',
+          'The backend is temporarily unavailable or restarting. Please try again shortly.');
+      }
       if (!response.ok) throw new ApiError(response.status, data.error?.code ?? 'HTTP_ERROR', data.error?.message ?? `Request failed (${response.status}).`);
       if (data === null && nullable) return data as T;
       if (!data || typeof data !== 'object') throw new ApiError(502, 'INVALID_RESPONSE', 'The backend returned an invalid response.');

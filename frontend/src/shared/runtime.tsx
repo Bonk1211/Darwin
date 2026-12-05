@@ -92,17 +92,28 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
   const [inspected, setInspected] = useState<GenerationRecord | null>(null);
   const [inspectionError, setInspectionError] = useState<string | null>(null);
   const [historicalGenerations, setHistoricalGenerations] = useState<GenerationRecord[]>([]);
-  const retiredIds = snapshot?.generation_summaries.filter(item => item.status === 'superseded').map(item => item.generation_id).join(',') ?? '';
+  const historyKey = JSON.stringify(snapshot?.generation_summaries.map(item =>
+    [item.generation_id, item.status, item.selected_candidate_id]) ?? []);
   useEffect(() => {
-    setHistoricalGenerations([]);
-    if (!snapshot || !retiredIds) return;
+    if (!snapshot || dataMode !== 'live') return;
     const controller = new AbortController();
-    void Promise.allSettled(retiredIds.split(',').map(id => api.generation(snapshot.session_id, id, controller.signal))).then(results => {
+    const ids = snapshot.generation_summaries.map(item => item.generation_id);
+    // Retain loaded branches while refreshed records arrive; the database owns history.
+    void Promise.allSettled(ids.map(id => api.generation(snapshot.session_id, id, controller.signal))).then(results => {
       if (controller.signal.aborted) return;
-      setHistoricalGenerations(results.flatMap(result => result.status === 'fulfilled' && result.value.branch_id === snapshot.branch_id ? [result.value] : []));
+      setHistoricalGenerations(previous => {
+        const records = new Map(previous.filter(record => record.branch_id === snapshot.branch_id && ids.includes(record.generation_id))
+          .map(record => [record.generation_id, record]));
+        for (const result of results) {
+          if (result.status === 'fulfilled' && result.value.branch_id === snapshot.branch_id)
+            records.set(result.value.generation_id, result.value);
+        }
+        return [...records.values()];
+      });
+      if (results.some(result => result.status === 'rejected')) setError('Some decision history could not be loaded. Reconnect to retry.');
     });
     return () => controller.abort();
-  }, [snapshot?.session_id, snapshot?.branch_id, retiredIds, recoveryCount]);
+  }, [dataMode, snapshot?.session_id, snapshot?.branch_id, historyKey, recoveryCount, connection]);
   const selectionKey = snapshot ? 'darwin.monitor.generation.' + snapshot.session_id : null;
   useEffect(() => {
     try { setSelectedGenerationId(selectionKey ? sessionStorage.getItem(selectionKey) : null); }
@@ -135,7 +146,10 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     // Manual conflict recovery and SSE updates use the same authoritative cursor.
     // Aborting the previous request prevents a late response restoring an older record.
     void api.generation(snapshot.session_id, latestGenerationId, controller.signal).then(record => {
-      if (!controller.signal.aborted && record.branch_id === snapshot.branch_id) setGeneration(record);
+      if (!controller.signal.aborted && record.branch_id === snapshot.branch_id) {
+        setGeneration(record);
+        setHistoricalGenerations(previous => [...previous.filter(item => item.branch_id === record.branch_id && item.generation_id !== record.generation_id), record]);
+      }
     }).catch(cause => {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not load the latest generation.');
     });

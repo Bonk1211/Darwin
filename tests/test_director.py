@@ -611,3 +611,24 @@ def test_rehearsal_director_is_labelled_mock_in_health(settings, clock):
     from app.main import create_app
     with TestClient(create_app(clock=clock, settings=settings, autorun=False, director=rehearsal)) as client:
         assert client.get('/api/v1/health').json()['status'] == 'mock'  # never presented as a live model
+
+
+def test_decision_memory_preserves_alternatives_and_only_committed_completion():
+    from pathlib import Path
+    from app.contracts import GenerationRecord
+    fixture = json.loads((Path(__file__).parents[1] / 'contracts/fixtures/demo.json').read_text())
+    records = [GenerationRecord.model_validate(record) for record in fixture['generations']]
+    state = initial_state('sess_1', records[0].branch_id, NOW)
+    state.revision = 100
+    candidate = records[0].candidates[0]
+    state.completed_objective_ids = [candidate.objective.objective_id]
+    foreign = records[0].model_copy(update={'branch_id': 'other_branch'})
+    ctx = build_context(state, trigger=start_ctx().trigger, previous_generations=[*records, foreign])
+    assert len(ctx.decision_history) == len(records)
+    first = ctx.decision_history[0]
+    assert len(first.proposals) == len(records[0].candidates)
+    assert first.selected_candidate_id == records[0].selection.selected_candidate_id
+    assert first.proposals[0]['objective_completed'] is True
+    assert first.proposals[1]['objective_completed'] == (records[0].candidates[1].objective.objective_id in state.completed_objective_ids)
+    assert ctx.decision_history[0].outcome_event_ids == records[0].outcome_event_ids
+    assert len(build_context(state, trigger=start_ctx().trigger, previous_generations=records * 30).decision_history) == 20

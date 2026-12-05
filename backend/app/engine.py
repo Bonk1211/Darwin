@@ -485,7 +485,7 @@ class Engine:
         info = await self._commit(sid, state, None, [ev_gen('generation.started', gen_id, generation_id=gen_id)], now,
                                   generations=[record], kv=[(f'presel:{gen_id}', state)])
         ctx = build_context(state, trigger=trigger, recent_outcomes=await self.store.recent_events(sid, ('outcome.committed',), 20),
-                            superseded_summaries=self._superseded_summaries(gens), seal_bypass=seal_bypass)
+                            superseded_summaries=self._superseded_summaries(gens), previous_generations=gens, seal_bypass=seal_bypass)
         sel_ctx = darwin.make_context(state, scene_limits=self.limits(), seal_bypass=seal_bypass, guard_encounter=guard_encounter, rescue=rescue)
         logger.info('generation.started session=%s generation=%s trigger=%s', sid, gen_id, trigger.kind)
         return (gen_id, state, ctx, sel_ctx), [*infos, info]

@@ -24,11 +24,13 @@ export function buildLineage(summaries: GenerationSummary[], records: Map<string
           kind: 'Proposal', children: [], mark: status === 'Alternative' ? 'alternative' : status === 'Ineligible' ? 'blocked'
             : status === 'Awaiting validation' ? 'pending' : 'chosen' };
       });
-      // Keep continuing generations between the two banks of proposal leaves.
-      const split = Math.ceil(proposals.length / 2);
+      const continuation = generations(id);
+      const chosen = proposals.find(item => item.candidateId === record?.selection?.selected_candidate_id);
+      if (chosen) chosen.children = continuation;
       return { kind: 'Generation', title: id, generationId: id, mark: 'generation',
-        caption: summary.status.replaceAll('_', ' ') + (id === active ? ' · Active scene' : ''),
-        children: [...proposals.slice(0, split), ...generations(id), ...proposals.slice(split)] };
+        caption: summary.status.replaceAll('_', ' ') + (id === active ? ' · Active scene' : '') +
+          (!record ? ' · Loading proposals' : ''),
+        children: chosen ? proposals : [...proposals, ...continuation] };
     });
   }
   const roots: TreeItem[] = [{ kind: 'World', title: 'Prepared world', caption: 'Starting state', mark: 'origin', children: generations(null) }];

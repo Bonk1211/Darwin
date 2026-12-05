@@ -74,3 +74,14 @@ test('HTTP retries an uncertain mutation with the exact same serialized command'
     assert.equal(bodies[0], bodies[1]);
   } finally { globalThis.fetch = original; }
 });
+
+
+test('HTML gateway failures report backend availability instead of a JSON syntax error', async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response('<!DOCTYPE html><h1>Bad Gateway</h1>', { status: 502 }); };
+  try {
+    await assert.rejects(api.health(), /backend is temporarily unavailable/);
+    assert.equal(calls, 3);
+  } finally { globalThis.fetch = original; }
+});

@@ -1,8 +1,7 @@
-import { AgentTeam } from './AgentTeam';
 import { EvolutionTree } from './EvolutionTree';
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
-import { MonitorTools, RetiredGenerations } from './MonitorTools';
+import { RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence, generationFailure } from './evidence';
@@ -64,7 +63,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
 }
 
 function SessionDetails({ standalone, view, setView }: { standalone: boolean; view: MonitorView; setView: (view: MonitorView) => void }) {
-  const { snapshot, generation: currentGeneration, events, scriptedDirector, selectedGenerationId, selectGeneration, dataMode, local } = useRuntime();
+  const { snapshot, generation: currentGeneration, events, selectedGenerationId, selectGeneration, dataMode, local } = useRuntime();
   const root = useRef<HTMLElement>(null);
   const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
   useEffect(() => {
@@ -112,7 +111,6 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
       setTarget({ generation: id, candidate, session: snapshot.session_id, branch: snapshot.branch_id });
     }} />
     {standalone && storyline}
-    {!scriptedDirector && generation && snapshot && <AgentTeam sessionId={snapshot.session_id} generation={generation} />}
     </div>
     <div hidden={standalone && view !== 'Evidence'}>
     <div className="monitor-flow">
@@ -165,7 +163,6 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
     </div>
 
     </div>
-    <div hidden={standalone && view !== 'Build tools'}><MonitorTools /></div>
     <div hidden={standalone && view !== 'Evidence'}>
     {generation && generation.candidates.length > 0 && <details data-disclosure-key="proposals">
       <summary>Compare internal proposals ({generation.candidates.length})</summary>
