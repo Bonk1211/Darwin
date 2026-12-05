@@ -17,6 +17,7 @@ import openGate from './portraits/gate-open.webp';
 import player from './portraits/player.webp';
 import seal from './portraits/seal.webp';
 import sideRoute from './portraits/side-route.webp';
+import { MonitorAgentProvider } from './monitorAgents';
 
 const factCards: Record<FactKey, { label: string; portrait: string }> = {
   'dragon.alive': { label: 'Dragon alive', portrait: dragon },
@@ -56,9 +57,9 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
 }
 
 export function EvolutionMonitor({ standalone = false }: { standalone?: boolean }) {
-  return <MonitorSceneProvider><MonitorPresentation standalone={standalone}>{(view, setView) =>
+  return <MonitorAgentProvider><MonitorSceneProvider><MonitorPresentation standalone={standalone}>{(view, setView) =>
     <SessionDetails standalone={standalone} view={view} setView={setView} />
-  }</MonitorPresentation></MonitorSceneProvider>;
+  }</MonitorPresentation></MonitorSceneProvider></MonitorAgentProvider>;
 }
 
 function SessionDetails({ standalone, view, setView }: { standalone: boolean; view: MonitorView; setView: (view: MonitorView) => void }) {

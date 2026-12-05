@@ -102,7 +102,7 @@
   & :is(.island-stage p, .island-details ul, .island-intro p, .island-detail-note) { font-size: 14px; }
   & :is(.island-context, .island-generation, .island-footer, .island-intro p, .island-station,
         .island-detail-note, .island-details h4, .island-role-number, .island-role-buttons small) { color: var(--muted); }
-  & :is(.island-map-label, .pill) {
+  & .pill {
     background: var(--pine); color: var(--ivory); border: 1px solid var(--brass);
     border-radius: var(--control-radius); box-shadow: none;
   }

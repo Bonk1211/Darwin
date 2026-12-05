@@ -1,25 +1,16 @@
-import { useEffect, useState } from 'react';
-import type { AgentRunRecord, GenerationRecord } from '../../../contracts/types';
-import { api } from '../shared/api';
-import { agentContributions, agentMetric, observeAgentRun, contributionLines } from './agentEvidence';
+import type { GenerationRecord } from '../../../contracts/types';
+import { agentContributions, agentMetric, contributionLines } from './agentEvidence';
+import { useMonitorAgents } from './monitorAgents';
 
 const titles = {router:'Luna · Model routing',director:'Director · Gameplay objective',builder:'World Builder · Playable geometry',narrative:'Character / Narrative · NPC speech',composer:'Music Composer · Background score'};
-export function AgentTeam({sessionId,generation}:{sessionId:string;generation:GenerationRecord}) {
-  const [result,setResult]=useState<{id:string;run:AgentRunRecord|null}|null>(null);
-  const [error,setError]=useState('');
-  useEffect(()=>{
-    setResult(null);setError('');
-    return observeAgentRun(generation.generation_id,signal=>api.agentRun(sessionId,generation.generation_id,signal),
-      run=>setResult({id:generation.generation_id,run}),setError,undefined,generation.status==='active');
-  },[sessionId,generation.generation_id,generation.status]);
-  const visible=result?.id===generation.generation_id ? result : null;
-  const run=visible?.run;
+export function AgentTeam({generation}:{sessionId:string;generation:GenerationRecord}) {
+  const {run, loading, error} = useMonitorAgents();
   return <section aria-labelledby="agent-team-title" className="panel agent-team">
     <h3 id="agent-team-title">Agent team contributions</h3>
     <p>Generation {generation.generation_id} · {generation.status.replaceAll('_',' ')}{run ? ` · agents ${run.status}` : ''}</p>
     {error && <p role="status">{error}</p>}
-    {!visible && !error && <p className="muted">Loading agent evidence…</p>}
-    {visible && !run && <p className="muted">No agent trace recorded. This generation may use the single Director.</p>}
+    {loading && !error && <p className="muted">Loading agent evidence…</p>}
+    {!loading && !error && !run && <p className="muted">No agent trace recorded. This generation may use the single Director.</p>}
     {agentContributions(run??null).map(task=><article key={task.task_id} className="agent-contribution" data-agent-role={task.role}>
       <h4>{titles[task.role]} · {task.status}</h4>
       <p>Attempt {task.attempt} · {task.actual_model ?? task.requested_model} · {task.duration_ms==null ? 'No duration yet' : `${(task.duration_ms/1000).toFixed(2)} s`}</p>

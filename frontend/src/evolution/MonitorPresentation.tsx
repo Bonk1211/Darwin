@@ -5,7 +5,9 @@ import { SessionEventLog } from './SessionEventLog';
 import { useDisclosurePreferences } from './preferences';
 import { AgentIsland } from './AgentIsland';
 import { deriveIslandState } from './islandState';
+import { islandPresence } from './islandPresence';
 import { useMonitorScenes } from './monitorScenes';
+import { useMonitorAgents } from './monitorAgents';
 import './island.css';
 
 const viewKey = 'darwin.monitor.presentation';
@@ -29,7 +31,9 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
   const controls = useRef<HTMLDivElement>(null);
   const root = useDisclosurePreferences(snapshot?.session_id);
   const scenes = useMonitorScenes();
+  const agents = useMonitorAgents();
   const state = deriveIslandState({ ...runtime, local: dataMode === 'local',
+    agentRun: agents.run, agentLoading: agents.loading, agentError: agents.error,
     sceneRecords: Object.values(scenes).flatMap(detail => detail.record ? [detail.record] : []) });
   function changeView(next: MonitorView) {
     setView(next);
@@ -69,7 +73,8 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
     <div role="tabpanel" id={panel} aria-labelledby={panel + options.indexOf(view)}>
     <div hidden={view !== 'Agent Island'}>
       <AgentIsland state={state} active={view === 'Agent Island' && !(dataMode === 'local' && viewMode === 'play')}
-        idleMotion={!selectedGenerationId && (dataMode === 'local' || connection === 'connected')}
+        presence={islandPresence(connection, !!selectedGenerationId, dataMode === 'local')}
+        idleMotion={!selectedGenerationId}
         onActivity={() => changeView('Overview')} />
       {dataMode === 'live' && <details data-disclosure-key="events">
         <summary>Event trail ({runtime.events.length})</summary>

@@ -13,6 +13,12 @@ fs.mkdirSync(artifacts, { recursive: true });
 function fixtureResponse(data, pathname, trace = null) {
   if (pathname.endsWith('/health')) return { status: 'ok', contract_version: 3, renderer: 'threejs', demo_tools_enabled: false, director_status: 'configured' };
   if (pathname.endsWith('/agents')) return trace;
+  if (pathname.endsWith('/route-map')) {
+    const record = data.generations.find(g => pathname.includes(`/generations/${g.generation_id}/`));
+    return { contract_version: 3, session_id: data.snapshot.session_id, branch_id: data.snapshot.branch_id,
+      generation_id: record.generation_id, candidate_id: record.selection?.selected_candidate_id ?? null, path: [],
+      checkpoint: { revision: data.snapshot.revision, player_position: data.snapshot.player.position, entities: data.snapshot.entities, navigation: data.snapshot.navigation } };
+  }
   if (pathname.includes('/generations/')) return data.generations.find(g => pathname.endsWith('/' + g.generation_id));
   if (pathname.includes('/scenes/')) return data.scenes.find(s => pathname.endsWith('/' + s.recipe.scene_id));
   return data.snapshot;
@@ -54,19 +60,34 @@ async function run() {
     await page.getByRole('tab', { name: 'Agent Island' }).press('ArrowRight');
     assert.equal(await page.getByRole('tab', { name: 'Evidence' }).getAttribute('aria-selected'), 'true');
     await page.getByRole('tab', { name: 'Evidence' }).press('ArrowLeft');
-    const darwin = page.locator('.island-role-buttons button').nth(1);
-    await darwin.focus(); await page.keyboard.press('Enter');
-    assert.equal(await page.locator('#island-role-name').innerText(), 'Darwin');
+    const validator = page.locator('[data-island-role=validator]');
+    await validator.focus(); await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#island-role-name').innerText(), 'Validator');
     assert.equal(await page.locator('#island-role-details').evaluate(el => el === document.activeElement), true);
     // Keep picking independent of animation and label height. Switching tabs
     // recreates the canvas; allow asynchronous shader preparation to finish.
     for (let attempt = 0; attempt < 10; attempt++) {
-      const label = await page.locator('.island-map-label').filter({ hasText: 'Builder' }).boundingBox();
-      await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2 + 40);
-      if (await page.locator('#island-role-name').innerText() === 'Builder') break;
+      const point = await page.evaluate(async () => {
+        const url = performance.getEntriesByType('resource').map(r => r.name).find(url => url.includes('/@react-three_fiber.js'));
+        const fiber = await import(url);
+        const canvas = document.querySelector('.island-surface canvas');
+        const state = fiber._roots.get(canvas)?.store.getState();
+        const figure = state?.scene.getObjectByName('keeper-builder');
+        if (!figure) return null;
+        const position = figure.position.clone(); position.y += .8; position.project(state.camera);
+        const rect = canvas.getBoundingClientRect();
+        return { x: rect.x + (position.x + 1) * rect.width / 2, y: rect.y + (1 - position.y) * rect.height / 2 };
+      });
+      if (!point) { await page.waitForTimeout(100); continue; }
+      await page.mouse.move(point.x, point.y);
+      await page.locator('.island-map-label').filter({ hasText: 'World Builder' }).waitFor();
+      await page.mouse.click(point.x, point.y);
+      if (await page.locator('#island-role-name').innerText() === 'World Builder') break;
       await page.waitForTimeout(100);
     }
-    assert.equal(await page.locator('#island-role-name').innerText(), 'Builder');
+    assert.equal(await page.locator('#island-role-name').innerText(), 'World Builder');
+    await page.mouse.move(0, 0);
+    assert.deepEqual(await page.locator('.island-map-label').allTextContents(), ['World Builder'], 'Only the selected name stays visible after hover');
 
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     assert.equal(await page.locator('.island-surface canvas').count(), 0);
@@ -134,53 +155,67 @@ async function run() {
       const request = route.request(); requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
       await route.fulfill({ json: fixtureResponse(data, new URL(request.url()).pathname, trace) });
     });
+    const button = id => p.locator(`[data-island-role="${id}"]`);
+    const keeperLabel = name => p.locator('.island-map-label').filter({ hasText: name });
+    const waitForAction = async (id, action) => {
+      await p.evaluate(async () => {
+        const moduleUrl = performance.getEntriesByType('resource').map(r => r.name).find(url => url.includes('/@react-three_fiber.js'));
+        window.__fiber = await import(moduleUrl);
+      });
+      await p.waitForFunction(({ id, action }) => {
+        const scene = window.__fiber._roots.get(document.querySelector('.island-surface canvas'))?.store.getState().scene;
+        return scene?.getObjectByName(`keeper-${id}`)?.userData.action === action;
+      }, { id, action });
+    };
+    function task(role, status, extra = {}) {
+      return { task_id: `fixture_${role}`, parent_task_id: role === 'builder' || role === 'narrative' ? 'fixture_director' : null,
+        role, attempt: 1, status, requested_model: 'controlled-fixture', actual_model: 'controlled-fixture',
+        started_at: null, ended_at: null, duration_ms: null, input_tokens: null, output_tokens: null, cost_usd: null,
+        input_artifact: {}, output_artifact: {}, validation_errors: [], ...extra };
+    }
+    function team(tasks, status = 'running') {
+      return { schema_version: 1, mode: 'team', generation_id: latest.generation_id, branch_id: latest.branch_id,
+        source_revision: latest.source_revision, status, tasks };
+    }
+    async function emit(event) {
+      await p.evaluate(e => window.__streams.at(-1).dispatchEvent(new MessageEvent('engine_event', { data: JSON.stringify(e) })), event);
+    }
     await p.goto(sessionUrl);
-    await p.locator('.island-role-buttons button').first().filter({ hasText: 'Working' }).waitFor();
-    await p.locator('.island-map-label').first().waitFor();
+    await button('director').filter({ hasText: 'Unavailable' }).waitFor();
     await p.getByText('No agent trace recorded. This generation may use the single Director.').waitFor({ state: 'attached' });
-    const before = requests.length;
+    trace = team([task('router', 'running')]);
+    await button('router').filter({ hasText: 'Working' }).waitFor();
+    await waitForAction('router', 'route');
+    trace = team([task('router', 'succeeded', { output_artifact: { choices: { director: { tier: 'reasoning' } } } }), task('director', 'running')]);
+    await button('director').filter({ hasText: 'Working' }).waitFor();
+    const before = requests.filter(r => !r.endsWith('/agents')).length;
+    const agentReads = requests.filter(r => r.endsWith('/agents')).length;
     for (let i = 0; i < 3; i++) {
       await p.getByRole('tab', { name: 'Overview', exact: true }).click();
       assert.equal(await p.locator('.island-surface canvas').count(), 0);
       await p.getByRole('tab', { name: 'Agent Island', exact: true }).click();
     }
-    assert.equal(requests.length, before, 'Toggling must not fetch or send commands');
+    assert.equal(requests.filter(r => !r.endsWith('/agents')).length, before, 'Toggling must not fetch scene records or send commands');
+    assert.ok(requests.filter(r => r.endsWith('/agents')).length - agentReads <= 1, 'Views share one task poller');
     assert.equal(await p.evaluate(() => window.__streams.length), 1);
-    const keeperLabel = name => p.locator('.island-map-label').filter({ hasText: name });
-    await keeperLabel('Director').getByText('Reading evidence', { exact: true }).waitFor();
+    await waitForAction('director', 'read');
     const plinthPosition = await keeperLabel('Director').boundingBox();
-    await keeperLabel('Director').getByText('Studying the map', { exact: true }).waitFor();
-    const mapPosition = await keeperLabel('Director').boundingBox();
-    assert.ok(Math.hypot(mapPosition.x - plinthPosition.x, mapPosition.y - plinthPosition.y) > 20, 'Director walks between evidence and map');
+    await waitForAction('director', 'map');
     await p.screenshot({ path: path.join(artifacts, 'director-working.png'), fullPage: true });
-    async function emit(event) {
-      await p.evaluate(e => window.__streams.at(-1).dispatchEvent(new MessageEvent('engine_event', { data: JSON.stringify(e) })), event);
-    }
-    data = structuredClone(fixture);
-    data.generations.at(-1).status = 'selecting'; data.generations.at(-1).selection = null; data.generations.at(-1).scene_id = null;
-    data.snapshot.generation_summaries.at(-1).status = 'selecting'; data.snapshot.scene_summaries = [];
-    data.snapshot.last_event_id = 28;
-    const proposed = { ...fixture.events.find(e => e.type === 'candidates.proposed' && e.generation_id === latest.generation_id), event_id: 28 };
-    await emit(proposed);
-    await p.locator('.island-role-buttons button').nth(1).filter({ hasText: 'Working' }).waitFor();
-    await keeperLabel('Darwin').getByText('Reading evidence', { exact: true }).waitFor();
-    await keeperLabel('Director').getByText('Handing over', { exact: true }).waitFor();
-    const courierLabel = await keeperLabel('Director').boundingBox();
-    const receiverLabel = await keeperLabel('Darwin').boundingBox();
-    assert.ok(courierLabel.y + courierLabel.height <= receiverLabel.y || receiverLabel.y + receiverLabel.height <= courierLabel.y ||
-      courierLabel.x + courierLabel.width <= receiverLabel.x || receiverLabel.x + receiverLabel.width <= courierLabel.x,
-    'Courier and receiver names remain readable during handoff');
-    await p.screenshot({ path: path.join(artifacts, 'handoff.png'), fullPage: true });
-    const recorded = await p.locator('.island-role-buttons').innerText();
-    await emit({ ...proposed, event_id: 29, generation_id: 'gen_initial', payload: { generation_id: 'gen_initial' } });
-    assert.equal(await p.locator('.island-role-buttons').innerText(), recorded);
-    data.generations.at(-1).selection = structuredClone(fixture.generations.at(-1).selection);
-    data.snapshot.last_event_id = 30;
-    await emit({ ...fixture.events.find(e => e.type === 'selection.completed' && e.generation_id === latest.generation_id), event_id: 30 });
-    await p.locator('.island-role-buttons button').nth(2).filter({ hasText: 'Working' }).waitFor();
-    await keeperLabel('Builder').getByText('Gathering materials', { exact: true }).waitFor();
-    await keeperLabel('Builder').getByText('Preparing the scene', { exact: true }).waitFor();
-    await p.screenshot({ path: path.join(artifacts, 'builder-working.png'), fullPage: true });
+    trace = team([task('router', 'succeeded'), task('director', 'succeeded'), task('builder', 'running'), task('narrative', 'running')]);
+    await button('builder').filter({ hasText: 'Working' }).waitFor();
+    await button('narrative').filter({ hasText: 'Working' }).waitFor();
+    await waitForAction('narrative', 'write');
+    await waitForAction('builder', 'hammer');
+    await p.screenshot({ path: path.join(artifacts, 'specialists-working.png'), fullPage: true });
+    trace.tasks = [task('router', 'succeeded'), task('director', 'succeeded'),
+      task('builder', 'failed', { validation_errors: ['Geometry did not fit the socket.'] }),
+      task('builder', 'running', { task_id: 'fixture_builder_repair', attempt: 2 }),
+      task('narrative', 'skipped', { output_artifact: { reason: 'Director did not request this specialist.' } })];
+    await button('narrative').filter({ hasText: 'Skipped' }).waitFor();
+    await button('builder').click();
+    await p.locator('.island-stage').getByText(/Attempt 2/).waitFor();
+    await p.locator('.island-details .error').getByText(/Geometry did not fit/).waitFor();
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.getByText('Reduced motion enabled').waitFor();
     await p.waitForTimeout(150);
@@ -193,23 +228,57 @@ async function run() {
     await p.locator('.island-map-label').first().waitFor();
     await p.evaluate(() => window.dispatchEvent(new Event('offline')));
     await p.getByRole('status', { name: 'Connection: offline' }).waitFor();
-    await p.locator('.island-role-buttons button').nth(2).filter({ hasText: 'Unavailable' }).waitFor();
+    await button('builder').filter({ hasText: 'Unavailable' }).waitFor();
     await p.evaluate(() => window.__streams.at(-1).onopen());
+    trace = team([task('router', 'succeeded'), task('director', 'succeeded'), task('builder', 'succeeded'),
+      task('narrative', 'succeeded', { output_artifact: { items: [{ key: 'a', lines: [{ speaker_id: 'dragon_1', text: 'The bridge is ready.' }] }] } })], 'completed');
+    data = structuredClone(fixture);
+    data.generations.at(-1).status = 'selecting'; data.generations.at(-1).selection = null; data.generations.at(-1).scene_id = null;
+    data.generations.at(-1).validation = [];
+    data.snapshot.generation_summaries.at(-1).status = 'selecting'; data.snapshot.scene_summaries = [];
+    data.snapshot.last_event_id = 28;
+    const proposed = { ...fixture.events.find(e => e.type === 'candidates.proposed' && e.generation_id === latest.generation_id), event_id: 28 };
+    await emit(proposed);
+    await button('validator').filter({ hasText: 'Working' }).waitFor();
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await waitForAction('validator', 'read');
+    const recorded = await p.locator('.island-role-buttons').innerText();
+    await emit({ ...proposed, event_id: 29, generation_id: 'gen_initial', payload: { generation_id: 'gen_initial' } });
+    assert.equal(await p.locator('.island-role-buttons').innerText(), recorded);
     data = structuredClone(fixture); data.snapshot.last_event_id = 31;
     await emit({ ...fixture.events.find(e => e.type === 'scene.prepared' && e.generation_id === latest.generation_id), event_id: 31 });
-    await p.locator('.island-role-buttons button').nth(2).filter({ hasText: 'Completed' }).waitFor();
-    await p.locator('.island-role-buttons button').nth(2).click();
+    await button('builder').filter({ hasText: 'Completed' }).waitFor();
+    await button('gateway').click();
     await p.locator('.island-details').getByText(/Persisted recipe:/).waitFor();
+    // Let the generation-change read and any final in-flight task poll settle.
+    await p.waitForTimeout(1200);
     const preparedReads = requests.length;
     await p.getByRole('tab', { name: 'Overview', exact: true }).click();
     await p.getByRole('tab', { name: 'Agent Island', exact: true }).click();
-    assert.equal(requests.length, preparedReads, 'Both views share the same persisted scene read');
-    await p.emulateMedia({ reducedMotion: 'no-preference' });
-    await keeperLabel('Gateway').getByText('Awaiting activation', { exact: true }).waitFor();
-    assert.match(await p.locator('.island-role-buttons button').nth(3).innerText(), /Waiting/);
+    assert.equal(requests.length, preparedReads, 'Both views share the same persisted scene and task reads');
+    assert.match(await button('gateway').innerText(), /Waiting/);
+    assert.equal(await keeperLabel('Gateway').locator('small').count(), 0, 'Gateway has no fictional worker activity');
+    await button('narrative').click();
+    await p.locator('.island-details').getByText(/dragon_1: The bridge is ready\.$/).waitFor();
     await p.screenshot({ path: path.join(artifacts, 'gateway-waiting.png'), fullPage: true });
+    // Narrative can still run after the selected scene has activated.
+    trace = team([task('router', 'succeeded'), task('director', 'succeeded'), task('builder', 'succeeded'), task('narrative', 'running')]);
+    data.generations.at(-1).status = 'active';
+    data.snapshot.generation_summaries.at(-1).status = 'active';
+    data.snapshot.scene_summaries.forEach(scene => { if (scene.generation_id === latest.generation_id) scene.status = 'active'; });
+    data.snapshot.last_event_id = 32;
+    await emit({ ...proposed, event_id: 32, type: 'scene.activated', scene_id: data.generations.at(-1).scene_id,
+      payload: { generation_id: latest.generation_id, scene_id: data.generations.at(-1).scene_id } });
+    await button('gateway').filter({ hasText: 'Completed' }).waitFor();
+    await button('narrative').filter({ hasText: 'Working' }).waitFor();
+    trace = team([task('router', 'succeeded'), task('director', 'succeeded'), task('builder', 'succeeded'), task('narrative', 'succeeded')], 'completed');
+    await button('narrative').filter({ hasText: 'Completed' }).waitFor();
+    await button('gateway').click();
+    await p.locator('.island-stage').getByText('Scene activated', { exact: true }).waitFor();
+    await p.screenshot({ path: path.join(artifacts, 'gateway-active.png'), fullPage: true });
     assert.ok(requests.every(r => r.startsWith('GET ')), 'Observation must not issue gameplay mutations');
     // Context loss must retain role inspection and an explicit Overview escape.
+    await p.locator('.island-surface').scrollIntoViewIfNeeded();
     await p.waitForFunction(() => [...window.__contexts].some(ctx => ctx.canvas === document.querySelector('.island-surface canvas')));
     await p.evaluate(() => {
       const canvas = document.querySelector('.island-surface canvas');
@@ -250,7 +319,7 @@ async function run() {
     await fallback.goto(sessionUrl);
     await fallback.getByRole('button', { name: 'Open Overview', exact: true }).waitFor();
     await fallback.locator('.island-role-buttons button').nth(2).click();
-    assert.equal(await fallback.locator('#island-role-name').innerText(), 'Builder');
+    assert.equal(await fallback.locator('#island-role-name').innerText(), 'World Builder');
     await fallback.getByRole('button', { name: 'Open Overview', exact: true }).click();
     assert.equal(await fallback.getByRole('tab', { name: 'Overview', exact: true }).getAttribute('aria-selected'), 'true');
     await unsupported.close();
@@ -265,7 +334,7 @@ async function run() {
       await game.screenshot({ path: path.join(artifacts, 'game-reference.png') });
       await game.getByRole('button', { name: 'Inspect', exact: true }).click();
       assert.match(await game.locator('.island-context').innerText(), /No Game Master connected/);
-      assert.equal(await game.locator('.island-role-buttons').getByText('Unavailable', { exact: false }).count(), 4);
+      assert.equal(await game.locator('.island-role-buttons').getByText('Unavailable', { exact: false }).count(), 6);
       await game.screenshot({ path: path.join(artifacts, 'local-island.png'), fullPage: true });
       await game.getByRole('button', { name: 'Play', exact: true }).click();
       assert.equal(await game.locator('.island-surface canvas').count(), 0);
