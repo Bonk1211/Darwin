@@ -3,6 +3,7 @@ import type { Cell, EntityId, LocalState, Vec3 } from './types.ts';
 
 const { regions, rules, solidFootprints } = SCENARIO;
 const heightTolerance = 1e-9;
+const contactTolerance = 1e-9;
 const neighbors: readonly Cell[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 function cellKey(x: number, z: number): string {
@@ -85,10 +86,12 @@ function joins(a: Region | undefined, b: Region | undefined, z0: number, z1: num
 function clearSegment(from: Vec3, to: Vec3, state: LocalState, radius: number, targetId?: EntityId): boolean {
   if (!isOnSurface(from, state) || !isOnSurface(to, state)) return false;
   const bridgeActive = state.bridge === 'active';
-  const minX = Math.ceil(Math.min(from[0], to[0]) - radius) - 1;
-  const maxX = Math.floor(Math.max(from[0], to[0]) + radius);
-  const minZ = Math.ceil(Math.min(from[2], to[2]) - radius) - 1;
-  const maxZ = Math.floor(Math.max(from[2], to[2]) + radius);
+  // Keep nominal tangency closed through both grid lookup and distance checks.
+  const contactRadius = radius === 0 ? 0 : radius + contactTolerance;
+  const minX = Math.ceil(Math.min(from[0], to[0]) - contactRadius) - 1;
+  const maxX = Math.floor(Math.max(from[0], to[0]) + contactRadius);
+  const minZ = Math.ceil(Math.min(from[2], to[2]) - contactRadius) - 1;
+  const maxZ = Math.floor(Math.max(from[2], to[2]) + contactRadius);
   const { gateEdge, guardEdge } = rules;
   for (let x = minX; x <= maxX; x++) {
     for (let z = minZ; z <= maxZ; z++) {
@@ -100,14 +103,14 @@ function clearSegment(from: Vec3, to: Vec3, state: LocalState, radius: number, t
         && x >= guardEdge.x[0] && x < guardEdge.x[1];
 
       if ((region || west) && !joins(region, west, z, z + 1)
-        && sweptDiskTouches(from, to, { x: [x, x], z: [z, z + 1] }, radius)) return false;
+        && sweptDiskTouches(from, to, { x: [x, x], z: [z, z + 1] }, contactRadius)) return false;
       if ((region || north) && (gateClosed || guardClosed || !joins(region, north, z, z))
-        && sweptDiskTouches(from, to, { x: [x, x + 1], z: [z, z] }, radius)) return false;
+        && sweptDiskTouches(from, to, { x: [x, x + 1], z: [z, z] }, contactRadius)) return false;
     }
   }
 
   return !solidFootprints.some(footprint => footprint.id !== targetId
-    && sweptDiskTouches(from, to, footprint, radius));
+    && sweptDiskTouches(from, to, footprint, contactRadius));
 }
 
 export function canTraverse(from: Vec3, to: Vec3, state: LocalState): boolean {

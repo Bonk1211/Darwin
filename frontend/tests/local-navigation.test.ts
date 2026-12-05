@@ -75,3 +75,16 @@ test('interaction reach crosses neither closed edges nor unrelated footprints', 
   assert.equal(canReach([6.5, 0, 4.5], [7.5, 0, 4.5], initial, 'gate_1'), false);
   assert.equal(canReach([6.5, 0, 4.5], [7.5, 0, 4.5], initial, 'bell_1'), true);
 });
+
+test('blocks exact player-radius contact with closed guards', () => {
+  assert.equal(canTraverse([6.5, 1.89, 9.78], [6.5, 1.89, 9.78], initial), false);
+  assert.ok(sweepMove([6.5, 1.875, 9.75], 0, 0.03, initial)[2] < 9.78);
+});
+
+test('blocks exact player-radius contact with solid footprints', () => {
+  assert.equal(canTraverse([8.22, 0, 4.5], [8.22, 0, 4.5], initial), false);
+});
+
+test('blocks exact player-radius contact with outside ledges', () => {
+  assert.equal(canTraverse([19.78, 2, 12.5], [19.78, 2, 12.5], initial), false);
+});
