@@ -11,3 +11,5 @@ __pycache__/
 .ruff_cache/
 *.tsbuildinfo
 /runtime/
+
+/.superpowers/

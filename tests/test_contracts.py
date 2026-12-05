@@ -6,7 +6,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from app.contracts import (
-    AssetManifest, BuildRequest, BuildResult, ClientAssetResult, Command, CommandReceipt, EngineEvent,
+    SceneSpec, SceneRecipe, SceneClientResult, Command, CommandReceipt, EngineEvent,
     FixtureBundle, GenerationRecord, InterventionRequest, Movement, Navigation, Player, Precondition, WorldSnapshot,
 )
 from app.export_contracts import contract_schema
@@ -28,12 +28,12 @@ def test_exported_schema_is_current():
     assert json.loads((ROOT / 'contracts/schema.json').read_text()) == contract_schema()
 
 
-def test_contract_version_is_two_everywhere(bundle):
-    assert bundle.snapshot.contract_version == bundle.build_request.contract_version == bundle.manifest.contract_version == 2
-    assert all(event.contract_version == 2 for event in bundle.events)
-    assert all(generation.contract_version == 2 for generation in bundle.generations)
-    assert 'contract_version: 2' in (ROOT / 'contracts/types.ts').read_text()
-    assert 'data.contract_version !== 2' in (ROOT / 'frontend/src/shared/api.ts').read_text()
+def test_contract_version_is_three_everywhere(bundle):
+    assert bundle.snapshot.contract_version == 3
+    assert all(event.contract_version == 3 for event in bundle.events)
+    assert all(generation.contract_version == 3 for generation in bundle.generations)
+    assert 'contract_version: 3' in (ROOT / 'contracts/types.ts').read_text()
+    assert 'data.contract_version !== 3' in (ROOT / 'frontend/src/shared/api.ts').read_text()
 
 
 def test_fixture_events_are_contiguous_and_phased(bundle):
@@ -110,32 +110,26 @@ def test_fixture_supersession_and_lineage(bundle):
         assert all(by_id[i].generation_id == generation.generation_id for i in generation.outcome_event_ids)
 
 
-def test_fixture_selection_build_and_socket_are_consistent(bundle):
+def test_fixture_selection_scene_and_socket_are_consistent(bundle):
     snapshot, fresh = bundle.snapshot, bundle.generations[-1]
     selected = next(c for c in fresh.candidates if c.candidate_id == fresh.selection.selected_candidate_id)
-    assert selected.candidate_id == bundle.build_request.candidate_id == bundle.manifest.candidate_id == bundle.job.candidate_id
-    assert fresh.generation_id == bundle.build_request.generation_id == bundle.manifest.generation_id == bundle.job.generation_id
-    assert bundle.job.manifest == bundle.manifest and snapshot.jobs == [bundle.job] and bundle.job.status == 'awaiting_client'
-    assert bundle.build_request.spec == selected.asset_spec and bundle.build_request.source_revision == fresh.source_revision
-    ready = [e for e in bundle.events if e.type == 'asset.ready']
-    assert ready[-1].payload.manifest == bundle.manifest
-    # Uncommitted navigation: the bridge regions stay inactive until activation.
+    recipe = bundle.scene.recipe
+    assert selected.candidate_id == recipe.candidate_id
+    assert fresh.generation_id == recipe.generation_id
+    assert fresh.scene_id == recipe.scene_id == snapshot.scene_summaries[0].scene_id
+    assert bundle.scene.status == 'awaiting_client'
+    assert recipe.spec == selected.scene_spec and recipe.source_revision == fresh.source_revision
+    ready = [e for e in bundle.events if e.type == 'scene.prepared']
+    assert ready[-1].payload.scene_id == recipe.scene_id
     regions = {region.region_id: region for region in snapshot.navigation.regions}
-    for region_id in bundle.manifest.walkable_region_ids + selected.navigation_patch.activate_region_ids:
+    for region_id in selected.navigation_patch.activate_region_ids:
         assert regions[region_id].requires_bridge and not regions[region_id].active
-    # Socket placement: world anchors equal transform + local anchors.
     socket = SCENARIO.sockets[0]
-    position = bundle.manifest.transform.position
-    assert tuple(p + a for p, a in zip(position, bundle.manifest.anchors.entry)) == socket.entry
-    assert tuple(p + a for p, a in zip(position, bundle.manifest.anchors.exit)) == socket.exit
     assert selected.entities[0].entity_id == socket.entity_id and selected.entities[0].position == socket.position
-    # The selected objective's arrival cell is reachable only with the patch applied.
     target = (socket.arrival_cell[0] + 0.5, 2.0, socket.arrival_cell[1] + 0.5)
     assert not reachable(snapshot.player.position, target, snapshot.navigation)
     assert reachable(snapshot.player.position, target, apply_patch(snapshot.navigation, selected.navigation_patch))
     assert 'local_path' not in json.dumps(FIXTURE)
-    result = BuildResult.model_validate_json((ROOT / 'contracts/fixtures/build-result.internal.json').read_text())
-    assert (result.job_id, result.asset_id) == (bundle.job.job_id, bundle.manifest.asset_id)
 
 
 def test_fixture_navigation_matches_authored_scenario(bundle):
@@ -175,7 +169,7 @@ def test_commands_reject_invalid_or_untrusted_payloads(payload):
         COMMAND.validate_python(payload)
 
 
-def test_valid_v2_commands():
+def test_valid_v3_commands():
     for payload in (
         {**INPUT, 'type': 'move_to', 'payload': {'destination': [11.5, 2, 12.5]}},
         {**INPUT, 'type': 'move_input', 'payload': {'direction': [-0.7071, 0.7071]}},
@@ -242,7 +236,7 @@ def test_movement_and_receipts_are_strict():
                 {**direction, 'mode': 'teleport'}, {**route, 'cell_path': []}):
         with pytest.raises(ValidationError):
             adapter.validate_python(bad)
-    receipt = {'command_id': 'cmd1', 'status': 'accepted', 'job_id': None, 'revision': 0, 'movement_seq': 1, 'movement': route, 'rejection': None}
+    receipt = {'command_id': 'cmd1', 'status': 'accepted', 'scene_id': None, 'revision': 0, 'movement_seq': 1, 'movement': route, 'rejection': None}
     CommandReceipt.model_validate(receipt)
     CommandReceipt.model_validate({**receipt, 'status': 'rejected', 'movement': None,
                                    'rejection': {'code': 'STALE_INPUT', 'message': 'A newer input was already applied.'}})
@@ -253,19 +247,21 @@ def test_movement_and_receipts_are_strict():
             CommandReceipt.model_validate(bad)
 
 
-@pytest.mark.parametrize(('field', 'value'), [('dimensions_m', [13, 1, 1]), ('dimensions_m', [1, float('nan'), 1]), ('detail', 'exec_code'), ('color_hex', 'red;import os')])
-def test_builder_spec_rejects_unsafe_values(field, value):
-    request = copy.deepcopy(FIXTURE['build_request'])
-    request['spec'][field] = value
+@pytest.mark.parametrize(('field', 'value'), [
+    ('dimensions_m', [13, 1, 1]), ('dimensions_m', [1, float('nan'), 1]),
+    ('detail', 'exec_code'), ('template_version', 2), ('template', 'script'), ('url', 'https://example.com/a.glb'),
+])
+def test_scene_spec_rejects_unsafe_values(field, value):
+    spec = {**FIXTURE['scene']['recipe']['spec'], field: value}
     with pytest.raises(ValidationError):
-        BuildRequest.model_validate(request)
+        SceneSpec.model_validate(spec)
 
 
-def test_manifest_rejects_external_url_and_local_path():
-    for updates in ({'url': 'https://example.com/bridge.glb'}, {'local_path': '/tmp/private.glb'}, {'url': '/assets/different_id.glb'},
-                    {'walkable_cells': [[13, 12]]}, {'contract_version': 1}):
+def test_scene_recipe_has_no_executable_content_or_conflicting_transform():
+    for updates in ({'url': 'https://example.com/bridge.glb'}, {'script': 'alert(1)'}, {'transform': {'scale': 2}},
+                    {'source_revision': -1}, {'scene_id': '../escape'}):
         with pytest.raises(ValidationError):
-            AssetManifest.model_validate({**FIXTURE['manifest'], **updates})
+            SceneRecipe.model_validate({**FIXTURE['scene']['recipe'], **updates})
 
 
 def test_new_events_validate_and_are_discriminated():
@@ -302,7 +298,7 @@ def test_generation_record_lineage_rules():
 
 def test_client_ack_is_consistent():
     with pytest.raises(ValidationError):
-        ClientAssetResult(command_id='cmd1', client_id='client1', asset_id='asset1', status='loaded', error_code='FAILED')
+        SceneClientResult(command_id='cmd1', client_id='client1', generation_id='gen1', status='ready', error_code='RENDER_FAILED')
 
 
 def test_typescript_mirrors_public_names_and_enums():
@@ -313,7 +309,7 @@ def test_typescript_mirrors_public_names_and_enums():
     ts = (ROOT / 'contracts/types.ts').read_text()
     for name in ('Region', 'SolidFootprint', 'Barrier', 'Navigation', 'NavigationPatch', 'BarrierUpdate', 'RouteMovement',
                  'DirectionMovement', 'Movement', 'InteractionRef', 'Player', 'Entity', 'CommandReceipt', 'CommandRejection',
-                 'Outcome', 'Milestone', 'GenerationTrigger', 'GenerationRecord', 'WorldSnapshot', 'AssetManifest',
+                 'Outcome', 'Milestone', 'GenerationTrigger', 'GenerationRecord', 'WorldSnapshot', 'SceneSpec', 'SceneRecipe', 'SceneRecord', 'SceneSummary',
                  'FixturePhase', 'FixtureBundle', 'Command', 'EngineEvent'):
         assert f'interface {name} ' in ts or f'type {name} =' in ts, name
     for alias in (contracts.FactKey, contracts.OutcomeKind, contracts.MilestoneKind, contracts.RejectionCode, contracts.TriggerKind):

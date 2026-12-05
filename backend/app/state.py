@@ -19,7 +19,7 @@ import math
 from typing import Literal
 
 from app.contracts import (
-    CONTRACT_VERSION, Contract, Count, Entity, Evidence, Facts, GenerationSummary, Id, JobRecord, Movement,
+    CONTRACT_VERSION, Contract, Count, Entity, Evidence, Facts, GenerationSummary, Id, SceneSummary, Movement,
     Navigation, Objective, Player, UtcDatetime, Vec3, WorldSnapshot,
 )
 from app.navigation import region_at
@@ -52,7 +52,7 @@ class WorldState(Contract):
     recorded_milestone_ids: list[Id]  # one-shot milestones already recorded (dedupe key)
 
 
-def to_snapshot(state: WorldState, *, last_event_id: int, jobs: list[JobRecord], generation_summaries: list[GenerationSummary]) -> WorldSnapshot:
+def to_snapshot(state: WorldState, *, last_event_id: int, scene_summaries: list[SceneSummary], generation_summaries: list[GenerationSummary]) -> WorldSnapshot:
     """Public view of the state. `last_event_id` must be read in the same transaction as the state."""
     x, y, z = state.player_position
     region = region_at(x, z, state.navigation)
@@ -75,7 +75,7 @@ def to_snapshot(state: WorldState, *, last_event_id: int, jobs: list[JobRecord],
         facts=dict(state.facts),
         evidence=[item.model_copy(deep=True) for item in state.evidence],
         active_objective=state.active_objective.model_copy(deep=True) if state.active_objective else None,
-        jobs=list(jobs),
+        scene_summaries=list(scene_summaries),
         generation_summaries=list(generation_summaries),
         navigation=state.navigation.model_copy(deep=True),
         movement=state.movement.model_copy(deep=True) if state.movement else None,

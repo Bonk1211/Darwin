@@ -1,14 +1,14 @@
 {
   "label": "MOCK",
   "snapshot": {
-    "contract_version": 2,
+    "contract_version": 3,
     "session_id": "session_mock",
     "branch_id": "branch_mock",
     "scenario_id": "ruin_v1",
     "revision": 5,
     "movement_seq": 4,
     "last_input_seq": 4,
-    "last_event_id": 30,
+    "last_event_id": 27,
     "simulated_at": "2026-12-05T10:00:40Z",
     "active_generation_id": null,
     "player": {
@@ -38,7 +38,6 @@
         ],
         "yaw": 3.141592653589793,
         "status": "prepared",
-        "asset_id": null,
         "interactions": [
           {
             "interaction_id": "inspect_dragon_1",
@@ -58,7 +57,6 @@
         ],
         "yaw": 0.0,
         "status": "prepared",
-        "asset_id": null,
         "interactions": [
           {
             "interaction_id": "ring_bell_1",
@@ -86,7 +84,6 @@
         ],
         "yaw": 0.0,
         "status": "prepared",
-        "asset_id": null,
         "interactions": [
           {
             "interaction_id": "toggle_gate_1",
@@ -114,7 +111,6 @@
         ],
         "yaw": 0.0,
         "status": "carried",
-        "asset_id": null,
         "interactions": [
           {
             "interaction_id": "pickup_seal_1",
@@ -186,92 +182,6 @@
       }
     ],
     "active_objective": null,
-    "jobs": [
-      {
-        "job_id": "job_bridge_1",
-        "generation_id": "gen_continuation",
-        "candidate_id": "cand_far_bridge",
-        "status": "awaiting_client",
-        "stage": "loading",
-        "started_at": "2026-12-05T10:00:29Z",
-        "updated_at": "2026-12-05T10:00:40Z",
-        "manifest": {
-          "contract_version": 2,
-          "asset_id": "asset_bridge_1",
-          "job_id": "job_bridge_1",
-          "generation_id": "gen_continuation",
-          "candidate_id": "cand_far_bridge",
-          "url": "/assets/asset_bridge_1.glb",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "byte_size": 1024,
-          "triangle_count": 120,
-          "bounds_m": {
-            "min": [
-              -1.5,
-              -0.4,
-              -1.5
-            ],
-            "max": [
-              1.5,
-              0,
-              1.5
-            ]
-          },
-          "transform": {
-            "position": [
-              14.5,
-              2,
-              12.5
-            ],
-            "yaw": 0,
-            "scale": 1
-          },
-          "anchors": {
-            "entry": [
-              -1.5,
-              0,
-              0
-            ],
-            "exit": [
-              1.5,
-              0,
-              0
-            ]
-          },
-          "collision": [
-            {
-              "center": [
-                14.5,
-                2.5,
-                10.95
-              ],
-              "size": [
-                3,
-                1,
-                0.1
-              ]
-            },
-            {
-              "center": [
-                14.5,
-                2.5,
-                14.05
-              ],
-              "size": [
-                3,
-                1,
-                0.1
-              ]
-            }
-          ],
-          "walkable_region_ids": [
-            "bridge_deck"
-          ]
-        },
-        "error": null,
-        "worker_state": "idle"
-      }
-    ],
     "generation_summaries": [
       {
         "generation_id": "gen_initial",
@@ -467,11 +377,18 @@
         }
       ]
     },
-    "movement": null
+    "movement": null,
+    "scene_summaries": [
+      {
+        "scene_id": "scene_bridge_1",
+        "generation_id": "gen_continuation",
+        "status": "awaiting_client"
+      }
+    ]
   },
   "generations": [
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "generation_id": "gen_initial",
       "parent_generation_id": null,
       "branch_id": "branch_mock",
@@ -563,7 +480,7 @@
             "activate_region_ids": [],
             "barrier_updates": []
           },
-          "asset_spec": null,
+          "scene_spec": null,
           "dialogue": [],
           "intent_matches": [
             "retrieve_seal",
@@ -620,7 +537,6 @@
               ],
               "yaw": 0,
               "status": "pending",
-              "asset_id": null,
               "interactions": []
             }
           ],
@@ -641,15 +557,14 @@
             ],
             "barrier_updates": []
           },
-          "asset_spec": {
-            "kind": "bridge",
+          "scene_spec": {
+            "template": "bridge",
+            "template_version": 1,
             "dimensions_m": [
               3,
               0.4,
               3
             ],
-            "color_hex": "#8B643E",
-            "style": "low_poly",
             "detail": "railings"
           },
           "dialogue": [],
@@ -705,10 +620,10 @@
             "candidate_id": "cand_bell",
             "goal_match": 1,
             "preference_match": 0,
-            "build_units": 0
+            "preparation_units": 0
           }
         ],
-        "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 build units)."
+        "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 preparation units)."
       },
       "status": "superseded",
       "superseded_reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete.",
@@ -716,10 +631,11 @@
         3,
         4,
         23
-      ]
+      ],
+      "scene_id": null
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "generation_id": "gen_continuation",
       "parent_generation_id": "gen_initial",
       "branch_id": "branch_mock",
@@ -815,7 +731,6 @@
               ],
               "yaw": 0,
               "status": "pending",
-              "asset_id": "asset_bridge_1",
               "interactions": []
             }
           ],
@@ -827,15 +742,14 @@
             ],
             "barrier_updates": []
           },
-          "asset_spec": {
-            "kind": "bridge",
+          "scene_spec": {
+            "template": "bridge",
+            "template_version": 1,
             "dimensions_m": [
               3,
               0.4,
               3
             ],
-            "color_hex": "#8B643E",
-            "style": "low_poly",
             "detail": "railings"
           },
           "dialogue": [],
@@ -894,7 +808,7 @@
             "activate_region_ids": [],
             "barrier_updates": []
           },
-          "asset_spec": null,
+          "scene_spec": null,
           "dialogue": [],
           "intent_matches": [
             "no_harm"
@@ -952,7 +866,7 @@
             "candidate_id": "cand_far_bridge",
             "goal_match": 0,
             "preference_match": 0,
-            "build_units": 2
+            "preparation_units": 2
           }
         ],
         "reason": "cand_bell_descent fails a hard check (its objective is already reachable without it). cand_far_bridge is the only eligible continuation and extends play onto the reserved far landing."
@@ -961,196 +875,14 @@
       "superseded_reason": null,
       "outcome_event_ids": [
         26,
-        30
-      ]
+        27
+      ],
+      "scene_id": "scene_bridge_1"
     }
   ],
-  "build_request": {
-    "contract_version": 2,
-    "job_id": "job_bridge_1",
-    "branch_id": "branch_mock",
-    "generation_id": "gen_continuation",
-    "candidate_id": "cand_far_bridge",
-    "source_revision": 5,
-    "asset_id": "asset_bridge_1",
-    "spec": {
-      "kind": "bridge",
-      "dimensions_m": [
-        3,
-        0.4,
-        3
-      ],
-      "color_hex": "#8B643E",
-      "style": "low_poly",
-      "detail": "railings"
-    },
-    "limits": {
-      "max_objects": 30,
-      "max_triangles": 20000,
-      "max_bytes": 10485760
-    },
-    "deadline_seconds": 30
-  },
-  "manifest": {
-    "contract_version": 2,
-    "asset_id": "asset_bridge_1",
-    "job_id": "job_bridge_1",
-    "generation_id": "gen_continuation",
-    "candidate_id": "cand_far_bridge",
-    "url": "/assets/asset_bridge_1.glb",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "byte_size": 1024,
-    "triangle_count": 120,
-    "bounds_m": {
-      "min": [
-        -1.5,
-        -0.4,
-        -1.5
-      ],
-      "max": [
-        1.5,
-        0,
-        1.5
-      ]
-    },
-    "transform": {
-      "position": [
-        14.5,
-        2,
-        12.5
-      ],
-      "yaw": 0,
-      "scale": 1
-    },
-    "anchors": {
-      "entry": [
-        -1.5,
-        0,
-        0
-      ],
-      "exit": [
-        1.5,
-        0,
-        0
-      ]
-    },
-    "collision": [
-      {
-        "center": [
-          14.5,
-          2.5,
-          10.95
-        ],
-        "size": [
-          3,
-          1,
-          0.1
-        ]
-      },
-      {
-        "center": [
-          14.5,
-          2.5,
-          14.05
-        ],
-        "size": [
-          3,
-          1,
-          0.1
-        ]
-      }
-    ],
-    "walkable_region_ids": [
-      "bridge_deck"
-    ]
-  },
-  "job": {
-    "job_id": "job_bridge_1",
-    "generation_id": "gen_continuation",
-    "candidate_id": "cand_far_bridge",
-    "status": "awaiting_client",
-    "stage": "loading",
-    "started_at": "2026-12-05T10:00:29Z",
-    "updated_at": "2026-12-05T10:00:40Z",
-    "manifest": {
-      "contract_version": 2,
-      "asset_id": "asset_bridge_1",
-      "job_id": "job_bridge_1",
-      "generation_id": "gen_continuation",
-      "candidate_id": "cand_far_bridge",
-      "url": "/assets/asset_bridge_1.glb",
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "byte_size": 1024,
-      "triangle_count": 120,
-      "bounds_m": {
-        "min": [
-          -1.5,
-          -0.4,
-          -1.5
-        ],
-        "max": [
-          1.5,
-          0,
-          1.5
-        ]
-      },
-      "transform": {
-        "position": [
-          14.5,
-          2,
-          12.5
-        ],
-        "yaw": 0,
-        "scale": 1
-      },
-      "anchors": {
-        "entry": [
-          -1.5,
-          0,
-          0
-        ],
-        "exit": [
-          1.5,
-          0,
-          0
-        ]
-      },
-      "collision": [
-        {
-          "center": [
-            14.5,
-            2.5,
-            10.95
-          ],
-          "size": [
-            3,
-            1,
-            0.1
-          ]
-        },
-        {
-          "center": [
-            14.5,
-            2.5,
-            14.05
-          ],
-          "size": [
-            3,
-            1,
-            0.1
-          ]
-        }
-      ],
-      "walkable_region_ids": [
-        "bridge_deck"
-      ]
-    },
-    "error": null,
-    "worker_state": "idle"
-  },
   "events": [
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 1,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1159,13 +891,13 @@
       "timestamp": "2026-12-05T10:00:01Z",
       "command_id": null,
       "generation_id": "gen_initial",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "generation_id": "gen_initial"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 2,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1174,13 +906,13 @@
       "timestamp": "2026-12-05T10:00:04Z",
       "command_id": null,
       "generation_id": "gen_initial",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "generation_id": "gen_initial"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 3,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1189,13 +921,13 @@
       "timestamp": "2026-12-05T10:00:05Z",
       "command_id": null,
       "generation_id": "gen_initial",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "selected_candidate_id": "cand_bell"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 4,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1204,14 +936,14 @@
       "timestamp": "2026-12-05T10:00:05Z",
       "command_id": null,
       "generation_id": "gen_initial",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "generation_id": "gen_initial",
-        "asset_id": null
+        "scene_id": null
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 5,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1220,13 +952,13 @@
       "timestamp": "2026-12-05T10:00:12Z",
       "command_id": "cmd_open_gate",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "command_id": "cmd_open_gate"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 6,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1235,7 +967,7 @@
       "timestamp": "2026-12-05T10:00:12Z",
       "command_id": "cmd_open_gate",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "kind": "gate_opened",
         "entity_id": "gate_1",
@@ -1244,7 +976,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 7,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1253,7 +985,7 @@
       "timestamp": "2026-12-05T10:00:12Z",
       "command_id": "cmd_open_gate",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "milestone_id": "ms_gate_opened",
         "kind": "gate_opened",
@@ -1264,7 +996,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 8,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1273,13 +1005,13 @@
       "timestamp": "2026-12-05T10:00:12Z",
       "command_id": "cmd_open_gate",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "revision": 1
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 9,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1288,7 +1020,7 @@
       "timestamp": "2026-12-05T10:00:15Z",
       "command_id": "cmd_walk_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "kind": "route_side_entered",
         "entity_id": "player_1",
@@ -1297,7 +1029,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 10,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1306,7 +1038,7 @@
       "timestamp": "2026-12-05T10:00:15Z",
       "command_id": "cmd_walk_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "milestone_id": "ms_route_side_entered",
         "kind": "route_side_entered",
@@ -1316,7 +1048,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 11,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1325,13 +1057,13 @@
       "timestamp": "2026-12-05T10:00:15Z",
       "command_id": "cmd_walk_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "revision": 2
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 12,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1340,7 +1072,7 @@
       "timestamp": "2026-12-05T10:00:17Z",
       "command_id": "cmd_walk_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "kind": "region_entered",
         "entity_id": "player_1",
@@ -1349,7 +1081,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 13,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1358,13 +1090,13 @@
       "timestamp": "2026-12-05T10:00:17Z",
       "command_id": "cmd_walk_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "revision": 3
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 14,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1373,7 +1105,7 @@
       "timestamp": "2026-12-05T10:00:18Z",
       "command_id": "cmd_walk_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "kind": "region_entered",
         "entity_id": "player_1",
@@ -1382,7 +1114,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 15,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1391,13 +1123,13 @@
       "timestamp": "2026-12-05T10:00:18Z",
       "command_id": "cmd_walk_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "revision": 4
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 16,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1406,13 +1138,13 @@
       "timestamp": "2026-12-05T10:00:22Z",
       "command_id": "cmd_take_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "command_id": "cmd_take_seal"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 17,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1421,7 +1153,7 @@
       "timestamp": "2026-12-05T10:00:22Z",
       "command_id": "cmd_take_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "kind": "seal_collected",
         "entity_id": "seal_1",
@@ -1430,7 +1162,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 18,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1439,7 +1171,7 @@
       "timestamp": "2026-12-05T10:00:22Z",
       "command_id": "cmd_take_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "kind": "objective_completed",
         "entity_id": "player_1",
@@ -1448,7 +1180,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 19,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1457,13 +1189,13 @@
       "timestamp": "2026-12-05T10:00:22Z",
       "command_id": "cmd_take_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "objective_id": "retrieve_seal"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 20,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1472,7 +1204,7 @@
       "timestamp": "2026-12-05T10:00:22Z",
       "command_id": "cmd_take_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "milestone_id": "ms_seal_collected",
         "kind": "seal_collected",
@@ -1483,7 +1215,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 21,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1492,7 +1224,7 @@
       "timestamp": "2026-12-05T10:00:22Z",
       "command_id": "cmd_take_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "milestone_id": "ms_objective_retrieve_seal",
         "kind": "objective_completed",
@@ -1503,7 +1235,7 @@
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 22,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1512,13 +1244,13 @@
       "timestamp": "2026-12-05T10:00:22Z",
       "command_id": "cmd_take_seal",
       "generation_id": null,
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "revision": 5
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 23,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1527,14 +1259,14 @@
       "timestamp": "2026-12-05T10:00:23Z",
       "command_id": null,
       "generation_id": "gen_initial",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "generation_id": "gen_initial",
         "reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete."
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 24,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1543,13 +1275,13 @@
       "timestamp": "2026-12-05T10:00:23Z",
       "command_id": null,
       "generation_id": "gen_continuation",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "generation_id": "gen_continuation"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 25,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1558,13 +1290,13 @@
       "timestamp": "2026-12-05T10:00:27Z",
       "command_id": null,
       "generation_id": "gen_continuation",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "generation_id": "gen_continuation"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 26,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
@@ -1573,148 +1305,25 @@
       "timestamp": "2026-12-05T10:00:28Z",
       "command_id": null,
       "generation_id": "gen_continuation",
-      "job_id": null,
+      "scene_id": null,
       "payload": {
         "selected_candidate_id": "cand_far_bridge"
       }
     },
     {
-      "contract_version": 2,
+      "contract_version": 3,
       "event_id": 27,
       "session_id": "session_mock",
       "branch_id": "branch_mock",
       "revision": 5,
-      "type": "job.updated",
-      "timestamp": "2026-12-05T10:00:29Z",
-      "command_id": null,
-      "generation_id": "gen_continuation",
-      "job_id": "job_bridge_1",
-      "payload": {
-        "job_id": "job_bridge_1",
-        "status": "running",
-        "stage": "modeling"
-      }
-    },
-    {
-      "contract_version": 2,
-      "event_id": 28,
-      "session_id": "session_mock",
-      "branch_id": "branch_mock",
-      "revision": 5,
-      "type": "job.updated",
-      "timestamp": "2026-12-05T10:00:34Z",
-      "command_id": null,
-      "generation_id": "gen_continuation",
-      "job_id": "job_bridge_1",
-      "payload": {
-        "job_id": "job_bridge_1",
-        "status": "running",
-        "stage": "exporting"
-      }
-    },
-    {
-      "contract_version": 2,
-      "event_id": 29,
-      "session_id": "session_mock",
-      "branch_id": "branch_mock",
-      "revision": 5,
-      "type": "job.updated",
-      "timestamp": "2026-12-05T10:00:38Z",
-      "command_id": null,
-      "generation_id": "gen_continuation",
-      "job_id": "job_bridge_1",
-      "payload": {
-        "job_id": "job_bridge_1",
-        "status": "running",
-        "stage": "checking"
-      }
-    },
-    {
-      "contract_version": 2,
-      "event_id": 30,
-      "session_id": "session_mock",
-      "branch_id": "branch_mock",
-      "revision": 5,
-      "type": "asset.ready",
+      "type": "scene.prepared",
       "timestamp": "2026-12-05T10:00:40Z",
       "command_id": null,
       "generation_id": "gen_continuation",
-      "job_id": "job_bridge_1",
+      "scene_id": "scene_bridge_1",
       "payload": {
-        "job_id": "job_bridge_1",
-        "manifest": {
-          "contract_version": 2,
-          "asset_id": "asset_bridge_1",
-          "job_id": "job_bridge_1",
-          "generation_id": "gen_continuation",
-          "candidate_id": "cand_far_bridge",
-          "url": "/assets/asset_bridge_1.glb",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "byte_size": 1024,
-          "triangle_count": 120,
-          "bounds_m": {
-            "min": [
-              -1.5,
-              -0.4,
-              -1.5
-            ],
-            "max": [
-              1.5,
-              0,
-              1.5
-            ]
-          },
-          "transform": {
-            "position": [
-              14.5,
-              2,
-              12.5
-            ],
-            "yaw": 0,
-            "scale": 1
-          },
-          "anchors": {
-            "entry": [
-              -1.5,
-              0,
-              0
-            ],
-            "exit": [
-              1.5,
-              0,
-              0
-            ]
-          },
-          "collision": [
-            {
-              "center": [
-                14.5,
-                2.5,
-                10.95
-              ],
-              "size": [
-                3,
-                1,
-                0.1
-              ]
-            },
-            {
-              "center": [
-                14.5,
-                2.5,
-                14.05
-              ],
-              "size": [
-                3,
-                1,
-                0.1
-              ]
-            }
-          ],
-          "walkable_region_ids": [
-            "bridge_deck"
-          ]
-        }
+        "scene_id": "scene_bridge_1",
+        "generation_id": "gen_continuation"
       }
     }
   ],
@@ -1767,11 +1376,30 @@
         24,
         25,
         26,
-        27,
-        28,
-        29,
-        30
+        27
       ]
     }
-  ]
+  ],
+  "scene": {
+    "recipe": {
+      "scene_id": "scene_bridge_1",
+      "generation_id": "gen_continuation",
+      "candidate_id": "cand_far_bridge",
+      "branch_id": "branch_mock",
+      "source_revision": 5,
+      "entity_id": "bridge_1",
+      "spec": {
+        "template": "bridge",
+        "template_version": 1,
+        "dimensions_m": [
+          3,
+          0.4,
+          3
+        ],
+        "detail": "railings"
+      }
+    },
+    "status": "awaiting_client",
+    "error_code": null
+  }
 }

@@ -4,6 +4,8 @@ import { EvolutionMonitor } from './evolution/EvolutionMonitor';
 import { Narration } from './evolution/Narration';
 import { GoalInput } from './evolution/GoalInput';
 import { PlayableWorld } from './game/PlayableWorld';
+import { LivePlayableWorld } from './game/LivePlayableWorld';
+import { JudgeControls } from './evolution/JudgeControls';
 import { WorldPreview } from './game/WorldPreview';
 import { useRuntime } from './shared/runtime';
 import { viewModes } from './shared/state';
@@ -19,9 +21,9 @@ export function App() {
   const monitorBase = import.meta.env.VITE_MONITOR_URL || (import.meta.env.DEV ? 'http://127.0.0.1:5174/' : '');
   const monitorUrl = !isLocal && monitorBase ? new URL(monitorBase, window.location.href) : null;
   if (monitorUrl && snapshot && connection !== 'mock') monitorUrl.searchParams.set('session', snapshot.session_id);
-  return <main className={isLocal ? "local-app" : undefined}>
+  return <main className={isLocal || dataMode === 'live' ? "local-app" : undefined}>
     <header className="app-header">
-      <div>{!isLocal && <span className="eyebrow">Shared development scaffold</span>}<h1>Darwin Engine<span className="accent">.</span></h1></div>
+      <div>{!isLocal && <span className="eyebrow">Server-authoritative world</span>}<h1>Darwin Engine<span className="accent">.</span></h1></div>
       <div className="header-actions"><span className={`pill ${isMock && !isLocal ? 'mock' : ''}`}>{isLocal ? 'LOCAL SCENARIO' : isMock ? 'MOCK' : connection}</span>
         {isLocal && <nav aria-label="Display mode">{viewModes.map((mode) => <button key={mode} aria-pressed={viewMode === mode}
           onClick={() => setViewMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}</nav>}
@@ -29,14 +31,15 @@ export function App() {
       </div>
     </header>
     {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line"><span>{snapshot?.session_id ?? 'Connecting to session…'}</span>
-      <span>Revision {snapshot?.revision ?? '—'} · contract v2</span></div>}
+      <span>Revision {snapshot?.revision ?? '—'} · contract v3</span></div>}
     {error && <p role="alert" className="error">{error}</p>}
     {isLocal && viewMode === 'inspect' && <p className="notice">The local world continues while this tab is visible. Inspect releases movement keys and cancels pending object use.</p>}
     {isLocal ? <div className={`workspace mode-${viewMode}`}>
       <div hidden={viewMode === 'inspect'}>{local ? <PlayableWorld runtime={local} /> : <p>Preparing the ruins…</p>}</div>
       <div hidden={viewMode === 'play'}><EvolutionMonitor /></div>
-    </div> : <WorldPreview />}
+    </div> : dataMode === 'live' ? <LivePlayableWorld key={`world-${snapshot?.session_id ?? 'connecting'}`} /> : <WorldPreview />}
     <GoalInput />
+    {dataMode === 'live' && <JudgeControls key={`judge-${snapshot?.session_id}`} />}
     {!isLocal && <Narration />}
     {!isLocal && <footer className="app-footer">One shared session · separate game and monitor</footer>}
   </main>;

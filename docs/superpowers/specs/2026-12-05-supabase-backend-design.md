@@ -1,6 +1,6 @@
 # Darwin backend: Supabase persistence and Three.js scene design
 
-Status: implementation design, revised 5 December 2026. This replaces the earlier external geometry-build and asset-publication design. Code on main `2613f37` still uses contract v2 and legacy asset/job shapes; this document does not claim that migration or Supabase runtime integration has happened.
+Status: implementation design, revised 5 December 2026. Contract v3, Postgres persistence, OpenRouter and the live Three.js scene flow are now implemented on `codex/supabase-threejs-openrouter`. See [current verification evidence](../../../tests/INTEGRATION.md) and [runtime setup](../../../README.md). Historical baseline references below explain the migration; hosted credentials and five live model/device trials remain outstanding. Later-stage replay checkpoints containing generated entities are explicitly rejected until provenance-aware scene forking is implemented.
 
 ## Architecture and scope
 
@@ -57,7 +57,7 @@ Snapshot refresh reconstructs active scene geometry from stored recipes and curr
 
 ## Supabase setup and credentials
 
-Earlier setup in this chat authenticated MCP for project `frbcbwqhnpirfacgpkvk` (Darwin, Singapore, Postgres 17). Earlier inspection saw no public/darwin tables. This is not a new inventory: recheck before hosted changes. MCP OAuth is tool authorization, not a runtime DSN. Runtime credentials and migrations remain unimplemented.
+Earlier setup in this chat authenticated MCP for project `frbcbwqhnpirfacgpkvk` (Darwin, Singapore, Postgres 17). Earlier inspection saw no public/darwin tables. This is not a new inventory: recheck before hosted changes. MCP OAuth is tool authorization, not a runtime DSN. Runtime credentials are still user-supplied; the checked-in migration is in `supabase/migrations` and hosted application has not been performed.
 
 A adds locked `psycopg[binary,pool]` and pytest-asyncio. Use AsyncConnectionPool(min_size=1,max_size=4,timeout=5), opened/closed in lifespan, with no connection at import. Keep the installed OpenAI SDK; no Supabase Storage SDK is required. Runtime environment: `SUPABASE_DB_URL`, `DARWIN_DEMO_TOOLS_ENABLED=false`, existing `OPENAI_API_KEY`, `DARWIN_DIRECTOR_MODEL`, `DARWIN_DIRECTOR_TIMEOUT_SECONDS`. No Storage secret, bucket or export-root configuration is required.
 

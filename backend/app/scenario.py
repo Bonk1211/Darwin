@@ -136,7 +136,7 @@ def _region(region_id: str, x: tuple[float, float], z: tuple[float, float], h0: 
 
 
 def _entity(entity_id: str, template: str, position: Vec3, interactions: list[dict], yaw: float = 0.0) -> Entity:
-    return Entity(entity_id=entity_id, template=template, position=position, yaw=yaw, status='prepared', asset_id=None,
+    return Entity(entity_id=entity_id, template=template, position=position, yaw=yaw, status='prepared',
                   interactions=[{'entity_id': entity_id, **item} for item in interactions])
 
 

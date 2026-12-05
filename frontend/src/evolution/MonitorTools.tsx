@@ -1,6 +1,5 @@
 import { EntityInspector } from './EntityInspector';
 import { useRuntime } from '../shared/runtime';
-import { JudgeControls } from './JudgeControls';
 import { Captions } from './Narration';
 
 export function MonitorTools() {
@@ -10,7 +9,7 @@ export function MonitorTools() {
   const originalUrl = new URL(window.location.href);
   originalUrl.searchParams.delete('original');
   if (original) originalUrl.searchParams.set('session', original);
-  return <section className="monitor-tools" aria-label="Generation history and build status">
+  return <section className="monitor-tools" aria-label="Generation history and scene status">
     <p role="status">Connection: {connection}. {connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : 'The world continues independently of this dashboard.'}</p>
     {original && <p className="notice">Replay session · <a href={originalUrl.href}>Return to original session</a></p>}
     <label htmlFor="generation-select">Inspect generation</label>{' '}
@@ -18,17 +17,16 @@ export function MonitorTools() {
       <option value="">Follow latest</option>
       {snapshot?.generation_summaries.map(g => <option key={g.generation_id} value={g.generation_id}>{g.generation_id} · {g.status}</option>)}
     </select>
-    <h3>Build and activation</h3>
+    <h3>Scene preparation and activation</h3>
     {generation && <p>{generation.parent_generation_id ?? 'Prepared world'} → {generation.generation_id} · {generation.status}</p>}
     <p>{generation && snapshot?.active_generation_id === generation.generation_id ? 'This generation is the active scene.' : 'The inspected generation is not the active scene.'}</p>
-    {!snapshot?.jobs.some(j => j.generation_id === generation?.generation_id) && <p className="muted">No build job recorded for this generation.</p>}
-    {snapshot?.jobs.filter(j => j.generation_id === generation?.generation_id).map(job => <article className="candidate" key={job.job_id}>
-      <h4>{job.stage} · {job.status}</h4><p>Job {job.job_id} · worker {job.worker_state}</p>
-      <p>Started: {job.started_at ?? 'Not started'}<br />Last update: {job.updated_at}</p>
-      {job.started_at && <p>Recorded elapsed: {Math.max(0, (Date.parse(job.updated_at) - Date.parse(job.started_at)) / 1000)} seconds</p>}
-      {job.status === 'awaiting_client' && <p>Export ready; awaiting client loading and backend activation. Not yet playable.</p>}
-      {job.status === 'superseded' && <p>Obsolete output must not activate.</p>}
-      {job.error && <p className="error">{job.error.code}: {job.error.message}</p>}
+    {!snapshot?.scene_summaries.some(scene => scene.generation_id === generation?.generation_id) && <p className="muted">This generation uses prepared world content or has no prepared scene.</p>}
+    {snapshot?.scene_summaries.filter(scene => scene.generation_id === generation?.generation_id).map(scene => <article className="candidate" key={scene.scene_id}>
+      <h4>{scene.status.replaceAll('_', ' ')}</h4><p>Scene {scene.scene_id}</p>
+      {scene.status === 'awaiting_client' && <p>Recipe prepared; waiting for the game renderer and backend activation. Not yet playable.</p>}
+      {scene.status === 'active' && <p>The backend activated this scene.</p>}
+      {scene.status === 'failed' && <p className="error">Scene preparation failed. The existing world is retained.</p>}
+      {scene.status === 'superseded' && <p>Obsolete content cannot activate.</p>}
     </article>)}
     <details><summary>Source and outcome references</summary>
       <p>Trigger: {generation?.trigger.kind ?? 'Not recorded'} · milestones: {generation?.trigger.milestone_ids.join(', ') || 'None'}</p>
@@ -44,7 +42,6 @@ export function MonitorTools() {
       }) : <p>No outcome references recorded.</p>}
     </details>
     <EntityInspector />
-    <JudgeControls key={snapshot?.session_id} />
     <Captions />
   </section>;
 }

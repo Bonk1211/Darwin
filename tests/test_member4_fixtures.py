@@ -14,5 +14,5 @@ def test_member4_cycle_fixtures_use_unmodified_contract():
         assert frame.generations[-1].parent_generation_id == frame.generations[0].generation_id
         assert all(e.kind == 'observed' for e in frame.snapshot.evidence)
     assert frames[0].snapshot.active_generation_id is None
-    assert frames[1].job.error is not None
+    assert frames[1].scene.error_code is not None
     assert frames[2].snapshot.active_generation_id == frames[2].generations[-1].generation_id

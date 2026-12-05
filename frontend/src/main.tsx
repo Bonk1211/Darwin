@@ -4,5 +4,5 @@ import { RuntimeProvider } from './shared/runtime';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
-  <RuntimeProvider><App /></RuntimeProvider>,
+  <RuntimeProvider sessionId={new URLSearchParams(window.location.search).get('session')?.trim() || undefined}><App /></RuntimeProvider>,
 );

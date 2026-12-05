@@ -1,124 +1,44 @@
-"""Durable session storage on stdlib sqlite3 (WAL, one connection, short transactions).
-
-Single-worker app: one connection guarded by a threading lock; every public method is one short
-transaction and never awaits. The world commit path is `commit`: it compares the stored revision,
-writes the new WorldState, assigns per-session event IDs, writes the events, records milestones
-(deduplicated by session + milestone_id) and stores the command receipt in ONE transaction.
-Callers broadcast the returned events only after `commit` returns (persist before broadcast).
-
-Schema (version 1, created idempotently):
-  meta(key PK, value)                                      schema_version
-  sessions(session_id PK, branch_id, scenario_id, create_command_id UNIQUE, create_body_sha256, label, created_at)
-  world_state(session_id PK, revision, state_json, updated_at)
-  events(session_id, event_id, type, revision, event_json)               PK(session_id, event_id)
-  commands(session_id, command_id, body_sha256, receipt_json, created_at) PK(session_id, command_id)
-  milestones(session_id, milestone_id, kind, event_id)                    PK(session_id, milestone_id)
-  generations(session_id, generation_id, seq, status, record_json)        PK(session_id, generation_id)
-  jobs(session_id, job_id, seq, status, job_json)                         PK(session_id, job_id)
-  assets(asset_id, ext, session_id, sha256, byte_size, created_at)        PK(asset_id, ext)
-  engine_kv(session_id, key, value_json)                                  PK(session_id, key)
-
-`engine_kv` (added in Phase 4, created idempotently, so schema_version stays 1) holds engine
-bookkeeping that has no contract shape: pre-selection WorldState snapshots for replays
-(`presel:<generation_id>`) and per-line dialogue delivery status (`dialogue:<generation_id>`).
-"""
+"""Atomic, validated Postgres persistence. Schema is installed only by reviewed migrations."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
-import sqlite3
-import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
+from psycopg import AsyncConnection, Error as DatabaseError, OperationalError
+from psycopg.conninfo import conninfo_to_dict
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import BaseModel, TypeAdapter
 
-from app.contracts import CONTRACT_VERSION, CommandReceipt, EngineEvent, GenerationRecord, GenerationSummary, JobRecord
+from app.contracts import (CONTRACT_VERSION, CommandReceipt, EngineEvent, GenerationRecord,
+                           GenerationSummary, GenerationTrigger, SceneClientResult, SceneRecord, SceneSummary)
 from app.state import WorldState
 
 SCHEMA_VERSION = 1
 EVENT_ADAPTER: TypeAdapter = TypeAdapter(EngineEvent)
-
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS sessions (
-    session_id TEXT PRIMARY KEY,
-    branch_id TEXT NOT NULL,
-    scenario_id TEXT NOT NULL,
-    create_command_id TEXT NOT NULL UNIQUE,
-    create_body_sha256 TEXT NOT NULL,
-    label TEXT,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS world_state (
-    session_id TEXT PRIMARY KEY REFERENCES sessions(session_id),
-    revision INTEGER NOT NULL,
-    state_json TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS events (
-    session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    event_id INTEGER NOT NULL,
-    type TEXT NOT NULL,
-    revision INTEGER NOT NULL,
-    event_json TEXT NOT NULL,
-    PRIMARY KEY (session_id, event_id)
-);
-CREATE TABLE IF NOT EXISTS commands (
-    session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    command_id TEXT NOT NULL,
-    body_sha256 TEXT NOT NULL,
-    receipt_json TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    PRIMARY KEY (session_id, command_id)
-);
-CREATE TABLE IF NOT EXISTS milestones (
-    session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    milestone_id TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    event_id INTEGER NOT NULL,
-    PRIMARY KEY (session_id, milestone_id)
-);
-CREATE TABLE IF NOT EXISTS generations (
-    session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    generation_id TEXT NOT NULL,
-    seq INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    record_json TEXT NOT NULL,
-    PRIMARY KEY (session_id, generation_id)
-);
-CREATE TABLE IF NOT EXISTS jobs (
-    session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    job_id TEXT NOT NULL,
-    seq INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    job_json TEXT NOT NULL,
-    PRIMARY KEY (session_id, job_id)
-);
-CREATE TABLE IF NOT EXISTS assets (
-    asset_id TEXT NOT NULL,
-    ext TEXT NOT NULL CHECK (ext IN ('glb', 'mp3')),
-    session_id TEXT,
-    sha256 TEXT NOT NULL,
-    byte_size INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    PRIMARY KEY (asset_id, ext)
-);
-CREATE TABLE IF NOT EXISTS engine_kv (
-    session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    key TEXT NOT NULL,
-    value_json TEXT NOT NULL,
-    PRIMARY KEY (session_id, key)
-);
-"""
+T = TypeVar('T')
+# Inherited only within one SQL callback; callbacks must not spawn tasks or perform external I/O.
+_ACTIVE: ContextVar[tuple | None] = ContextVar('darwin_transaction', default=None)
 
 
 class StoreError(Exception):
     pass
+
+
+class StoreUnavailable(StoreError):
+    """Retryable database failure; never includes connection strings or raw database errors."""
+
+
+class RuntimeOwnershipLost(StoreUnavailable):
+    """Only a new runtime may acquire the writer lock after the owner connection fails."""
 
 
 class SessionNotFound(StoreError):
@@ -154,7 +74,7 @@ class EventDraft:
     payload: dict[str, Any]
     command_id: str | None = None
     generation_id: str | None = None
-    job_id: str | None = None
+    scene_id: str | None = None
     source_refs: tuple[int, ...] = ()
     milestone_id: str | None = None
     milestone_kind: str | None = None
@@ -191,14 +111,14 @@ def rejected(command_id: str, rejection) -> EventDraft:
 
 
 def rule_event_drafts(result, command_id: str | None, lead: list[EventDraft], *, generation_id: str | None = None,
-                      job_id: str | None = None) -> list[EventDraft]:
+                      scene_id: str | None = None) -> list[EventDraft]:
     """Ordered events for one rules.RuleResult commit: `lead` (command.committed/rejected), one
     outcome.committed per outcome, objective.completed per completed objective, milestone.recorded
     per milestone (source = its outcome event), command.rejected per arrival rejection (original
     interact command ID), then world.changed when the revision advanced. Motion alone: no events."""
     drafts = list(lead)
     base = len(drafts)
-    env = {'generation_id': generation_id, 'job_id': job_id}
+    env = {'generation_id': generation_id, 'scene_id': scene_id}
     for outcome in result.outcomes:
         drafts.append(EventDraft('outcome.committed', outcome.model_dump(mode='json'), command_id=command_id, **env))
     for objective_id in result.completed_objective_ids:
@@ -218,359 +138,489 @@ def rule_event_drafts(result, command_id: str | None, lead: list[EventDraft], *,
 class SnapshotRead:
     state: WorldState
     last_event_id: int
-    jobs: list[JobRecord]
+    scene_summaries: list[SceneSummary]
     generation_summaries: list[GenerationSummary]
 
 
-def _iso(value: datetime) -> str:
-    return value.isoformat()
+def _json(value):
+    return Jsonb(value.model_dump(mode='json') if isinstance(value, BaseModel) else value)
+
+
+def validate_db_url(url: str, *, local_only: bool = False) -> dict:
+    if not url:
+        raise StoreError('SUPABASE_DB_URL is required; the live backend has no local fallback.')
+    try:
+        values = conninfo_to_dict(url)
+    except Exception:
+        raise StoreError('Invalid Postgres connection configuration.') from None
+    host = values.get('host', '')
+    local = host in {'localhost', '127.0.0.1', '::1'}
+    if local_only and (not local or values.get('hostaddr', host) not in {'localhost', '127.0.0.1', '::1'}):
+        raise StoreError('Database tests require a loopback-only DARWIN_TEST_DB_URL.')
+    if not host or ',' in host or (values.get('hostaddr') and not local):
+        raise StoreError('Use one explicit Postgres host from the connection setup.')
+    if not local and values.get('sslmode') != 'verify-full':
+        raise StoreError('Hosted Postgres requires sslmode=verify-full and a trusted certificate.')
+    if not local and values.get('port') == '6543':
+        raise StoreError('Use a Direct or session-mode connection, not transaction pooling.')
+    return values
 
 
 class Store:
-    def __init__(self, path: Path | str):
-        self.path = str(path)
-        self._lock = threading.RLock()
-        self._conn = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        with self._lock:
-            self._conn.execute('PRAGMA journal_mode=WAL')
-            self._conn.execute('PRAGMA synchronous=NORMAL')
-            self._conn.execute('PRAGMA foreign_keys=ON')
-            self._conn.execute('PRAGMA busy_timeout=5000')
-            self._migrate()
+    def __init__(self, db_url: str):
+        self._url = db_url
+        self.pool: AsyncConnectionPool | None = None
+        self._owner: AsyncConnection | None = None
+        self._owner_check = asyncio.Lock()
+        self._ownership_lost = False
 
-    # ------------------------------------------------------------------ plumbing
+    async def open(self) -> None:
+        validate_db_url(self._url)
+        self.pool = AsyncConnectionPool(self._url, min_size=1, max_size=4, timeout=5, open=False,
+                                       kwargs={'autocommit': True, 'row_factory': dict_row, 'connect_timeout': 5})
+        try:
+            await self.pool.open(wait=True, timeout=5)
+            async with self.pool.connection() as db:
+                row = await (await db.execute('SELECT version FROM darwin.schema_meta WHERE singleton')).fetchone()
+                if row is None or row['version'] != SCHEMA_VERSION:
+                    raise StoreError('Database schema is unavailable or unsupported; apply the reviewed migration.')
+                role = await (await db.execute("SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, "
+                                              "pg_has_role(current_user, 'darwin_runtime', 'MEMBER') AS runtime "
+                                              'FROM pg_roles WHERE rolname = current_user')).fetchone()
+                if any(role[k] for k in ('rolsuper', 'rolbypassrls', 'rolcreatedb', 'rolcreaterole')) or not role['runtime']:
+                    raise StoreError('SUPABASE_DB_URL must use the restricted darwin_runtime login.')
+        except (DatabaseError, PoolTimeout):
+            await self.close()
+            raise StoreUnavailable('Postgres startup failed; verify the server-only connection and migration.') from None
+        except BaseException:
+            await self.close()
+            raise
 
-    def close(self) -> None:
-        with self._lock:
-            self._conn.close()
+    async def acquire_runtime_owner(self) -> None:
+        try:
+            self._owner = await AsyncConnection.connect(self._url, autocommit=True, row_factory=dict_row, connect_timeout=5, options='-c statement_timeout=5000')
+            row = await (await self._owner.execute('SELECT pg_try_advisory_lock(68421, 1) AS owned')).fetchone()
+            if not row['owned']:
+                await self._owner.close()
+                self._owner = None
+                raise StoreError('Another Darwin runtime owns this database; only one backend may run.')
+            self._ownership_lost = False
+        except DatabaseError:
+            raise StoreUnavailable('Could not acquire database runtime ownership.') from None
 
-    @contextmanager
-    def _tx(self) -> Iterator[sqlite3.Connection]:
-        with self._lock:
-            self._conn.execute('BEGIN IMMEDIATE')
+    async def check_owner(self) -> None:
+        async with self._owner_check:
+            if self._owner is None or self._ownership_lost:
+                raise RuntimeOwnershipLost('Database runtime ownership is unavailable; restart to recover safely.')
             try:
-                yield self._conn
-            except BaseException:
-                self._conn.execute('ROLLBACK')
-                raise
-            else:
-                self._conn.execute('COMMIT')
+                row = await (await self._owner.execute("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' "
+                              'AND pid=pg_backend_pid() AND classid=68421 AND objid=1 AND granted) AS owned')).fetchone()
+                if not row['owned']:
+                    raise OperationalError('ownership lost')
+            except DatabaseError:
+                self._ownership_lost = True
+                raise RuntimeOwnershipLost('Database runtime ownership was lost; restart to recover safely.') from None
 
-    def _migrate(self) -> None:
-        with self._tx() as db:
-            for statement in _SCHEMA.split(';'):
-                if statement.strip():
-                    db.execute(statement)
-            row = db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
-            if row is None:
-                db.execute("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
-            elif int(row['value']) != SCHEMA_VERSION:
-                raise StoreError(f'Unsupported database schema version {row["value"]}; expected {SCHEMA_VERSION}.')
+    async def close(self) -> None:
+        if self._owner is not None:
+            await self._owner.close()
+            self._owner = None
+        if self.pool is not None:
+            await self.pool.close()
+            self.pool = None
+
+    @asynccontextmanager
+    async def _connection(self, *, write: bool = False, session_id: str | None = None, snapshot: bool = False):
+        active = _ACTIVE.get()
+        if active is not None and active[0] is self:
+            if session_id is not None and active[2] is not None and session_id != active[2]:
+                raise StoreError('A transaction cannot mutate another session.')
+            yield active[1]
+            return
+        if self.pool is None:
+            raise StoreUnavailable('Postgres is not connected.')
+        if write:
+            await self.check_owner()
+        try:
+            async with self.pool.connection() as db:
+                async with db.transaction():
+                    if snapshot:
+                        await db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+                    await db.execute("SET LOCAL lock_timeout = '2s'")
+                    await db.execute("SET LOCAL statement_timeout = '5s'")
+                    if write and session_id is not None:
+                        await self._session_row(db, session_id, lock=True)
+                    token = _ACTIVE.set((self, db, session_id, []))
+                    try:
+                        yield db
+                        if write:
+                            await self.check_owner()
+                    finally:
+                        _ACTIVE.reset(token)
+        except (DatabaseError, PoolTimeout):
+            raise StoreUnavailable('Database operation failed; retry with the original command ID.') from None
+
+    async def transact(self, session_id: str, fn: Callable[[AsyncConnection], Awaitable[T]]) -> T:
+        """Lock the session and run one SQL-only callback; all nested Store calls share its transaction."""
+        result = None
+        finished = False
+        markers = []
+        try:
+            async with self._connection(write=True, session_id=session_id) as db:
+                markers = _ACTIVE.get()[3]
+                result = await fn(db)
+                finished = True
+            return result
+        except StoreUnavailable:
+            # A lost COMMIT response is resolved by persisted identities, never by replaying the callback.
+            if finished and markers:
+                # Immutable event envelopes also resolve engine commits that have no player command.
+                durable = [m for m in markers if m[0] in ('receipt', 'event')]
+                for (kind, sid, identity), expected in {tuple(m[:3]): m[3] for m in durable or markers}.items():
+                    if kind == 'receipt':
+                        prior = await self.get_receipt(sid, identity)
+                        matches = prior is not None and prior[0] == expected
+                    elif kind == 'event':
+                        prior = await self.get_event(sid, identity)
+                        matches = prior is not None and prior.model_dump(mode='json') == expected
+                    elif kind == 'scene':
+                        prior = await self.get_scene(sid, identity)
+                        matches = prior is not None and prior.model_dump(mode='json') == expected
+                    elif kind == 'generation':
+                        prior = await self.get_generation(sid, identity)
+                        matches = prior is not None and prior.model_dump(mode='json') == expected
+                    else:
+                        prior = await self.load_state(sid)
+                        matches = prior.model_dump(mode='json') == expected
+                    if not matches:
+                        raise
+                return result
+            raise
 
     @staticmethod
-    def _session_row(db: sqlite3.Connection, session_id: str) -> sqlite3.Row:
-        row = db.execute('SELECT * FROM sessions WHERE session_id = ?', (session_id,)).fetchone()
+    async def _session_row(db, session_id: str, *, lock=False):
+        sql = 'SELECT * FROM darwin.sessions WHERE session_id = %s' + (' FOR UPDATE' if lock else '')
+        row = await (await db.execute(sql, (session_id,))).fetchone()
         if row is None:
             raise SessionNotFound(session_id)
+        state = WorldState.model_validate(row['state'])
+        if (state.session_id, state.branch_id, state.revision, state.movement_seq) != (
+                row['session_id'], row['branch_id'], row['revision'], row['movement_seq']):
+            raise StoreError('Stored session counters or identity do not match its validated state.')
         return row
 
-    @staticmethod
-    def _last_event_id(db: sqlite3.Connection, session_id: str) -> int:
-        return db.execute('SELECT COALESCE(MAX(event_id), 0) FROM events WHERE session_id = ?', (session_id,)).fetchone()[0]
+    async def find_session_by_create_command(self, command_id: str) -> tuple[str, str] | None:
+        async with self._connection() as db:
+            row = await (await db.execute('SELECT session_id, body_hash FROM darwin.creation_receipts WHERE command_id=%s', (command_id,))).fetchone()
+        return None if row is None else (row['session_id'], row['body_hash'])
 
-    @staticmethod
-    def _state(db: sqlite3.Connection, session_id: str) -> WorldState:
-        row = db.execute('SELECT state_json FROM world_state WHERE session_id = ?', (session_id,)).fetchone()
-        if row is None:
-            raise SessionNotFound(session_id)
-        return WorldState.model_validate_json(row['state_json'])
+    async def find_replay(self, source_session_id: str, command_id: str) -> tuple[str, str] | None:
+        async with self._connection() as db:
+            row = await (await db.execute('SELECT new_session_id, body_hash FROM darwin.replay_receipts '
+                                         'WHERE source_session_id=%s AND command_id=%s', (source_session_id, command_id))).fetchone()
+        return None if row is None else (row['new_session_id'], row['body_hash'])
 
-    # ------------------------------------------------------------------ sessions
+    async def create_session(self, command_id: str, body_hash: str, state: WorldState, *, label: str | None = None,
+                             events=(), timestamp: datetime | None = None, replay_of: str | None = None,
+                             initializer: Callable[[str], Awaitable[None]] | None = None) -> tuple[str, bool]:
+        state = WorldState.model_validate(state.model_dump())
+        async def lookup():
+            return await (self.find_replay(replay_of, command_id) if replay_of else self.find_session_by_create_command(command_id))
+        try:
+            async with self._connection(write=True) as db:
+                await db.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))',
+                                 (f'replay:{replay_of}:{command_id}' if replay_of else f'create:{command_id}',))
+                prior = await lookup()
+                if prior:
+                    if prior[1] != body_hash:
+                        raise CommandIdReused(command_id)
+                    return prior[0], False
+                await db.execute('INSERT INTO darwin.sessions(session_id,branch_id,scenario_id,state,revision,movement_seq,label,created_at) '
+                                 'VALUES (%s,%s,%s,%s,%s,%s,%s,%s)',
+                                 (state.session_id,state.branch_id,state.scenario_id,_json(state),state.revision,state.movement_seq,label,timestamp or state.simulated_at))
+                if replay_of:
+                    await db.execute('INSERT INTO darwin.replay_receipts(source_session_id,command_id,body_hash,new_session_id) VALUES(%s,%s,%s,%s)',
+                                     (replay_of,command_id,body_hash,state.session_id))
+                else:
+                    await db.execute('INSERT INTO darwin.creation_receipts(command_id,body_hash,session_id) VALUES(%s,%s,%s)',
+                                     (command_id,body_hash,state.session_id))
+                await self._write_events(db,state.session_id,state.branch_id,state.revision,list(events),timestamp or state.simulated_at,0)
+                if initializer is not None:
+                    await initializer(state.session_id)
+            return state.session_id, True
+        except StoreUnavailable:
+            prior = await lookup()
+            if prior and prior[1] == body_hash:
+                return prior[0], False
+            raise
 
-    def find_session_by_create_command(self, command_id: str) -> tuple[str, str] | None:
-        """(session_id, body_sha256) of the session created by `command_id`, if any."""
-        with self._lock:
-            row = self._conn.execute('SELECT session_id, create_body_sha256 FROM sessions WHERE create_command_id = ?', (command_id,)).fetchone()
-        return None if row is None else (row['session_id'], row['create_body_sha256'])
+    async def session_ids(self) -> list[str]:
+        async with self._connection() as db:
+            rows = await (await db.execute('SELECT session_id FROM darwin.sessions ORDER BY created_at,session_id')).fetchall()
+        return [r['session_id'] for r in rows]
 
-    def create_session(self, command_id: str, body_hash: str, state: WorldState, *, label: str | None = None,
-                       events: list[EventDraft] = (), timestamp: datetime | None = None) -> tuple[str, bool]:
-        """Create a session idempotently. Returns (session_id, created). Same command ID and body →
-        the existing session (created=False); same ID, different body → CommandIdReused."""
-        timestamp = timestamp or state.simulated_at
-        with self._tx() as db:
-            row = db.execute('SELECT session_id, create_body_sha256 FROM sessions WHERE create_command_id = ?', (command_id,)).fetchone()
-            if row is not None:
-                if row['create_body_sha256'] != body_hash:
-                    raise CommandIdReused(command_id)
-                return row['session_id'], False
-            db.execute('INSERT INTO sessions (session_id, branch_id, scenario_id, create_command_id, create_body_sha256, label, created_at) '
-                       'VALUES (?, ?, ?, ?, ?, ?, ?)',
-                       (state.session_id, state.branch_id, state.scenario_id, command_id, body_hash, label, _iso(timestamp)))
-            db.execute('INSERT INTO world_state (session_id, revision, state_json, updated_at) VALUES (?, ?, ?, ?)',
-                       (state.session_id, state.revision, state.model_dump_json(), _iso(timestamp)))
-            self._write_events(db, state.session_id, state.branch_id, state.revision, list(events), timestamp)
-        return state.session_id, True
+    async def has_session(self, session_id: str) -> bool:
+        async with self._connection() as db:
+            return await (await db.execute('SELECT 1 FROM darwin.sessions WHERE session_id=%s',(session_id,))).fetchone() is not None
 
-    def session_ids(self) -> list[str]:
-        with self._lock:
-            return [row[0] for row in self._conn.execute('SELECT session_id FROM sessions ORDER BY rowid')]
+    async def load_state(self, session_id: str) -> WorldState:
+        async with self._connection() as db:
+            return WorldState.model_validate((await self._session_row(db,session_id))['state'])
 
-    def has_session(self, session_id: str) -> bool:
-        with self._lock:
-            return self._conn.execute('SELECT 1 FROM sessions WHERE session_id = ?', (session_id,)).fetchone() is not None
+    async def snapshot_with_cursor(self, session_id: str) -> SnapshotRead:
+        async with self._connection(snapshot=True) as db:
+            row = await self._session_row(db,session_id)
+            scenes = await self.list_scenes(session_id)
+            generations = await self.list_generation_summaries(session_id)
+            return SnapshotRead(WorldState.model_validate(row['state']),row['last_event_id'],
+                                [SceneSummary(scene_id=s.recipe.scene_id,generation_id=s.recipe.generation_id,status=s.status) for s in scenes],generations)
 
-    def load_state(self, session_id: str) -> WorldState:
-        with self._lock:
-            return self._state(self._conn, session_id)
-
-    def snapshot_with_cursor(self, session_id: str, *, max_jobs: int = 20) -> SnapshotRead:
-        """State, last_event_id, jobs and generation summaries read in ONE transaction."""
-        with self._tx() as db:
-            state = self._state(db, session_id)
-            last = self._last_event_id(db, session_id)
-            jobs = [JobRecord.model_validate_json(r['job_json']) for r in db.execute(
-                'SELECT job_json FROM (SELECT job_json, seq FROM jobs WHERE session_id = ? ORDER BY seq DESC LIMIT ?) ORDER BY seq',
-                (session_id, max_jobs))]
-            summaries = self._summaries(db, session_id)
-        return SnapshotRead(state=state, last_event_id=last, jobs=jobs, generation_summaries=summaries)
-
-    # ------------------------------------------------------------------ commits and events
-
-    def commit(self, session_id: str, expected_prev_revision: int,
-               new_state: WorldState | Callable[[int], WorldState] | None, event_drafts: list[EventDraft], *,
-               timestamp: datetime, command: tuple[str, str, CommandReceipt] | None = None,
-               jobs: list[JobRecord] = (), generations: list[GenerationWrite] = (),
-               kv: list[tuple[str, Any]] = ()) -> CommitResult:
-        """Atomically write the new state, numbered events, milestones and the command receipt.
-
-        `new_state` may be a callable receiving the first event ID this commit will assign (so a
-        state can reference its own command event, e.g. stated Evidence). `None` keeps the stored
-        state (event-only commit, e.g. job progress). `command` is (command_id, body_sha256, receipt).
-        `jobs`/`generations`/`kv` are upserted in the same transaction as their events (a generation
-        may be a callable receiving the assigned event IDs, see GenerationWrite).
-        Raises RevisionConflict if the stored revision differs from `expected_prev_revision`.
-        """
-        with self._tx() as db:
-            session = self._session_row(db, session_id)
-            row = db.execute('SELECT revision FROM world_state WHERE session_id = ?', (session_id,)).fetchone()
-            if row['revision'] != expected_prev_revision:
-                raise RevisionConflict(row['revision'])
-            first_id = self._last_event_id(db, session_id) + 1
-            if callable(new_state):
-                new_state = new_state(first_id)
-            if new_state is not None:
-                if new_state.session_id != session_id:
-                    raise StoreError('State belongs to another session.')
-                if new_state.revision < expected_prev_revision:
-                    raise StoreError('Revision cannot go backwards.')
-                db.execute('UPDATE world_state SET revision = ?, state_json = ?, updated_at = ? WHERE session_id = ?',
-                           (new_state.revision, new_state.model_dump_json(), _iso(timestamp), session_id))
-                revision = new_state.revision
-            else:
-                revision = expected_prev_revision
-            for job in jobs:
-                self._upsert_job(db, session_id, job)
-            result = self._write_events(db, session_id, session['branch_id'], revision, event_drafts, timestamp)
-            for record in generations:
-                self._upsert_generation(db, session_id, record(list(result.assigned)) if callable(record) else record)
-            for key, value in kv:
-                self._put_kv(db, session_id, key, value)
+    async def commit(self, session_id: str, expected_prev_revision: int, new_state, event_drafts: list[EventDraft], *,
+                     timestamp: datetime, command: tuple[str,str,CommandReceipt] | None = None,
+                     scenes=(), generations=(), kv=(), readiness=()) -> CommitResult:
+        active = _ACTIVE.get()
+        if active is None or active[0] is not self:
+            async def apply(db):
+                return await self.commit(session_id, expected_prev_revision, new_state, event_drafts, timestamp=timestamp,
+                                         command=command, scenes=scenes, generations=generations, kv=kv, readiness=readiness)
+            return await self.transact(session_id, apply)
+        async with self._connection(write=True,session_id=session_id) as db:
+            session = await self._session_row(db,session_id)
             if command is not None:
-                command_id, body_hash, receipt = command
-                db.execute('INSERT INTO commands (session_id, command_id, body_sha256, receipt_json, created_at) VALUES (?, ?, ?, ?, ?)',
-                           (session_id, command_id, body_hash, receipt.model_dump_json(), _iso(timestamp)))
+                prior = await self.get_receipt(session_id,command[0])
+                if prior is not None:
+                    if prior[0] != command[1]:
+                        raise CommandIdReused(command[0])
+                    return CommitResult(events=[])
+            if session['revision'] != expected_prev_revision:
+                raise RevisionConflict(session['revision'])
+            if callable(new_state):
+                new_state = new_state(session['last_event_id']+1)
+            if new_state is not None:
+                new_state = WorldState.model_validate(new_state.model_dump())
+                if new_state.session_id != session_id or new_state.branch_id != session['branch_id']:
+                    raise StoreError('State belongs to another session or branch.')
+                if new_state.revision < expected_prev_revision or new_state.movement_seq < session['movement_seq']:
+                    raise StoreError('State counters cannot go backwards.')
+                await db.execute('UPDATE darwin.sessions SET state=%s,revision=%s,movement_seq=%s WHERE session_id=%s',
+                                 (_json(new_state),new_state.revision,new_state.movement_seq,session_id))
+            revision = new_state.revision if new_state is not None else expected_prev_revision
+            result = await self._write_events(db,session_id,session['branch_id'],revision,event_drafts,timestamp,session['last_event_id'])
+            for item in generations:
+                record = item(list(result.assigned)) if callable(item) else item
+                await self._save_generation(db,session_id,record)
+            for scene in scenes:
+                await self._save_scene(db,session_id,scene)
+            for scene_id,body in readiness:
+                await self._mark_scene_result(db,session_id,scene_id,body)
+            for key,value in kv:
+                await self._put_kv(db,session_id,key,value)
+            if command:
+                cid,body_hash,receipt=command
+                receipt=CommandReceipt.model_validate(receipt.model_dump())
+                if receipt.command_id != cid:
+                    raise StoreError('Receipt command ID does not match.')
+                await db.execute('INSERT INTO darwin.receipts(session_id,command_id,body_hash,receipt) VALUES(%s,%s,%s,%s)',
+                                 (session_id,cid,body_hash,_json(receipt)))
+                _ACTIVE.get()[3].append(('receipt',session_id,cid,body_hash))
+            if new_state is not None:
+                _ACTIVE.get()[3].append(('state',session_id,None,new_state.model_dump(mode='json')))
+            for event in result.events:
+                _ACTIVE.get()[3].append(('event',session_id,event.event_id,event.model_dump(mode='json')))
+            return result
+
+    async def _write_events(self,db,sid,branch,revision,drafts,timestamp,last_id) -> CommitResult:
+        result=CommitResult(events=[])
+        for draft in drafts:
+            if draft.milestone_id and await (await db.execute('SELECT 1 FROM darwin.milestone_claims WHERE session_id=%s AND milestone_id=%s',
+                                                            (sid,draft.milestone_id))).fetchone():
+                result.assigned.append(None)
+                continue
+            payload=dict(draft.payload)
+            if draft.source_refs:
+                if any(i<0 or i>=len(result.assigned) or result.assigned[i] is None for i in draft.source_refs):
+                    raise StoreError('source_refs must point to earlier persisted drafts.')
+                payload['source_event_ids']=list(payload.get('source_event_ids',[]))+[result.assigned[i] for i in draft.source_refs]
+            last_id+=1
+            event=EVENT_ADAPTER.validate_python(dict(contract_version=CONTRACT_VERSION,event_id=last_id,session_id=sid,
+                branch_id=branch,revision=revision,timestamp=timestamp,type=draft.type,command_id=draft.command_id,
+                generation_id=draft.generation_id,scene_id=draft.scene_id,payload=payload))
+            await db.execute('INSERT INTO darwin.events(session_id,event_id,event) VALUES(%s,%s,%s)',(sid,last_id,_json(event)))
+            if draft.milestone_id:
+                await db.execute('INSERT INTO darwin.milestone_claims(session_id,milestone_id,kind,event_id) VALUES(%s,%s,%s,%s)',
+                                 (sid,draft.milestone_id,draft.milestone_kind or draft.type,last_id))
+                result.milestone_ids.append(draft.milestone_id)
+            result.assigned.append(last_id)
+            result.events.append(event)
+        await db.execute('UPDATE darwin.sessions SET last_event_id=%s WHERE session_id=%s',(last_id,sid))
         return result
 
-    def _write_events(self, db: sqlite3.Connection, session_id: str, branch_id: str, revision: int,
-                      drafts: list[EventDraft], timestamp: datetime) -> CommitResult:
-        next_id = self._last_event_id(db, session_id) + 1
-        assigned: list[int | None] = []
-        out = CommitResult(events=[])
-        for draft in drafts:
-            payload = dict(draft.payload)
-            if draft.source_refs:
-                sources = [assigned[i] for i in draft.source_refs]
-                if any(s is None for s in sources):
-                    raise StoreError('source_refs must point at earlier persisted drafts.')
-                payload['source_event_ids'] = list(payload.get('source_event_ids', [])) + sources
-            if draft.milestone_id is not None:
-                cursor = db.execute('INSERT OR IGNORE INTO milestones (session_id, milestone_id, kind, event_id) VALUES (?, ?, ?, ?)',
-                                    (session_id, draft.milestone_id, draft.milestone_kind or draft.type, next_id))
-                if cursor.rowcount == 0:
-                    assigned.append(None)  # already recorded: one-shot, no new event
-                    out.assigned.append(None)
-                    continue
-                out.milestone_ids.append(draft.milestone_id)
-            event = EVENT_ADAPTER.validate_python({
-                'contract_version': CONTRACT_VERSION, 'event_id': next_id, 'session_id': session_id,
-                'branch_id': branch_id, 'revision': revision, 'timestamp': timestamp, 'type': draft.type,
-                'command_id': draft.command_id, 'generation_id': draft.generation_id, 'job_id': draft.job_id,
-                'payload': payload,
-            })
-            db.execute('INSERT INTO events (session_id, event_id, type, revision, event_json) VALUES (?, ?, ?, ?, ?)',
-                       (session_id, next_id, draft.type, revision, event.model_dump_json()))
-            assigned.append(next_id)
-            out.assigned.append(next_id)
-            out.events.append(event)
-            next_id += 1
-        return out
+    async def last_event_id(self,session_id: str) -> int:
+        async with self._connection() as db:
+            return (await self._session_row(db,session_id))['last_event_id']
 
-    def last_event_id(self, session_id: str) -> int:
-        with self._lock:
-            self._session_row(self._conn, session_id)
-            return self._last_event_id(self._conn, session_id)
+    async def events_after(self,session_id: str,cursor: int,limit: int=500) -> list:
+        async with self._connection() as db:
+            await self._session_row(db,session_id)
+            rows=await (await db.execute('SELECT event FROM darwin.events WHERE session_id=%s AND event_id>%s ORDER BY event_id LIMIT %s',
+                                        (session_id,cursor,limit))).fetchall()
+        return [EVENT_ADAPTER.validate_python(r['event']) for r in rows]
 
-    def events_after(self, session_id: str, cursor: int, limit: int = 500) -> list:
-        with self._lock:
-            rows = self._conn.execute('SELECT event_json FROM events WHERE session_id = ? AND event_id > ? ORDER BY event_id LIMIT ?',
-                                      (session_id, cursor, limit)).fetchall()
-        return [EVENT_ADAPTER.validate_json(row['event_json']) for row in rows]
+    async def get_receipt(self,session_id: str,command_id: str) -> tuple[str,CommandReceipt] | None:
+        async with self._connection() as db:
+            row=await (await db.execute('SELECT body_hash,receipt FROM darwin.receipts WHERE session_id=%s AND command_id=%s',
+                                       (session_id,command_id))).fetchone()
+        return None if row is None else (row['body_hash'],CommandReceipt.model_validate(row['receipt']))
 
-    def get_receipt(self, session_id: str, command_id: str) -> tuple[str, CommandReceipt] | None:
-        """(body_sha256, original receipt) for a recorded command, else None."""
-        with self._lock:
-            row = self._conn.execute('SELECT body_sha256, receipt_json FROM commands WHERE session_id = ? AND command_id = ?',
-                                     (session_id, command_id)).fetchone()
-        return None if row is None else (row['body_sha256'], CommandReceipt.model_validate_json(row['receipt_json']))
+    async def recent_events(self,session_id: str,types: tuple[str,...],limit: int=20) -> list:
+        async with self._connection() as db:
+            rows=await (await db.execute("SELECT event FROM darwin.events WHERE session_id=%s AND event->>'type'=ANY(%s) ORDER BY event_id DESC LIMIT %s",
+                                        (session_id,list(types),limit))).fetchall()
+        return [EVENT_ADAPTER.validate_python(r['event']) for r in reversed(rows)]
 
-    def recent_events(self, session_id: str, types: tuple[str, ...], limit: int = 20) -> list:
-        """The latest `limit` persisted events of the given types, in event_id order."""
-        marks = ','.join('?' for _ in types)
-        with self._lock:
-            rows = self._conn.execute(f'SELECT event_json FROM events WHERE session_id = ? AND type IN ({marks}) '
-                                      'ORDER BY event_id DESC LIMIT ?', (session_id, *types, limit)).fetchall()
-        return [EVENT_ADAPTER.validate_json(row['event_json']) for row in reversed(rows)]
+    async def get_event(self,session_id: str,event_id: int):
+        async with self._connection() as db:
+            row=await (await db.execute('SELECT event FROM darwin.events WHERE session_id=%s AND event_id=%s',(session_id,event_id))).fetchone()
+        return None if row is None else EVENT_ADAPTER.validate_python(row['event'])
 
-    def get_event(self, session_id: str, event_id: int):
-        with self._lock:
-            row = self._conn.execute('SELECT event_json FROM events WHERE session_id = ? AND event_id = ?',
-                                     (session_id, event_id)).fetchone()
-        return None if row is None else EVENT_ADAPTER.validate_json(row['event_json'])
+    async def list_milestones(self,session_id: str,*,unclaimed: bool=False) -> list[MilestoneRow]:
+        async with self._connection() as db:
+            sql='SELECT milestone_id,kind,event_id FROM darwin.milestone_claims WHERE session_id=%s'
+            if unclaimed:
+                sql+=' AND generation_id IS NULL'
+            rows=await (await db.execute(sql+' ORDER BY event_id',(session_id,))).fetchall()
+        return [MilestoneRow(**r) for r in rows]
 
-    def list_milestones(self, session_id: str) -> list[MilestoneRow]:
-        """Recorded milestones in the order they were committed."""
-        with self._lock:
-            rows = self._conn.execute('SELECT milestone_id, kind, event_id FROM milestones WHERE session_id = ? ORDER BY event_id',
-                                      (session_id,)).fetchall()
-        return [MilestoneRow(row['milestone_id'], row['kind'], row['event_id']) for row in rows]
+    async def session_label(self,session_id: str) -> str | None:
+        async with self._connection() as db:
+            return (await self._session_row(db,session_id))['label']
 
-    def session_label(self, session_id: str) -> str | None:
-        with self._lock:
-            return self._session_row(self._conn, session_id)['label']
+    async def milestone_recorded(self,session_id: str,milestone_id: str) -> bool:
+        async with self._connection() as db:
+            return await (await db.execute('SELECT 1 FROM darwin.milestone_claims WHERE session_id=%s AND milestone_id=%s',
+                                           (session_id,milestone_id))).fetchone() is not None
 
-    def milestone_recorded(self, session_id: str, milestone_id: str) -> bool:
-        with self._lock:
-            return self._conn.execute('SELECT 1 FROM milestones WHERE session_id = ? AND milestone_id = ?',
-                                      (session_id, milestone_id)).fetchone() is not None
+    async def _save_generation(self,db,sid,record: GenerationRecord) -> None:
+        record=GenerationRecord.model_validate(record.model_dump())
+        session=await self._session_row(db,sid)
+        if record.branch_id != session['branch_id']:
+            raise StoreError('Generation belongs to another branch.')
+        await db.execute('INSERT INTO darwin.generations(session_id,generation_id,status,parent_generation_id,scene_id,record) '
+                         'VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(session_id,generation_id) DO UPDATE SET '
+                         'status=excluded.status,scene_id=excluded.scene_id,record=excluded.record',
+                         (sid,record.generation_id,record.status,record.parent_generation_id,record.scene_id,_json(record)))
+        if len(record.trigger.milestone_ids)>32:
+            raise StoreError('A generation can claim at most 32 milestones.')
+        for milestone in record.trigger.milestone_ids:
+            updated=await db.execute('UPDATE darwin.milestone_claims SET generation_id=%s WHERE session_id=%s AND milestone_id=%s '
+                                     'AND (generation_id IS NULL OR generation_id=%s)',(record.generation_id,sid,milestone,record.generation_id))
+            if updated.rowcount!=1:
+                raise StoreError('Milestone is missing or already claimed by another generation.')
+        _ACTIVE.get()[3].append(('generation',sid,record.generation_id,record.model_dump(mode='json')))
 
-    def record_milestone(self, session_id: str, milestone_id: str, kind: str, event_id: int) -> bool:
-        """Record a milestone outside a commit; False when it was already recorded."""
-        with self._tx() as db:
-            self._session_row(db, session_id)
-            cursor = db.execute('INSERT OR IGNORE INTO milestones (session_id, milestone_id, kind, event_id) VALUES (?, ?, ?, ?)',
-                                (session_id, milestone_id, kind, event_id))
-            return cursor.rowcount == 1
+    async def save_generation(self,session_id: str,record: GenerationRecord) -> None:
+        await self.transact(session_id, lambda db: self._save_generation(db,session_id,record))
 
-    # ------------------------------------------------------------------ generations and jobs
+    async def list_generations(self,session_id: str) -> list[GenerationRecord]:
+        async with self._connection() as db:
+            rows=await (await db.execute('SELECT record FROM darwin.generations WHERE session_id=%s ORDER BY created_at,generation_id',(session_id,))).fetchall()
+        return [GenerationRecord.model_validate(r['record']) for r in rows]
 
-    @staticmethod
-    def _upsert_generation(db: sqlite3.Connection, session_id: str, record: GenerationRecord) -> None:
-        seq = db.execute('SELECT COALESCE(MAX(seq), 0) + 1 FROM generations WHERE session_id = ?', (session_id,)).fetchone()[0]
-        db.execute('INSERT INTO generations (session_id, generation_id, seq, status, record_json) VALUES (?, ?, ?, ?, ?) '
-                   'ON CONFLICT (session_id, generation_id) DO UPDATE SET status = excluded.status, record_json = excluded.record_json',
-                   (session_id, record.generation_id, seq, record.status, record.model_dump_json()))
+    async def get_generation(self,session_id: str,generation_id: str) -> GenerationRecord | None:
+        async with self._connection() as db:
+            row=await (await db.execute('SELECT record FROM darwin.generations WHERE session_id=%s AND generation_id=%s',(session_id,generation_id))).fetchone()
+        return None if row is None else GenerationRecord.model_validate(row['record'])
 
-    def save_generation(self, session_id: str, record: GenerationRecord) -> None:
-        with self._tx() as db:
-            self._session_row(db, session_id)
-            self._upsert_generation(db, session_id, record)
+    async def list_generation_summaries(self,session_id: str) -> list[GenerationSummary]:
+        return [GenerationSummary(generation_id=r.generation_id,parent_generation_id=r.parent_generation_id,status=r.status,
+                selected_candidate_id=r.selection.selected_candidate_id if r.selection else None) for r in await self.list_generations(session_id)]
 
-    def list_generations(self, session_id: str) -> list[GenerationRecord]:
-        """Every generation record of a session, oldest first."""
-        with self._lock:
-            rows = self._conn.execute('SELECT record_json FROM generations WHERE session_id = ? ORDER BY seq', (session_id,)).fetchall()
-        return [GenerationRecord.model_validate_json(row['record_json']) for row in rows]
+    async def _save_scene(self,db,sid,record: SceneRecord) -> None:
+        record=SceneRecord.model_validate(record.model_dump())
+        recipe=record.recipe
+        if len(recipe.model_dump_json().encode())>65536:
+            raise StoreError('Scene recipe exceeds 64 KiB.')
+        session=await self._session_row(db,sid)
+        generation=await self.get_generation(sid,recipe.generation_id)
+        previous=await self.get_scene(sid,recipe.scene_id)
+        if generation is None or recipe.branch_id!=session['branch_id']:
+            raise StoreError('Scene identity does not match its session and generation.')
+        if (previous is None or record.status == 'active') and generation.scene_id != recipe.scene_id:
+            raise StoreError('A new or active scene must match the generation selection.')
+        if previous is not None:
+            if previous.recipe!=recipe:
+                raise StoreError('Scene recipes are immutable.')
+            await db.execute('UPDATE darwin.scenes SET status=%s,error_code=%s WHERE session_id=%s AND scene_id=%s',
+                             (record.status,record.error_code,sid,recipe.scene_id))
+        else:
+            await db.execute('INSERT INTO darwin.scenes(session_id,scene_id,generation_id,candidate_id,recipe,status,error_code) VALUES(%s,%s,%s,%s,%s,%s,%s)',
+                             (sid,recipe.scene_id,recipe.generation_id,recipe.candidate_id,_json(recipe),record.status,record.error_code))
+        _ACTIVE.get()[3].append(('scene',sid,recipe.scene_id,record.model_dump(mode='json')))
 
-    def get_generation(self, session_id: str, generation_id: str) -> GenerationRecord | None:
-        with self._lock:
-            row = self._conn.execute('SELECT record_json FROM generations WHERE session_id = ? AND generation_id = ?',
-                                     (session_id, generation_id)).fetchone()
-        return None if row is None else GenerationRecord.model_validate_json(row['record_json'])
+    async def save_scene(self,session_id: str,record: SceneRecord) -> None:
+        await self.transact(session_id, lambda db: self._save_scene(db,session_id,record))
 
-    @staticmethod
-    def _summaries(db: sqlite3.Connection, session_id: str) -> list[GenerationSummary]:
-        out = []
-        for row in db.execute('SELECT record_json FROM generations WHERE session_id = ? ORDER BY seq', (session_id,)):
-            record = GenerationRecord.model_validate_json(row['record_json'])
-            out.append(GenerationSummary(generation_id=record.generation_id, parent_generation_id=record.parent_generation_id,
-                                         status=record.status,
-                                         selected_candidate_id=record.selection.selected_candidate_id if record.selection else None))
-        return out
+    async def get_scene(self,session_id: str,scene_id: str) -> SceneRecord | None:
+        async with self._connection() as db:
+            row=await (await db.execute('SELECT recipe,status,error_code FROM darwin.scenes WHERE session_id=%s AND scene_id=%s',(session_id,scene_id))).fetchone()
+        return None if row is None else SceneRecord.model_validate(row)
 
-    def list_generation_summaries(self, session_id: str) -> list[GenerationSummary]:
-        with self._lock:
-            return self._summaries(self._conn, session_id)
+    async def list_scenes(self,session_id: str,statuses: tuple[str,...] | None=None) -> list[SceneRecord]:
+        async with self._connection() as db:
+            rows=await (await db.execute('SELECT recipe,status,error_code FROM darwin.scenes WHERE session_id=%s ORDER BY created_at,scene_id',(session_id,))).fetchall()
+        return [SceneRecord.model_validate(r) for r in rows if statuses is None or r['status'] in statuses]
 
-    @staticmethod
-    def _upsert_job(db: sqlite3.Connection, session_id: str, job: JobRecord) -> None:
-        seq = db.execute('SELECT COALESCE(MAX(seq), 0) + 1 FROM jobs WHERE session_id = ?', (session_id,)).fetchone()[0]
-        db.execute('INSERT INTO jobs (session_id, job_id, seq, status, job_json) VALUES (?, ?, ?, ?, ?) '
-                   'ON CONFLICT (session_id, job_id) DO UPDATE SET status = excluded.status, job_json = excluded.job_json',
-                   (session_id, job.job_id, seq, job.status, job.model_dump_json()))
+    async def _mark_scene_result(self,db,sid,scene_id,body: SceneClientResult) -> None:
+        body=SceneClientResult.model_validate(body.model_dump())
+        scene=await self.get_scene(sid,scene_id)
+        if scene is None or scene.recipe.generation_id!=body.generation_id:
+            raise StoreError('Readiness does not match the stored scene generation.')
+        await db.execute('INSERT INTO darwin.client_readiness(session_id,scene_id,client_id,result) VALUES(%s,%s,%s,%s) '
+                         'ON CONFLICT(session_id,scene_id,client_id) DO UPDATE SET result=excluded.result,updated_at=now()',
+                         (sid,scene_id,body.client_id,_json(body)))
 
-    def save_job(self, session_id: str, job: JobRecord) -> None:
-        with self._tx() as db:
-            self._session_row(db, session_id)
-            self._upsert_job(db, session_id, job)
-
-    def get_job(self, session_id: str, job_id: str) -> JobRecord | None:
-        with self._lock:
-            row = self._conn.execute('SELECT job_json FROM jobs WHERE session_id = ? AND job_id = ?', (session_id, job_id)).fetchone()
-        return None if row is None else JobRecord.model_validate_json(row['job_json'])
-
-    def list_jobs(self, session_id: str, statuses: tuple[str, ...] | None = None) -> list[JobRecord]:
-        with self._lock:
-            rows = self._conn.execute('SELECT status, job_json FROM jobs WHERE session_id = ? ORDER BY seq', (session_id,)).fetchall()
-        return [JobRecord.model_validate_json(r['job_json']) for r in rows if statuses is None or r['status'] in statuses]
-
-    # ------------------------------------------------------------------ engine bookkeeping
-
-    @staticmethod
-    def _put_kv(db: sqlite3.Connection, session_id: str, key: str, value: Any) -> None:
-        raw = value.model_dump_json() if isinstance(value, BaseModel) else json.dumps(value, sort_keys=True)
-        db.execute('INSERT INTO engine_kv (session_id, key, value_json) VALUES (?, ?, ?) '
-                   'ON CONFLICT (session_id, key) DO UPDATE SET value_json = excluded.value_json', (session_id, key, raw))
-
-    def put_kv(self, session_id: str, key: str, value: Any) -> None:
-        with self._tx() as db:
-            self._session_row(db, session_id)
-            self._put_kv(db, session_id, key, value)
-
-    def get_kv(self, session_id: str, key: str) -> Any | None:
-        """The stored JSON value (parsed), or None."""
-        with self._lock:
-            row = self._conn.execute('SELECT value_json FROM engine_kv WHERE session_id = ? AND key = ?', (session_id, key)).fetchone()
-        return None if row is None else json.loads(row['value_json'])
-
-    # ------------------------------------------------------------------ asset registry
-
-    def register_asset(self, asset_id: str, ext: str, *, sha256: str, byte_size: int, created_at: datetime,
-                       session_id: str | None = None) -> None:
-        """Register an immutable published file `<asset_dir>/<asset_id>.<ext>`. Re-registering the
-        same ID with different content is refused."""
-        with self._tx() as db:
-            row = db.execute('SELECT sha256, byte_size FROM assets WHERE asset_id = ? AND ext = ?', (asset_id, ext)).fetchone()
-            if row is not None:
-                if (row['sha256'], row['byte_size']) != (sha256, byte_size):
-                    raise StoreError('Assets are immutable; this ID is already registered with other content.')
+    async def _put_kv(self,db,sid,key,value) -> None:
+        prefix,_,generation_id=key.partition(':')
+        if prefix=='presel':
+            state=WorldState.model_validate(value.model_dump() if isinstance(value,BaseModel) else value)
+            if state.session_id!=sid:
+                raise StoreError('Checkpoint belongs to another session.')
+            prior=await self.get_kv(sid,key)
+            if prior is not None:
+                if WorldState.model_validate(prior)!=state:
+                    raise StoreError('Preselection snapshots are immutable.')
                 return
-            db.execute('INSERT INTO assets (asset_id, ext, session_id, sha256, byte_size, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-                       (asset_id, ext, session_id, sha256, byte_size, _iso(created_at)))
+            session=await self._session_row(db,sid)
+            await db.execute('INSERT INTO darwin.preselection_snapshots(session_id,generation_id,state,revision,last_event_id) VALUES(%s,%s,%s,%s,%s)',
+                             (sid,generation_id,_json(state),state.revision,session['last_event_id']))
+        elif prefix=='dialogue':
+            await db.execute('UPDATE darwin.generations SET dialogue_status=%s WHERE session_id=%s AND generation_id=%s',(_json(value),sid,generation_id))
+        else:
+            raise StoreError('Unsupported engine bookkeeping key.')
 
-    def get_asset(self, asset_id: str, ext: str) -> dict | None:
-        with self._lock:
-            row = self._conn.execute('SELECT asset_id, ext, sha256, byte_size FROM assets WHERE asset_id = ? AND ext = ?',
-                                     (asset_id, ext)).fetchone()
-        return None if row is None else dict(row)
+    async def put_kv(self,session_id: str,key: str,value) -> None:
+        async with self._connection(write=True,session_id=session_id) as db:
+            await self._put_kv(db,session_id,key,value)
+
+    async def get_kv(self,session_id: str,key: str):
+        prefix,_,generation_id=key.partition(':')
+        async with self._connection() as db:
+            if prefix=='presel':
+                row=await (await db.execute('SELECT state AS value FROM darwin.preselection_snapshots WHERE session_id=%s AND generation_id=%s',(session_id,generation_id))).fetchone()
+            elif prefix=='dialogue':
+                row=await (await db.execute('SELECT dialogue_status AS value FROM darwin.generations WHERE session_id=%s AND generation_id=%s',(session_id,generation_id))).fetchone()
+            else:
+                raise StoreError('Unsupported engine bookkeeping key.')
+        return None if row is None else row['value']
+
+    async def pending_trigger(self,session_id: str) -> GenerationTrigger | None:
+        async with self._connection() as db:
+            row=await (await db.execute('SELECT trigger FROM darwin.pending_triggers WHERE session_id=%s',(session_id,))).fetchone()
+        return None if row is None or row['trigger'] is None else GenerationTrigger.model_validate(row['trigger'])
+
+    async def save_pending_trigger(self,session_id: str,trigger: GenerationTrigger | None) -> None:
+        if trigger is not None:
+            trigger=GenerationTrigger.model_validate(trigger.model_dump())
+        async with self._connection(write=True,session_id=session_id) as db:
+            await db.execute('INSERT INTO darwin.pending_triggers(session_id,trigger) VALUES(%s,%s) '
+                             'ON CONFLICT(session_id) DO UPDATE SET trigger=excluded.trigger',(session_id,_json(trigger) if trigger else None))

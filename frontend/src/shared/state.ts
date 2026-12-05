@@ -18,7 +18,9 @@ export function parseViewMode(value: string | null): ViewMode {
 
 export function acceptSnapshot(current: WorldSnapshot | null, incoming: WorldSnapshot): WorldSnapshot {
   if (current && (incoming.session_id !== current.session_id || incoming.revision < current.revision ||
-      (incoming.revision === current.revision && incoming.last_event_id < current.last_event_id))) {
+      incoming.movement_seq < current.movement_seq || incoming.last_input_seq < current.last_input_seq ||
+      (incoming.revision === current.revision && (incoming.last_event_id < current.last_event_id ||
+        incoming.movement_seq === current.movement_seq && Date.parse(incoming.simulated_at) < Date.parse(current.simulated_at))))) {
     return current;
   }
   return incoming;

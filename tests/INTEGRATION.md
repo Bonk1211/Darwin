@@ -1,4 +1,20 @@
-# Four-member integration record
+# Integration evidence
+
+## Supabase / OpenRouter / Three.js migration — 5 December 2026
+
+Implementation branch: `codex/supabase-threejs-openrouter`, based on `fb02a58`.
+The active wire contract is v3; older evidence below refers to historical v2/SQLite checkouts and does not prove this migration.
+
+- OpenRouter adapter: 36 focused offline tests passed, including real SDK serialization to `/api/v1/responses`, strict structured-response parsing, explicit endpoint selection, error redaction and total proposal timeout.
+- Hosted Supabase and actual OpenRouter calls: **not run**. The user has no credentials yet; an ignored `backend/.env` is provided to fill in.
+- Final reviewed `make test`: **283 backend tests** against local PostgreSQL 17 (31.50 s), **107 frontend tests**, both production builds and schema/OpenAPI checks passed. No skips. The game bundle retains the existing size warning.
+- Headless Chrome with software WebGL: real FastAPI + isolated restricted local Postgres + explicitly scripted FakeDirector passed gate opening, seal pickup, procedural bridge preparation/activation, same-session reload, keyboard input/release, a read-only monitor, and an actual canvas click across the generated bridge completing the far-landing objective. Exactly one readiness callback, zero monitor POSTs, zero page errors. This demonstrates transport/rendering, not real model quality.
+- Independent final review found four issues (transient DB settling, post-model persistence, shader-link readiness, inherited-scene replay). All were resolved and the scoped re-review found no blocker. Later-stage replay with generated scenery returns `409 REPLAY_UNAVAILABLE` before creating a branch; earlier authored checkpoints work.
+- Five real model/browser latency and frame-rate trials: pending credentials and demo-device measurement. No earlier timings transfer to this implementation.
+
+## Historical evidence (superseded architecture)
+
+### Four-member integration record
 
 This checklist is **not run** against the complete product. Automated scaffold checks do not establish live game/Blender correctness. Member 4 records evidence here as owners complete each boundary.
 

@@ -9,7 +9,7 @@ export function WorldPreview() {
   const centerZ = regions.length ? (Math.min(...regions.map((r) => r.z[0])) + Math.max(...regions.map((r) => r.z[1]))) / 2 : 0;
   return <section className="world" aria-labelledby="world-title">
     <div className="panel-heading"><div><span className="eyebrow">Member 1 · game surface</span><h2 id="world-title">Prepared world</h2></div><span className="pill">Read-only preview</span></div>
-    <div className="canvas-wrap" role="img" aria-label="Prepared region preview. Blue is the player, red the dragon, and gold the seal. Gameplay is not implemented yet.">
+    <div className="canvas-wrap" role="img" aria-label="Prepared region preview. Blue is the player, red the dragon, and gold the seal. Read-only fixture preview.">
       <Canvas orthographic camera={{ position: [14, 16, 14], zoom: 28, near: 0.1, far: 100 }}
         onCreated={({ camera }) => camera.lookAt(0, 0, 0)}>
         <color attach="background" args={['#172020']} />
@@ -37,7 +37,7 @@ export function WorldPreview() {
     </div>
     <div className="world-footer"><p>{snapshot?.active_objective?.description ?? 'Prepared encounter; no active objective.'}</p>
       <p className="muted">Player [{snapshot?.player.position.join(', ')}] · {snapshot?.player.region_id} · inventory: {snapshot?.player.inventory.join(', ') || 'empty'}</p>
-      <p className="muted">Prepared primitives · movement, interactions and GLB loading are Member 1’s next tasks.</p>
+      <p className="muted">Fixture preview · choose live mode to connect to authoritative gameplay.</p>
     </div>
   </section>;
 }

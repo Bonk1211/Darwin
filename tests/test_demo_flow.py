@@ -1,23 +1,14 @@
-"""PRD core proof, end to end over HTTP, with NO goal text:
-
-session -> initial proposals -> gate, side route, seal (milestones) -> initial retrieval plan bypassed
-(superseded with a reason) -> exactly one fresh generation grounded in those events -> bridge selected
--> one build job -> FAKE build (tiny GLB, labelled test double) -> asset.ready -> client loaded ->
-scene.activated -> walk the bridge to cell [18,12] -> objective.completed once.
-
-The Director is the scripted rehearsal FakeDirector and the builder is the test FakeBuilder: this
-proves orchestration, not model or Blender quality.
-"""
+"""No-goal HTTP proof: bypass gate, seal, grounded proposals, scene readiness, bridge and restart."""
 from fastapi.testclient import TestClient
 
 from app.director import FakeDirector
 from app.scenario import GATE_ID, PICKUP_SEAL, SEAL_ID, TOGGLE_GATE
 
-from conftest import Api, FakeBuilder, build_app, check_glb
+from conftest import Api, build_app
 
 FAR_LANDING = (18.5, 2.0, 12.5)
 LIFECYCLE = ('generation.started', 'candidates.proposed', 'selection.completed', 'generation.superseded', 'generation.rejected',
-             'job.updated', 'asset.ready', 'scene.activated', 'objective.completed')
+             'scene.prepared', 'scene.activated', 'objective.completed')
 
 
 def preserved(snap):
@@ -26,13 +17,12 @@ def preserved(snap):
 
 
 def lineage(events):
-    return [(e['type'], e['generation_id'], e['job_id']) for e in events if e['type'] in LIFECYCLE]
+    return [(e['type'], e['generation_id'], e['scene_id']) for e in events if e['type'] in LIFECYCLE]
 
 
 def test_prd_core_proof_without_goal_text(settings, clock):
     director = FakeDirector.rehearsal()
-    builder = FakeBuilder(settings.build_dir)
-    with TestClient(build_app(settings, clock, director=director, builder=builder)) as client:
+    with TestClient(build_app(settings, clock, director=director)) as client:
         api = Api(client=client, clock=clock)
         api.create()
         api.drain()
@@ -88,33 +78,30 @@ def test_prd_core_proof_without_goal_text(settings, clock):
         winner = next(c for c in fresh['candidates'] if c['candidate_id'] == winner_id)
         loser_id = next(c for c in checks if c != winner_id)
         assert all(checks[winner_id].values()) and checks[loser_id]['OBJECTIVE_NEW_PLAYABLE'] is False
-        assert winner['asset_spec']['kind'] == 'bridge' and winner['objective']['objective_id'] == 'reach_far_landing'
+        assert winner['scene_spec']['template'] == 'bridge' and winner['objective']['objective_id'] == 'reach_far_landing'
         assert winner_id in fresh['selection']['reason'] and 'OBJECTIVE_NEW_PLAYABLE' in fresh['selection']['reason']
         assert fresh['pre_selection_revision'] == fresh['source_revision']
 
-        # 5. One bridge job, built by the (fake) builder, published and announced.
-        [job] = [j for j in snap['jobs']]
-        assert job['generation_id'] == fresh_id and job['status'] == 'awaiting_client' and len(builder.requests) == 1
-        [ready] = [e for e in api.events() if e['type'] == 'asset.ready']
-        manifest = ready['payload']['manifest']
-        assert manifest == job['manifest'] and manifest['walkable_region_ids'] == ['bridge_deck']
-        glb = client.get(manifest['url'])
-        assert glb.status_code == 200
-        check_glb(glb.content)
-        assert snap['facts']['bridge.active'] is False  # nothing is walkable before the client confirms
+        # 5. Immutable recipe exists while navigation remains inactive.
+        [summary] = snap['scene_summaries']
+        assert summary['generation_id'] == fresh_id and summary['status'] == 'awaiting_client'
+        scene = client.get(f'{api.base}/scenes/{summary["scene_id"]}').json()
+        assert scene['recipe']['spec'] == winner['scene_spec']
+        assert snap['facts']['bridge.active'] is False
 
-        # 6. Client loaded -> backend revalidates -> one atomic activation.
-        load = {'command_id': 'cmd_load', 'client_id': 'client_1', 'asset_id': manifest['asset_id'], 'status': 'loaded', 'error_code': None}
-        accepted = client.post(f'{api.base}/jobs/{job["job_id"]}/client-result', json=load)
+        # 6. Client ready -> backend revalidates -> one atomic activation.
+        load = {'command_id': 'cmd_ready', 'client_id': 'client_1', 'generation_id': fresh_id,
+                'status': 'ready', 'error_code': None}
+        accepted = client.post(f'{api.base}/scenes/{summary["scene_id"]}/client-result', json=load)
         assert accepted.status_code == 202 and accepted.json()['status'] == 'accepted'
         activation_events = len(api.events())
-        assert client.post(f'{api.base}/jobs/{job["job_id"]}/client-result', json=load).json()['status'] == 'duplicate'
+        assert client.post(f'{api.base}/scenes/{summary["scene_id"]}/client-result', json=load).json()['status'] == 'duplicate'
         assert api.post(pickup).json()['status'] == 'duplicate' and api.post(gate).json()['status'] == 'duplicate'
         assert len(api.events()) == activation_events  # duplicates: no extra effects
         snap = api.snapshot()
         assert snap['facts']['bridge.active'] is True and snap['active_objective']['objective_id'] == 'reach_far_landing'
         assert [e['payload'] for e in api.events() if e['type'] == 'scene.activated'][-1] == {
-            'generation_id': fresh_id, 'asset_id': manifest['asset_id']}
+            'generation_id': fresh_id, 'scene_id': summary['scene_id']}
         assert preserved(snap) and snap['player']['inventory'] == [SEAL_ID]
 
         # 7. Walk the bridge to the far landing: the new objective completes exactly once.
@@ -132,12 +119,11 @@ def test_prd_core_proof_without_goal_text(settings, clock):
         assert completed == ['retrieve_seal', 'reach_far_landing']
         assert preserved(snap) and snap['player']['inventory'] == [SEAL_ID] and snap['facts']['seal.owner'] == 'player_1'
         assert client.get(f'{api.base}/generations/{fresh_id}').json()['status'] == 'completed'
-        assert len(builder.requests) == 1
         final_snap, final_events = snap, api.events()
         sid = api.sid
 
     # 8. Refresh / reload: a new process reconstructs the same lineage from the snapshot and event log.
-    with TestClient(build_app(settings, clock, director=FakeDirector.rehearsal(), builder=FakeBuilder(settings.build_dir))) as client:
+    with TestClient(build_app(settings, clock, director=FakeDirector.rehearsal())) as client:
         api = Api(client=client, clock=clock, sid=sid)
         snap = api.snapshot()
         events = api.events()
@@ -148,10 +134,10 @@ def test_prd_core_proof_without_goal_text(settings, clock):
             for event_id in record['outcome_event_ids']:
                 event = by_id[event_id]  # its own lifecycle events, or the player's objective completion it explains
                 assert event['generation_id'] == record['generation_id'] or event['type'] == 'objective.completed'
-        assert [(t, g) for t, g, _ in lineage(events) if g in (initial_id, fresh_id) and t != 'job.updated'] == [
+        assert [(t, g) for t, g, _ in lineage(events) if g in (initial_id, fresh_id)] == [
             ('generation.started', initial_id), ('candidates.proposed', initial_id), ('selection.completed', initial_id),
             ('scene.activated', initial_id), ('generation.superseded', initial_id),
             ('generation.started', fresh_id), ('candidates.proposed', fresh_id), ('selection.completed', fresh_id),
-            ('asset.ready', fresh_id), ('scene.activated', fresh_id)]
+            ('scene.prepared', fresh_id), ('scene.activated', fresh_id)]
         assert [r['status'] for r in records][:2] == ['superseded', 'completed']
         assert all(r['status'] in ('rejected', 'failed', 'superseded', 'completed') for r in records)

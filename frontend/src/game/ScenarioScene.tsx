@@ -1,5 +1,6 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { WorldSnapshot } from '../../../contracts/types';
 import { Vector3, type Group, type OrthographicCamera } from 'three';
 import { cameraLookAt, cameraOffset, cameraZoom, followTarget } from './camera';
 import { avatarPose, dragonLookTarget, gateHandlePosition } from './presentation';
@@ -33,7 +34,7 @@ function FollowCamera({ position, reducedMotion }: { position: Vec3; reducedMoti
   return null;
 }
 
-function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEvent<MouseEvent>) => void }) {
+function Surface({ region, onClick, showArt = true }: { region: Region; showArt?: boolean; onClick: (event: ThreeEvent<MouseEvent>) => void }) {
   const { id, x, z, gradeZ, heightAtZ0, requiresBridge } = region;
   const width = x[1] - x[0];
   const depth = z[1] - z[0];
@@ -53,6 +54,7 @@ function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEv
       <planeGeometry args={[width, depth * Math.hypot(1, gradeZ)]} />
       <meshBasicMaterial visible={false} />
     </mesh>
+    {showArt && <>
     <Part tint={requiresBridge ? 'wood' : 'grout'} at={[centerX, middleY - .11, centerZ]}
       size={[width, .22, depth * Math.hypot(1, gradeZ)]} turn={[-slope, 0, 0]} />
     {requiresBridge && [z[0] - .1, z[1] + .1].map(railZ => <group key={railZ}>
@@ -71,6 +73,7 @@ function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEv
         size={[tileX - .012, thickness, tileZ * (stairs ? 1 : Math.hypot(1, gradeZ)) - .012]}
         turn={stairs ? undefined : [-slope, 0, 0]} shadow={false} />;
     })}
+    </>}
   </group>;
 }
 
@@ -225,11 +228,16 @@ function Gate({ open }: { open: boolean }) {
   </>;
 }
 
-function ScenarioContents({ state, onGroundClick, onUse }: {
-  state: LocalState;
+export type ScenePresentation = Pick<LocalState, 'runId' | 'tick' | 'player' | 'gateOpen' | 'dragon' | 'sealOwned' | 'bridge'>;
+interface ScenarioSceneProps {
+  state: ScenePresentation;
   onGroundClick: (point: Vec3) => void;
   onUse: (entityId: EntityId, action: Action) => void;
-}) {
+  snapshot?: WorldSnapshot;
+  onLiveUse?: (entityId: string) => void;
+  children?: ReactNode;
+}
+function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, children }: ScenarioSceneProps) {
   const art = useSceneArt();
   const reducedMotion = useRef(false);
   useEffect(() => {
@@ -257,9 +265,12 @@ function ScenarioContents({ state, onGroundClick, onUse }: {
       <Part tint="goldShade" at={[0, 0, 0]} size={[.9, .025, .9]} shadow={false} />
       <Part tint="gold" at={[0, .018, 0]} size={[.55, .015, .55]} turn={[0, Math.PI / 4, 0]} shadow={false} />
     </group>
-    {SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge === 'active')
-      .map(region => <Surface key={region.id} region={region} onClick={pickGround} />)}
-    {SCENARIO.entities.map(({ id, position }) => {
+    {(snapshot ? snapshot.navigation.regions.filter(region => region.active).map(region => ({
+      id: region.region_id, x: region.x, z: region.z, heightAtZ0: region.height_at_z0, gradeZ: region.grade_z, requiresBridge: region.requires_bridge,
+    })) : SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge === 'active'))
+      .map(region => <Surface key={region.id} region={region} onClick={pickGround} showArt={!snapshot || !region.requiresBridge} />)}
+    {(snapshot ? snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried'
+      && ['dragon_1', 'bell_1', 'gate_1', 'seal_1'].includes(entity.entity_id)).map(entity => ({ id: entity.entity_id as EntityId, position: entity.position })) : SCENARIO.entities).map(({ id, position }) => {
       const gate = id === 'gate_1';
       const dragon = id === 'dragon_1';
       const seal = id === 'seal_1';
@@ -269,19 +280,16 @@ function ScenarioContents({ state, onGroundClick, onUse }: {
         {!(seal && state.sealOwned) && <mesh dispose={null} geometry={art.geometry.hitbox}
           position={gate ? (state.gateOpen ? gateHandlePosition : [0, .83, .48]) : [0, dragon ? .57 : .77, 0]}
           scale={gate ? (state.gateOpen ? [.4, .88, .42] : [3.3, 1.7, .45]) : dragon ? [1.8, 1.17, 1.77] : [1, 1.55, 1]}
-          onClick={(event) => { event.stopPropagation(); onUse(id, primaryAction[id]); }}>
+          onClick={(event) => { event.stopPropagation(); if (onLiveUse) onLiveUse(id); else onUse(id, primaryAction[id]); }}>
           <meshBasicMaterial visible={false} />
         </mesh>}
       </group>;
     })}
+    {children}
     <Adventurer key={state.runId} position={state.player.position} tick={state.tick} reducedMotion={reducedMotion} />
   </>;
 }
 
-export function ScenarioScene(props: {
-  state: LocalState;
-  onGroundClick: (point: Vec3) => void;
-  onUse: (entityId: EntityId, action: Action) => void;
-}) {
+export function ScenarioScene(props: ScenarioSceneProps) {
   return <SceneArtProvider><ScenarioContents {...props} /></SceneArtProvider>;
 }
