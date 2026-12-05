@@ -1,14 +1,52 @@
-import { Canvas } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
 import { useRuntime } from '../shared/runtime';
-import { canHandleGameInput, keyDirection, nearestUse, primaryAction } from './input';
+import { canHandleGameInput, keyDirection, nearestUse } from './input';
+import { GameHud } from './GameHud';
 import { ScenarioScene } from './ScenarioScene';
 import type { Action, EntityId, Intent } from './local/types';
 
 const camera = { manual: true, zoom: 12, near: 0.1, far: 100 };
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 const unreachable = 'That place is not reachable.';
+
+const graphicsUnavailable = 'The 3D view is unavailable. Your local run and reset controls are still available.';
+type GraphicsStatus = 'loading' | 'ready' | 'lost' | 'failed';
+
+class GraphicsBoundary extends Component<{ children: ReactNode; onFailed: () => void }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onFailed();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function WatchGraphics({ onStatus }: { onStatus: (status: GraphicsStatus) => void }) {
+  const canvas = useThree(state => state.gl.domElement);
+  useEffect(() => {
+    const lose = (event: Event) => {
+      event.preventDefault();
+      onStatus('lost');
+    };
+    const restore = () => onStatus('ready');
+    canvas.addEventListener('webglcontextlost', lose);
+    canvas.addEventListener('webglcontextrestored', restore);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', lose);
+      canvas.removeEventListener('webglcontextrestored', restore);
+    };
+  }, [canvas, onStatus]);
+  return null;
+}
 
 export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
   const state = useSyncExternalStore(runtime.subscribe, runtime.getState);
@@ -17,12 +55,23 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
   const heldKeys = useRef(new Set<string>());
   const heartbeat = useRef<number | undefined>(undefined);
   const [pointerNotice, setPointerNotice] = useState<string | null>(null);
+  const [graphics, setGraphics] = useState<GraphicsStatus>('loading');
+  const [viewKey, setViewKey] = useState(0);
+  const canPlay = graphics === 'ready';
 
-  function stopHeartbeat() {
+  const stopHeartbeat = useCallback(() => {
     heldKeys.current.clear();
     window.clearInterval(heartbeat.current);
     heartbeat.current = undefined;
-  }
+  }, []);
+
+  const updateGraphics = useCallback((status: GraphicsStatus) => {
+    setGraphics(status);
+    if (status === 'ready') return;
+    stopHeartbeat();
+    setPointerNotice(null);
+    runtime.send({ type: 'cancel' });
+  }, [runtime, stopHeartbeat]);
 
   useEffect(() => {
     const suspend = () => {
@@ -41,13 +90,13 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
       stopHeartbeat();
       runtime.send({ type: 'suspend-input' });
     };
-  }, [runtime]);
+  }, [runtime, stopHeartbeat]);
 
   useLayoutEffect(() => {
     if (viewMode !== 'inspect') return;
     stopHeartbeat();
     runtime.send({ type: 'suspend-input' });
-  }, [runtime, viewMode]);
+  }, [runtime, viewMode, stopHeartbeat]);
 
   function sendDirection() {
     const [x, z] = keyDirection(heldKeys.current);
@@ -72,6 +121,7 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
       if (!event.repeat) send({ type: 'cancel' });
       return;
     }
+    if (!canPlay) return;
     if (event.code === 'KeyE' && !event.repeat) {
       const target = nearestUse(runtime.getState());
       if (target) {
@@ -97,6 +147,8 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
   }
 
   function onUse(entityId: EntityId, action: Action) {
+    if (!canPlay) return;
+    surface.current?.focus({ preventScroll: true });
     send({ type: 'use', entityId, action });
   }
 
@@ -106,29 +158,40 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
       stopHeartbeat();
       if (!document.hidden) runtime.send({ type: 'suspend-input' });
     }}>
-    <div className="panel-heading"><h2 id="local-world-title">The ruins</h2></div>
-    <div ref={surface} className="canvas-wrap local-surface" tabIndex={0} role="group"
-      aria-label="Playable ruins" aria-describedby="local-controls"
-      onPointerDown={() => surface.current?.focus({ preventScroll: true })}>
-      <Canvas orthographic camera={camera} dpr={[1, 1.5]} onPointerMissed={(event) => {
-        if (event.button !== 0) return;
-        send({ type: 'cancel' });
-        setPointerNotice(unreachable);
-      }}>
-        <ScenarioScene state={state} onUse={onUse} onGroundClick={(point) => {
-          if (send({ type: 'destination', point }).code === 'UNREACHABLE') setPointerNotice(unreachable);
-        }} />
-      </Canvas>
-    </div>
-    <div className="world-footer">
-      <p id="local-controls">Focus the ruins and move with WASD or the arrow keys, or click a surface. E interacts nearby. Escape stops movement.</p>
-      <div className="local-actions" aria-label="World actions" role="group">
-        <button onClick={() => onUse('dragon_1', primaryAction.dragon_1)}>Inspect dragon</button>
-        <button onClick={() => onUse('bell_1', primaryAction.bell_1)}>Ring bell</button>
-        <button onClick={() => onUse('gate_1', primaryAction.gate_1)}>{state.gateOpen ? 'Close gate' : 'Open gate'}</button>
-        {!state.sealOwned && <button onClick={() => onUse('seal_1', primaryAction.seal_1)}>Pick up seal</button>}
+    <div className="ruin-stage">
+      <div ref={surface} className="canvas-wrap local-surface" tabIndex={0} role="group"
+        aria-label="Playable ruins" aria-describedby="local-controls"
+        onPointerDown={() => surface.current?.focus({ preventScroll: true })}>
+        <GraphicsBoundary key={viewKey} onFailed={() => updateGraphics('failed')}>
+          <Canvas orthographic shadows camera={camera} dpr={[1, 1.5]}
+            frameloop={viewMode === 'inspect' ? 'never' : 'always'}
+            fallback={<p role="status">{graphicsUnavailable}</p>}
+            onCreated={() => updateGraphics('ready')} onPointerMissed={(event) => {
+              if (!canPlay || event.button !== 0) return;
+              send({ type: 'cancel' });
+              setPointerNotice(unreachable);
+            }}>
+            <WatchGraphics onStatus={updateGraphics} />
+            <ScenarioScene state={state} onUse={onUse} onGroundClick={(point) => {
+              if (canPlay) send({ type: 'destination', point });
+            }} />
+          </Canvas>
+        </GraphicsBoundary>
       </div>
-      <p role="status">{pointerNotice ?? state.notice ?? state.events.at(-1)?.text ?? 'Retrieve the royal seal.'}</p>
+      {graphics === 'loading' && <p className="ruin-loading" role="status">Preparing the ruins…</p>}
+      {(graphics === 'lost' || graphics === 'failed') && <div className="ruin-graphics-message">
+        <p role="status">{graphics === 'lost' ? 'The 3D view lost its graphics context. Waiting for recovery.' : graphicsUnavailable}</p>
+        <button onClick={() => {
+          updateGraphics('loading');
+          setViewKey(key => key + 1);
+        }}>Reload view</button>
+      </div>}
+      {pointerNotice && <p className="ruin-pointer-message" role="status">{pointerNotice}</p>}
     </div>
+    <GameHud state={state} interactionEnabled={canPlay} onUse={onUse} onCancel={() => send({ type: 'cancel' })} onReset={() => {
+      stopHeartbeat();
+      setPointerNotice(null);
+      runtime.reset(crypto.randomUUID());
+    }} />
   </section>;
 }

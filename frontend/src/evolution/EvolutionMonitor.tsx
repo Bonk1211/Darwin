@@ -1,7 +1,31 @@
+import { useSyncExternalStore } from 'react';
+import type { LocalRuntime } from '../shared/localRuntime';
 import { useRuntime } from '../shared/runtime';
 
+function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
+  const state = useSyncExternalStore(runtime.subscribe, runtime.getState);
+  const observed = state.events.filter(event => event.type !== 'command.rejected');
+
+  return <section className="monitor local-monitor" aria-labelledby="monitor-title">
+    <div className="panel-heading"><h2 id="monitor-title">Evolution Monitor</h2></div>
+    <p className="muted">No Game Master connected.</p>
+    <h3>Current facts</h3>
+    <dl className="facts">
+      <div><dt>Dragon</dt><dd>{state.dragon}</dd></div>
+      <div><dt>Side gate</dt><dd>{state.gateOpen ? 'Open' : 'Closed'}</dd></div>
+      <div><dt>Side passage</dt><dd>{state.sideEntered ? 'Explored' : 'Unexplored'}</dd></div>
+      <div><dt>Royal seal</dt><dd>{state.sealOwned ? 'Recovered' : 'On its plinth'}</dd></div>
+      <div><dt>Bridge</dt><dd>{state.bridge}</dd></div>
+    </dl>
+    <h3>Observed milestones</h3>
+    {observed.length ? <ol className="event-list">{observed.map(event => <li key={event.id}>{event.text}</li>)}</ol>
+      : <p className="muted">Explore the ruins to record your first milestone.</p>}
+  </section>;
+}
+
 export function EvolutionMonitor() {
-  const { snapshot, generation, events } = useRuntime();
+  const { snapshot, generation, events, dataMode, local } = useRuntime();
+  if (dataMode === 'local') return local ? <LocalMonitor runtime={local} /> : null;
   return <section className="monitor" aria-labelledby="monitor-title">
     <div className="panel-heading"><div><span className="eyebrow">Member 4 · proof surface</span><h2 id="monitor-title">Evolution Monitor</h2></div></div>
     {!generation ? <p className="muted">Waiting for a generation.</p> : <>

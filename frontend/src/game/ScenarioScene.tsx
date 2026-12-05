@@ -1,6 +1,10 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
-import type { OrthographicCamera } from 'three';
+import { createContext, memo, useContext, useEffect, useRef, useState } from 'react';
+import {
+  BoxGeometry, BufferGeometry, CylinderGeometry, ConeGeometry, DoubleSide, Float32BufferAttribute,
+  IcosahedronGeometry, LatheGeometry, MeshStandardMaterial, SphereGeometry, Vector2,
+  type Group, type OrthographicCamera,
+} from 'three';
 import { cameraOffset, cameraZoom, followTarget } from './camera';
 import { primaryAction } from './input';
 import { SCENARIO, type Region } from './local/scenario';
@@ -9,17 +13,8 @@ import type { Action, EntityId, LocalState, Vec3 } from './local/types';
 const { palette, rules } = SCENARIO;
 const noRaycast = () => {};
 
-function FollowCamera({ position }: { position: Vec3 }) {
+function FollowCamera({ position, reducedMotion }: { position: Vec3; reducedMotion: React.RefObject<boolean> }) {
   const target = useRef(position);
-  const reducedMotion = useRef(false);
-
-  useEffect(() => {
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => { reducedMotion.current = preference.matches; };
-    update();
-    preference.addEventListener('change', update);
-    return () => preference.removeEventListener('change', update);
-  }, []);
 
   useFrame(({ camera, size }, delta) => {
     const view = camera as OrthographicCamera;
@@ -33,12 +28,69 @@ function FollowCamera({ position }: { position: Vec3 }) {
       view.updateProjectionMatrix();
     }
     target.current = followTarget(target.current, position, delta, reducedMotion.current);
-    const [x, y, z] = target.current;
+    const [px, y, pz] = target.current;
+    const x = px + 0.55;
+    const z = pz + 1.75;
     view.position.set(x + cameraOffset[0], y + cameraOffset[1], z + cameraOffset[2]);
     view.lookAt(x, y, z);
   });
 
   return null;
+}
+
+function makeArt() {
+  const wing = new BufferGeometry();
+  wing.setAttribute('position', new Float32BufferAttribute([
+    0, 0, 0, .56, .85, -.05, .83, .32, .57,
+    0, 0, 0, .83, .32, .57, .46, .34, .44,
+    0, 0, 0, .46, .34, .44, .48, .1, .68,
+  ], 3));
+  wing.computeVertexNormals();
+
+  const matte = (color: string, roughness = .85) => new MeshStandardMaterial({ color, roughness, flatShading: true });
+  return {
+    geometry: {
+      block: new BoxGeometry(), ball: new SphereGeometry(.5, 10, 6),
+      rock: new IcosahedronGeometry(.5, 1), cone: new ConeGeometry(.5, 1, 7),
+      post: new CylinderGeometry(.5, .5, 1, 10), cloak: new CylinderGeometry(.23, .5, 1, 9),
+      coin: new CylinderGeometry(.5, .5, 1, 22), wing,
+      bell: new LatheGeometry([
+        [0, .29], [.12, .26], [.17, .17], [.19, -.05], [.245, -.16],
+        [.325, -.21], [.325, -.25], [.27, -.25], [.14, .13], [0, .14],
+      ].map(([x, y]) => new Vector2(x, y)), 18),
+    },
+    material: {
+      stone: matte(palette.stone), chalk: matte(palette.lightStone), sandstone: matte('#AC9B7C'),
+      grout: matte('#625F4D'), cliff: matte('#575F53'), shale: matte('#6C7365'),
+      moss: matte(palette.moss), leaf: matte(palette.foliage), leafTip: matte('#75945A'),
+      water: matte(palette.water, .55), ripple: matte('#83AF9F', .6),
+      wood: matte(palette.bridge), leather: matte('#794C32'), leatherTrim: matte('#AB7546'),
+      hood: matte(palette.cloak, .9), lining: matte('#354C66', .9),
+      face: matte('#D4A781'), dark: matte('#252524'),
+      dragon: matte(palette.dragon), dragonShade: matte('#874039'),
+      horn: matte('#E2C08D'), membrane: new MeshStandardMaterial({ color: '#D38665', side: DoubleSide, roughness: .85 }),
+      iron: new MeshStandardMaterial({ color: '#495452', roughness: .45, metalness: .45 }),
+      gold: new MeshStandardMaterial({ color: palette.seal, roughness: .45, metalness: .65 }),
+      goldShade: matte(palette.bronze, .55), bridge: matte('#987254'),
+    },
+  };
+}
+
+type Art = ReturnType<typeof makeArt>;
+type Material = keyof Art['material'];
+const ArtContext = createContext<Art | null>(null);
+
+function Part({ shape = 'block', tint, at, size, turn, shadow = true }: {
+  shape?: keyof Art['geometry'];
+  tint: Material;
+  at: Vec3;
+  size: Vec3;
+  turn?: Vec3;
+  shadow?: boolean;
+}) {
+  const art = useContext(ArtContext)!;
+  return <mesh geometry={art.geometry[shape]} material={art.material[tint]}
+    position={at} scale={size} rotation={turn} castShadow={shadow} receiveShadow raycast={noRaycast} />;
 }
 
 function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEvent<MouseEvent>) => void }) {
@@ -48,23 +100,265 @@ function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEv
   const centerX = (x[0] + x[1]) / 2;
   const centerZ = (z[0] + z[1]) / 2;
   const middleY = heightAtZ0 + gradeZ * depth / 2;
+  const slope = Math.atan(gradeZ);
   const stairs = id === 'main_stairs';
-  const color = requiresBridge ? palette.bridge : id === 'side_ramp' ? palette.moss : palette.stone;
-  const tread = depth / rules.stairRisers;
+  const columns = requiresBridge ? 6 : Math.ceil(width / 1.12);
+  const rows = stairs ? rules.stairRisers : Math.ceil(depth / 1.05);
+  const tileX = width / columns;
+  const tileZ = depth / rows;
+  const stone: Material[] = ['chalk', 'stone', 'sandstone', 'chalk', 'stone'];
 
   return <group name={id}>
-    <mesh position={[centerX, middleY, centerZ]} rotation={[-Math.PI / 2 - Math.atan(gradeZ), 0, 0]} onClick={onClick}>
+    <mesh position={[centerX, middleY, centerZ]} rotation={[-Math.PI / 2 - slope, 0, 0]} onClick={onClick}>
       <planeGeometry args={[width, depth * Math.hypot(1, gradeZ)]} />
-      <meshStandardMaterial color={color} visible={!stairs} />
+      <meshBasicMaterial visible={false} />
     </mesh>
-    {stairs && Array.from({ length: rules.stairRisers }, (_, index) => {
-      const top = heightAtZ0 + gradeZ * (index + 0.5) * tread;
-      return <mesh key={index} position={[centerX, top / 2 - 0.25, z[0] + (index + 0.5) * tread]} raycast={noRaycast}>
-        <boxGeometry args={[width, top + 0.5, tread]} />
-        <meshStandardMaterial color={index % 2 ? palette.stone : palette.lightStone} />
-      </mesh>;
+    {!requiresBridge && <Part tint="grout" at={[centerX, middleY - .11, centerZ]}
+      size={[width, .22, depth * Math.hypot(1, gradeZ)]} turn={[-slope, 0, 0]} />}
+    {Array.from({ length: columns * rows }, (_, index) => {
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      const distance = (row + .5) * tileZ;
+      const thickness = stairs ? .3 : .09;
+      return <Part key={index} tint={requiresBridge ? 'bridge' : stone[(column * 7 + row * 3 + column * row) % stone.length]}
+        at={[x[0] + (column + .5) * tileX, heightAtZ0 + gradeZ * distance - thickness / 2 + .012, z[0] + distance]}
+        size={[tileX - .025, thickness, tileZ * (stairs ? 1 : Math.hypot(1, gradeZ)) - .027]}
+        turn={stairs ? undefined : [-slope, 0, 0]} shadow={false} />;
     })}
   </group>;
+}
+
+function Arch({ at, span, height = 1.72, turn = 0 }: {
+  at: Vec3; span: number; height?: number; turn?: number;
+}) {
+  const radius = span / 2 + .15;
+  return <group position={at} rotation={[0, turn, 0]}>
+    {[-1, 1].map(side => <group key={side} position={[side * radius, 0, 0]}>
+      <Part tint="sandstone" at={[0, .13, 0]} size={[.42, .26, .58]} />
+      {[0, 1, 2, 3].map(i => <Part key={i} tint={i % 2 ? 'stone' : 'chalk'}
+        at={[0, (i + .5) * height / 4, 0]} size={[.33, height / 4 - .01, .46]} />)}
+      <Part tint="chalk" at={[0, height, 0]} size={[.44, .17, .54]} />
+    </group>)}
+    {Array.from({ length: 11 }, (_, i) => {
+      const angle = Math.PI * (i + .5) / 11;
+      return <Part key={i} tint={i === 5 ? 'chalk' : i % 2 ? 'sandstone' : 'stone'}
+        at={[Math.cos(angle) * radius, height + Math.sin(angle) * radius, 0]}
+        size={[.37, radius * .29, .49]} turn={[0, 0, angle]} />;
+    })}
+  </group>;
+}
+
+function Fern({ at, size, turn = 0 }: { at: Vec3; size: number; turn?: number }) {
+  return <group position={at} scale={size} rotation={[0, turn, 0]}>
+    <Part shape="rock" tint="moss" at={[0, .03, 0]} size={[.95, .2, .9]} />
+    {[0, 1.2, 2.5, 3.8, 5.1].map((angle, i) => <group key={angle} rotation={[0, angle, 0]}>
+      <Part shape="ball" tint={i % 2 ? 'leaf' : 'leafTip'} at={[.22, .26, 0]}
+        size={[.66, .135, .24]} turn={[0, 0, .54]} />
+      <Part shape="ball" tint="leaf" at={[.15, .14, .12]} size={[.36, .1, .16]} turn={[0, -.6, .27]} />
+    </group>)}
+  </group>;
+}
+
+const Ruin = memo(function Ruin() {
+  return <group name="ruin-perimeter">
+    {SCENARIO.regions.filter(({ requiresBridge }) => !requiresBridge).map(({ id, x, z, heightAtZ0, gradeZ }) => {
+      const width = x[1] - x[0];
+      const depth = z[1] - z[0];
+      const tiers = gradeZ ? rules.stairRisers : 1;
+      const segment = depth / tiers;
+      return <group key={id}>
+        {Array.from({ length: tiers }, (_, i) => {
+          const top = heightAtZ0 + gradeZ * i * segment - .19;
+          return <Part key={i} tint="cliff" at={[(x[0] + x[1]) / 2, (top - 3.4) / 2, z[0] + (i + .5) * segment]}
+            size={[width - .06, top + 3.4, segment]} />;
+        })}
+        {Array.from({ length: Math.ceil(depth) }, (_, i) => <Part key={i} shape="rock" tint={i % 2 ? 'cliff' : 'shale'}
+          at={[x[1] - .26, heightAtZ0 + gradeZ * (i + .5) - 1.91, z[0] + i + .45]}
+          size={[1.25, 3.1 + (i % 3) * .22, 1.35]} turn={[.1, i * .56, .15]} />)}
+        {Array.from({ length: Math.ceil(width) }, (_, i) => <Part key={i} shape="rock" tint={i % 2 ? 'shale' : 'cliff'}
+          at={[x[0] + i + .5, heightAtZ0 + gradeZ * depth - 1.96, z[1] - .25]}
+          size={[1.43, 3.18, 1.24]} turn={[.15, i * .61, -.12]} />)}
+      </group>;
+    })}
+    <Arch at={[1.5, 0, 6]} span={3.14} height={1.1} />
+    <Arch at={[6.1, 2, 15.43]} span={2.64} />
+    <Arch at={[11.5, 2, 15.43]} span={2.64} />
+    <Arch at={[18.1, 2, 15.43]} span={2.66} />
+    <Arch at={[20.43, 2, 11.65]} span={2.15} turn={Math.PI / 2} />
+    {[4.63, 12.97, 16.62].map(x => <group key={x} position={[x, 3.05, 15.7]}>
+      <Part shape="post" tint="goldShade" at={[0, .43, .008]} size={[.065, .59, .065]} turn={[0, 0, Math.PI / 2]} />
+      <Part tint="lining" at={[0, .1, .035]} size={[.46, .64, .045]} />
+      <Part shape="cone" tint="lining" at={[0, -.318, .035]} size={[.47, .22, .045]} turn={[0, 0, Math.PI]} />
+      <Part tint="gold" at={[0, .13, .068]} size={[.16, .16, .019]} turn={[0, 0, Math.PI / 4]} />
+    </group>)}
+    {Array.from({ length: 8 }, (_, i) => <group key={i}>
+      <Part tint={i % 2 ? 'chalk' : 'stone'} at={[4.73, .12 + i * .25, 6.25 + i * .5]} size={[.45, .35, .48]} />
+      <Part tint={i % 2 ? 'stone' : 'chalk'} at={[8.27, .13 + i * .25, 6.25 + i * .5]} size={[.45, .4, .48]} />
+    </group>)}
+    {[.85, 1.75, 3.72, 5.23].map((z, i) => <group key={z}>
+      <Part tint="stone" at={[9.32, -.09, z]} size={[.57, .42, .82]} />
+      <Part tint="sandstone" at={[9.3, .155, z]} size={[.57, .12, .77]} turn={[0, i * .042, .05]} />
+    </group>)}
+    {([[.29, .8], [.33, 3.1], [.41, 5.34], [8.68, 3.7], [4.83, 14.68], [8.71, 14.7], [11.8, 14.7]] as const).map(([x, z], i) =>
+      <Part key={i} shape="rock" tint={i % 2 ? 'leafTip' : 'moss'} at={[x, z > 10 ? 2.02 : .02, z]}
+        size={[.46 + i % 3 * .11, .021, .37]} turn={[0, i * 1.3, 0]} shadow={false} />)}
+    <Part tint="water" at={[3.62, -.35, 7.7]} size={[1.16, .07, 4.7]} turn={[-.44, 0, 0]} />
+    <Part tint="water" at={[-.63, -.48, 3.8]} size={[1.2, .08, 4.8]} />
+    <Part tint="water" at={[-.63, -1.46, 6.24]} size={[.83, 2.05, .1]} />
+    {[0, 1, 2, 3, 4].map(i => <Part key={i} tint="ripple" at={[-.58 + (i % 3) * .26, -.43, 2 + i * .79]}
+      size={[.08, .018, .45]} />)}
+    {([
+      [-.42, 0, 1.1], [-.29, 0, 4.9], [3.3, .08, 6.4], [4.37, .9, 7.95],
+      [3.45, 1.52, 9.4], [8.48, 1.34, 8.65], [8.74, .01, 5.95],
+      [12.13, 2, 15.29], [10.09, 2, 15.28], [7.62, 2, 15.25], [4.52, 2, 15.21],
+      [12.7, 2, 14.94], [19.65, 2, 14.93], [20.19, 2, 10.2],
+    ] satisfies Vec3[]).map((at, i) => <Fern key={i} at={at} size={.54 + (i % 4) * .13} turn={i * 2.1} />)}
+    {Array.from({ length: 6 }, (_, i) => <Part key={i} shape="rock" tint={i % 2 ? 'cliff' : 'shale'}
+      at={[-5.8 + i * 6.1, -9 - (i % 3), 21.5 + i % 2 * 4]}
+      size={[5.1, 8 + i % 3 * 2, 5.8]} turn={[.18, i, .1]} shadow={false} />)}
+  </group>;
+});
+
+function Adventurer({ position, reducedMotion }: { position: Vec3; reducedMotion: React.RefObject<boolean> }) {
+  const body = useRef<Group>(null);
+  const previous = useRef(position);
+  const left = useRef<Group>(null);
+  const right = useRef<Group>(null);
+
+  useFrame(({ clock }) => {
+    const dx = position[0] - previous.current[0];
+    const dz = position[2] - previous.current[2];
+    const walking = Math.hypot(dx, dz) > .002 && Math.hypot(dx, dz) < .2;
+    if (body.current && walking) body.current.rotation.y = Math.atan2(dx, dz);
+    const stride = walking && !reducedMotion.current ? Math.sin(clock.elapsedTime * 15) * .46 : 0;
+    if (left.current) left.current.rotation.x = stride;
+    if (right.current) right.current.rotation.x = -stride;
+    previous.current = position;
+  });
+
+  return <group name={rules.playerId} position={position}>
+    <group ref={body} rotation={[0, -2.1, 0]}>
+      {[-1, 1].map(side => <group key={side} ref={side < 0 ? left : right} position={[side * .13, .29, 0]}>
+        <Part shape="post" tint="lining" at={[0, -.095, 0]} size={[.15, .19, .16]} />
+        <Part shape="ball" tint="leather" at={[0, -.23, .046]} size={[.2, .145, .3]} />
+      </group>)}
+      <Part shape="cloak" tint="lining" at={[0, .47, -.018]} size={[.73, .49, .62]} />
+      <Part shape="cloak" tint="hood" at={[0, .5, .01]} size={[.67, .49, .57]} />
+      <Part shape="ball" tint="hood" at={[0, .754, -.04]} size={[.65, .21, .56]} />
+      <Part shape="ball" tint="hood" at={[0, .988, -.025]} size={[.69, .57, .62]} />
+      <Part shape="cone" tint="hood" at={[0, .98, -.35]} size={[.48, .55, .52]} turn={[-1.03, 0, 0]} />
+      <Part shape="ball" tint="lining" at={[0, .966, .223]} size={[.49, .385, .15]} />
+      <Part shape="ball" tint="face" at={[0, .935, .28]} size={[.36, .29, .13]} />
+      {[-1, 1].map(side => <group key={side}>
+        <Part shape="ball" tint="dark" at={[side * .069, .966, .342]} size={[.036, .045, .018]} />
+        <Part shape="ball" tint="hood" at={[side * .279, .529, .036]} size={[.18, .35, .19]} turn={[0, 0, side * .23]} />
+        <Part shape="ball" tint="face" at={[side * .32, .406, .074]} size={[.13, .135, .14]} />
+      </group>)}
+      <Part tint="leatherTrim" at={[.02, .57, -.251]} size={[.066, .34, .045]} turn={[0, 0, -.79]} />
+      <Part tint="leather" at={[.155, .465, -.302]} size={[.31, .24, .15]} turn={[0, -.18, .19]} />
+      <Part tint="leatherTrim" at={[.146, .548, -.37]} size={[.31, .104, .04]} turn={[0, -.18, .19]} />
+      <Part tint="gold" at={[.156, .515, -.398]} size={[.055, .056, .018]} />
+      <Part shape="ball" tint="gold" at={[0, .713, .275]} size={[.088, .088, .055]} />
+    </group>
+  </group>;
+}
+
+function Dragon({ mood, reducedMotion }: { mood: LocalState['dragon']; reducedMotion: React.RefObject<boolean> }) {
+  const head = useRef<Group>(null);
+  const wings = useRef<Group>(null);
+
+  useFrame(({ clock }) => {
+    if (!head.current || !wings.current) return;
+    const idle = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.45) * .028;
+    head.current.position.y = (mood === 'alert' ? .71 : .48) + idle;
+    head.current.rotation.y = mood === 'distracted' ? -.24 : mood === 'alert' ? .57 : .23;
+    head.current.rotation.x = mood === 'alert' ? .18 : 0;
+    wings.current.rotation.x = (mood === 'alert' ? .19 : -.03) + idle;
+  });
+
+  return <group rotation={[0, .45, 0]}>
+    <Part shape="ball" tint="dragon" at={[0, .39, .16]} size={[1.19, .73, 1.39]} />
+    <Part shape="ball" tint="dragonShade" at={[0, .255, -.27]} size={[.87, .45, .8]} />
+    <Part shape="ball" tint="dragon" at={[.42, .24, .57]} size={[.56, .35, .47]} turn={[0, -.4, -.1]} />
+    <Part shape="ball" tint="dragon" at={[.66, .155, .5]} size={[.49, .22, .32]} turn={[0, -.45, 0]} />
+    <Part shape="cone" tint="dragonShade" at={[.807, .17, .37]} size={[.22, .38, .19]} turn={[-.86, 0, -.68]} />
+    {[-1, 1].map(side => <group key={side}>
+      <Part shape="ball" tint="dragon" at={[side * .39, .2, -.48]} size={[.45, .34, .59]} />
+      <Part shape="ball" tint="dragonShade" at={[side * .45, .11, -.685]} size={[.34, .2, .39]} />
+      <Part shape="ball" tint="dragon" at={[side * .43, .21, .27]} size={[.52, .42, .64]} />
+      {[-.09, .045].map(offset => <Part key={offset} shape="cone" tint="horn"
+        at={[side * .45 + offset, .11, -.86]} size={[.075, .15, .073]} turn={[-Math.PI / 2, 0, 0]} />)}
+    </group>)}
+    <group ref={wings}>
+      {[-1, 1].map(side => <group key={side} position={[side * .16, .47, -.11]} scale={[side * .81, 1, 1]}>
+        <Part shape="wing" tint="membrane" at={[0, 0, 0]} size={[1, 1, 1]} />
+        <Part shape="ball" tint="dragon" at={[.28, .41, -.027]} size={[.11, 1.03, .12]} turn={[0, 0, -.59]} />
+        <Part shape="ball" tint="dragon" at={[.697, .584, .26]} size={[.087, .83, .1]} turn={[.87, 0, .39]} />
+        <Part shape="cone" tint="horn" at={[.56, .832, -.06]} size={[.095, .199, .085]} turn={[0, 0, -.52]} />
+      </group>)}
+    </group>
+    <group ref={head} position={[0, .48, -.59]}>
+      <Part shape="ball" tint="dragon" at={[0, .019, -.01]} size={[.64, .53, .65]} />
+      <Part shape="ball" tint="dragonShade" at={[0, -.14, -.225]} size={[.52, .18, .47]} />
+      <Part shape="ball" tint="dragon" at={[0, -.086, -.31]} size={[.52, .23, .46]} />
+      {[-1, 1].map(side => <group key={side}>
+        <Part shape="cone" tint="horn" at={[side * .207, .291, .077]} size={[.194, .43, .189]} turn={[.36, 0, -side * .3]} />
+        <Part shape="cone" tint="dragonShade" at={[side * .3, .06, .071]} size={[.12, .25, .14]} turn={[.48, 0, -side]} />
+        <Part shape="ball" tint="horn" at={[side * .247, .019, -.201]} size={[.155, .115, .104]} />
+        <Part shape="ball" tint="dark" at={[side * .282, .017, -.222]} size={[.069, .094, .072]} />
+        <Part shape="ball" tint="dark" at={[side * .117, -.02, -.489]} size={[.054, .038, .021]} />
+      </group>)}
+    </group>
+  </group>;
+}
+
+function Bell() {
+  return <>
+    <Part tint="sandstone" at={[0, .11, 0]} size={[.92, .22, .91]} />
+    {[-.33, .33].map(x => <group key={x} position={[x, 0, 0]}>
+      <Part tint="wood" at={[0, .83, 0]} size={[.144, 1.52, .215]} />
+      <Part tint="leather" at={[0, 1.35, 0]} size={[.185, .107, .256]} />
+      <Part shape="post" tint="iron" at={[0, 1.351, .136]} size={[.07, .04, .07]} turn={[Math.PI / 2, 0, 0]} />
+    </group>)}
+    <Part tint="wood" at={[0, 1.54, 0]} size={[.98, .193, .23]} />
+    <Part shape="post" tint="iron" at={[0, 1.402, 0]} size={[.078, .25, .078]} />
+    <Part shape="bell" tint="gold" at={[0, 1.07, 0]} size={[.8, .82, .8]} />
+    <Part shape="ball" tint="goldShade" at={[0, .826, 0]} size={[.12, .16, .12]} />
+  </>;
+}
+
+function Seal({ owned }: { owned: boolean }) {
+  return <>
+    <Part tint="chalk" at={[0, .071, 0]} size={[.93, .142, .93]} />
+    <Part tint="sandstone" at={[0, .24, 0]} size={[.71, .22, .71]} />
+    <Part tint="chalk" at={[0, .384, 0]} size={[.87, .12, .87]} />
+    <Part tint="goldShade" at={[.362, .24, 0]} size={[.015, .155, .155]} turn={[Math.PI / 4, 0, 0]} />
+    {!owned && <group position={[0, .79, 0]} rotation={[0, .72, 0]}>
+      <Part shape="coin" tint="gold" at={[0, 0, 0]} size={[.73, .122, .73]} turn={[Math.PI / 2, 0, 0]} />
+      <Part shape="coin" tint="goldShade" at={[0, 0, .065]} size={[.61, .023, .61]} turn={[Math.PI / 2, 0, 0]} />
+      <Part tint="gold" at={[0, -.119, .09]} size={[.34, .047, .029]} />
+      {[-1, 0, 1].map(side => <Part key={side} shape="cone" tint="gold" at={[side * .116, .02, .09]}
+        size={[.15, .247 - Math.abs(side) * .04, .049]} turn={[0, 0, -side * .38]} />)}
+      <Part tint="gold" at={[0, -.032, .091]} size={[.31, .118, .031]} />
+    </group>}
+  </>;
+}
+
+function Gate({ open }: { open: boolean }) {
+  return <>
+    {[-1, 1].map(side => <group key={side} position={[side * 1.5, 0, .48]} rotation={[0, open ? Math.PI : 0, 0]}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const offset = .14 + i * .28;
+        const span = 1.5 - offset;
+        const height = 1.06 + Math.sqrt(1.5 ** 2 - span ** 2) * .86;
+        return <Part key={i} tint="iron" at={[-side * offset, height / 2, 0]} size={[.081, height, .102]} />;
+      })}
+      {[.27, .81, 1.35].map(y => <Part key={y} tint="iron" at={[-side * .75, y, -.027]} size={[1.47, .099, .097]} />)}
+    </group>)}
+    <Part tint="goldShade" at={[1.58, .83, .25]} size={[.24, .27, .11]} />
+    <Part shape="post" tint="iron" at={[1.53, 1.02, .21]} size={[.072, .38, .071]} turn={[0, 0, open ? -.55 : .55]} />
+    <Part shape="ball" tint="gold" at={[open ? 1.64 : 1.43, 1.19, .21]} size={[.135, .135, .135]} />
+  </>;
 }
 
 export function ScenarioScene({ state, onGroundClick, onUse }: {
@@ -72,39 +366,49 @@ export function ScenarioScene({ state, onGroundClick, onUse }: {
   onGroundClick: (point: Vec3) => void;
   onUse: (entityId: EntityId, action: Action) => void;
 }) {
-  const [px, py, pz] = state.player.position;
-  const gate = rules.gateEdge;
+  const [art] = useState(makeArt);
+  const reducedMotion = useRef(false);
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => { reducedMotion.current = preference.matches; };
+    update();
+    preference.addEventListener('change', update);
+    return () => preference.removeEventListener('change', update);
+  }, []);
+  useEffect(() => () => {
+    for (const resource of [...Object.values(art.geometry), ...Object.values(art.material)]) resource.dispose();
+  }, [art]);
 
   function pickGround(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
     onGroundClick(event.point.toArray());
   }
 
-  return <>
-    <FollowCamera position={state.player.position} />
-    <color attach="background" args={['#172320']} />
-    <ambientLight intensity={1.6} />
-    <directionalLight position={[7, 16, 8]} intensity={2.7} />
+  return <ArtContext.Provider value={art}>
+    <FollowCamera position={state.player.position} reducedMotion={reducedMotion} />
+    <fog attach="fog" args={['#698782', 27, 51]} />
+    <hemisphereLight args={['#E0EADF', '#5B5945', 1.8]} />
+    <directionalLight color={palette.warmLight} position={[-4, 14, 8]} intensity={2.35}
+      castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-21} shadow-camera-right={21}
+      shadow-camera-top={19} shadow-camera-bottom={-19} shadow-camera-far={44} shadow-normalBias={.035} />
+    <Ruin />
     {SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge === 'active')
       .map(region => <Surface key={region.id} region={region} onClick={pickGround} />)}
-    {!state.gateOpen && <mesh position={[(gate.x[0] + gate.x[1]) / 2, 0.48, gate.z]} raycast={noRaycast}>
-      <boxGeometry args={[gate.x[1] - gate.x[0], 0.96, 0.16]} />
-      <meshStandardMaterial color={palette.bridge} />
-    </mesh>}
-    {SCENARIO.entities.filter(entity => entity.id !== 'seal_1' || !state.sealOwned).map(({ id, position: [x, y, z] }) => {
+    {SCENARIO.entities.map(({ id, position }) => {
+      const gate = id === 'gate_1';
       const dragon = id === 'dragon_1';
-      const color = dragon ? (state.dragon === 'distracted' ? palette.moss : palette.dragon)
-        : id === 'seal_1' ? palette.seal : palette.bronze;
-      return <mesh key={id} name={id} position={[x, y + (dragon && state.dragon === 'alert' ? 0.7 : 0.48), z]}
-        onClick={(event) => { event.stopPropagation(); onUse(id, primaryAction[id]); }}>
-        {dragon ? <boxGeometry args={[1.7, 0.95, 1.7]} />
-          : <cylinderGeometry args={[0.22, 0.36, 0.85, 8]} />}
-        <meshStandardMaterial color={color} />
-      </mesh>;
+      const seal = id === 'seal_1';
+      return <group key={id} name={id} position={position}>
+        {gate ? <Gate open={state.gateOpen} /> : dragon ? <Dragon mood={state.dragon} reducedMotion={reducedMotion} />
+          : seal ? <Seal owned={state.sealOwned} /> : <Bell />}
+        {!(seal && state.sealOwned) && <mesh geometry={art.geometry.block}
+          position={gate ? (state.gateOpen ? [1.54, .88, .26] : [0, .83, .48]) : [0, dragon ? .57 : .77, 0]}
+          scale={gate ? (state.gateOpen ? [.4, .88, .42] : [3.3, 1.7, .45]) : dragon ? [1.8, 1.17, 1.77] : [1, 1.55, 1]}
+          onClick={(event) => { event.stopPropagation(); onUse(id, primaryAction[id]); }}>
+          <meshBasicMaterial visible={false} />
+        </mesh>}
+      </group>;
     })}
-    <mesh name={rules.playerId} position={[px, py + 0.45, pz]} raycast={noRaycast}>
-      <capsuleGeometry args={[rules.playerRadius, 0.45, 4, 8]} />
-      <meshStandardMaterial color="#8ec5df" />
-    </mesh>
-  </>;
+    <Adventurer position={state.player.position} reducedMotion={reducedMotion} />
+  </ArtContext.Provider>;
 }

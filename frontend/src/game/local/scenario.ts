@@ -48,7 +48,7 @@ export interface Scenario {
     readonly maxEvents: number;
     readonly maxReceipts: number;
   };
-  readonly palette: Readonly<Record<'stone' | 'lightStone' | 'moss' | 'water' | 'bronze' | 'seal' | 'dragon' | 'bridge', string>>;
+  readonly palette: Readonly<Record<'stone' | 'lightStone' | 'moss' | 'water' | 'bronze' | 'seal' | 'dragon' | 'bridge' | 'foliage' | 'cloak' | 'warmLight', string>>;
 }
 
 const allowedActions: Record<EntityId, readonly Action[]> = {
@@ -102,14 +102,17 @@ export const SCENARIO: Scenario = {
     maxReceipts: 256,
   },
   palette: {
-    stone: '#77766a',
-    lightStone: '#ac9e84',
-    moss: '#536447',
+    stone: '#9A9C83',
+    lightStone: '#BCAD8D',
+    moss: '#526B48',
     water: '#447774',
     bronze: '#a88043',
-    seal: '#e4b957',
-    dragon: '#985645',
+    seal: '#D9AF53',
+    dragon: '#B86549',
     bridge: '#805e44',
+    foliage: '#355B50',
+    cloak: '#648EB5',
+    warmLight: '#FFE1AA',
   },
 };
 
