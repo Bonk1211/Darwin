@@ -125,6 +125,21 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     return () => controller.abort();
   }, [snapshot?.session_id, snapshot?.branch_id, snapshot?.last_event_id, selectedGenerationId, fixtureMode]);
 
+  const latestGenerationId = snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
+  useEffect(() => {
+    if (dataMode !== 'live') return;
+    if (!snapshot || !latestGenerationId) { setGeneration(null); return; }
+    const controller = new AbortController();
+    // Manual conflict recovery and SSE updates use the same authoritative cursor.
+    // Aborting the previous request prevents a late response restoring an older record.
+    void api.generation(snapshot.session_id, latestGenerationId, controller.signal).then(record => {
+      if (!controller.signal.aborted && record.branch_id === snapshot.branch_id) setGeneration(record);
+    }).catch(cause => {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not load the latest generation.');
+    });
+    return () => controller.abort();
+  }, [dataMode, snapshot?.session_id, snapshot?.branch_id, snapshot?.last_event_id, latestGenerationId]);
+
   useEffect(() => {
     if (dataMode !== 'local') return;
     let restored;
@@ -209,17 +224,9 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     let session = '';
     let refreshing = false;
     let refreshAgain = false;
-    let generationRequest = 0;
     const showError = (cause: unknown) => {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'The backend could not be reached.');
     };
-    async function loadGeneration(generationId: string) {
-      const requestId = ++generationRequest;
-      try {
-        const next = await api.generation(session, generationId, signal);
-        if (!signal.aborted && requestId === generationRequest) setGeneration(next);
-      } catch (cause) { showError(cause); }
-    }
     async function refresh() {
       if (refreshing) { refreshAgain = true; return; }
       refreshing = true;
@@ -229,8 +236,6 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
           const next = await api.snapshot(session, signal);
           if (!signal.aborted) {
             setSnapshot((current) => acceptSnapshot(current, next));
-            const latest = next.generation_summaries.at(-1)?.generation_id ?? next.active_generation_id;
-            if (latest) void loadGeneration(latest);
           }
         } while (refreshAgain && !signal.aborted);
       } catch (cause) { showError(cause); }
@@ -288,8 +293,6 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
         } else {
           setSnapshot((current) => acceptSnapshot(current, next));
         }
-        const latestGeneration = next.generation_summaries.at(-1)?.generation_id ?? next.active_generation_id;
-        if (latestGeneration) void loadGeneration(latestGeneration);
         setError(null);
         openStream();
       } catch (cause) {
@@ -309,8 +312,6 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
         historyThrough = initial.last_event_id;
         if (!sessionId) cursor = historyThrough;
         setSnapshot(initial);
-        const latestGeneration = initial.generation_summaries.at(-1)?.generation_id ?? initial.active_generation_id;
-        if (latestGeneration) void loadGeneration(latestGeneration);
         openStream();
       } catch (cause) {
         showError(cause);
