@@ -16,7 +16,6 @@ p { line-height: 1.55; margin: 9px 0; }
 .eyebrow { color: #94aa9b; text-transform: uppercase; letter-spacing: .12em; font-size: 10px; font-weight: 700; }
 .app-header, .header-actions, .panel-heading, .session-line { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
 .header-actions { flex-wrap: wrap; }
-.header-actions a { color: #c5dda7; text-underline-offset: 3px; }
 nav { display: flex; gap: 5px; }
 .pill { font-size: 11px; border: 1px solid #3d5145; border-radius: 30px; padding: 7px 11px; white-space: nowrap; }
 .mock { color: #f1cc77; border-color: #8a713e; background: #3d321c; font-weight: 700; letter-spacing: .08em; }
@@ -87,6 +86,7 @@ input { min-width: 0; width: 100%; background: #101813; color: #e0e9dd; border: 
 .game-sidebar, .game-viewport .world-footer { overflow: auto; overscroll-behavior: contain; }
 .game-sidebar > .goal-strip:first-child { margin-top: 0; }
 .game-page .session-line { margin: 12px 0; row-gap: 4px; }
+.game-page .session-line a { color: #c5dda7; text-underline-offset: 3px; }
 .local-app { padding-top: 18px; }
 .local-app .pill { color: #F0D68F; border-color: #766544; letter-spacing: .08em; font-weight: 700; }
 .local-app .session-line { color: #A6BAAD; }

@@ -9,7 +9,7 @@ Use Node 22.18+ and run `npm ci` once in this directory. Start the two apps in s
 - `npm run dev` opens the game server at [port 5173](http://127.0.0.1:5173).
 - `npm run dev:monitor` opens the dashboard server at [port 5174](http://127.0.0.1:5174).
 
-Start FastAPI on port 8000 and set `VITE_DATA_MODE=live` for the game to use HTTP. Once the game has a session, **Open Evolution Monitor** opens the dashboard with that ID in the URL. The dashboard reads the session snapshot and event stream. The dashboard opens a mock preview if the URL has no session ID.
+Start FastAPI on port 8000 and set `VITE_DATA_MODE=live` for the game to use HTTP. Select the session ID on the game page to open its Evolution Monitor in a new tab. The dashboard reads the session snapshot and event stream. The dashboard opens a mock preview if the URL has no session ID.
 
 To use a teammate's running backend, set `DARWIN_BACKEND_URL` in `frontend/.env` to its HTTP origin (for example `http://192.168.1.20:8000`) and restart both Vite servers. Both apps proxy `/api` to that origin, including the event stream. Omit `/docs` or `/api` from the value. This setting is only for development; deployed frontends still need their `/api` reverse proxy. Put database and OpenRouter credentials only in `backend/.env` on the machine running the backend. One backend owns the shared database; connecting more frontends does not require another backend process.
 

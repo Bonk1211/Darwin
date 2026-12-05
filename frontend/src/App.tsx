@@ -32,10 +32,12 @@ export function App() {
       <div className="header-actions"><span className={`pill ${isMock && !isLocal ? 'mock' : ''}`}>{isLocal ? 'LOCAL SCENARIO' : isMock ? 'MOCK' : connection}</span>
         {isLocal && <nav aria-label="Display mode">{viewModes.map((mode) => <button key={mode} aria-pressed={viewMode === mode}
           onClick={() => setViewMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}</nav>}
-        {monitorUrl && <a href={monitorUrl.href} target="_blank" rel="noopener">Open Evolution Monitor</a>}
       </div>
     </header>
-    {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line"><span>{snapshot?.session_id ?? 'Connecting to session…'}</span>
+    {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line">
+      {monitorUrl && snapshot
+        ? <a href={monitorUrl.href} target="_blank" rel="noopener" title="Open Evolution Monitor">{snapshot.session_id}</a>
+        : <span>{snapshot?.session_id ?? 'Connecting to session…'}</span>}
       <span>Revision {snapshot?.revision ?? '—'} · contract v{snapshot?.contract_version ?? '—'}</span></div>}
     {dataMode === 'live' && <ReplayNotice />}
     {error && <p role="alert" className="error">{error}</p>}
