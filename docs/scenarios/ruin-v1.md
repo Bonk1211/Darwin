@@ -27,7 +27,7 @@ The HUD and Evolution Monitor report facts from the same local run. Inspect rele
 2. Reset. Open the iron gate, walk up the side ramp and approach the seal from the landing. Confirm that entering the passage records a milestone while the dragon stays undistracted.
 3. Switch to Inspect during a pending object approach. Verify that the approach stops and that observed milestones and current facts reflect the existing run. Switch to Play and reset to verify fresh facts and a new run ID.
 
-The authored scene uses original Three.js meshes. At most one warm directional light casts shadows, at 1024 × 1024, with a device pixel ratio capped at 1.5. On graphics context loss, the game cancels movement and object approaches. Reload view recreates the renderer while retaining the local run. The forced-loss exercise verified recovery through Reload view. Reset scenario remains available in the DOM.
+The authored scene uses original Three.js meshes. At most one warm directional light casts shadows, at 2048 × 2048, with a device pixel ratio capped at 1.5. On graphics context loss, the game cancels movement and object approaches. Reload view recreates the renderer while retaining the local run. The forced-loss exercise verified recovery through Reload view. Reset scenario remains available in the DOM.
 
 ## Prepared art evidence
 
@@ -133,3 +133,13 @@ All three samples were within the local p95 target of 33.3 ms. They each include
 ## Known recovery limitation from final review
 
 A manually edited save can still skip a traversal milestone: open the side gate while remaining in the courtyard, then change only the saved player position to `[9.5, 2, 12.5]`. Recovery accepts the geometrically reachable position even though `sideEntered` is false and the dragon is idle. Normal gameplay records the milestone; the remaining gap is cross-field validation of edited saves. Before treating recovered facts as trustworthy, require side-route entry or dragon distraction for an upper-side position while preserving legitimate positions below the open gate. The final review remains qualified by this finding. Local facts must never become trusted server facts.
+
+## Environment art correction — 5 December 2026
+
+The user rejected the initial scene's empty background and floating-platform appearance. Reproduction at 1440 × 1000 confirmed a transparent Three.js background over a CSS gradient, short cliff foundations, six mostly off-camera background rocks, and sparse dressing. The reference instead depicts an inhabited ravine with layered terrain, vegetation and weathered masonry. This was missing art scope, not an asset-loading or renderer failure. Earlier playable acceptance did not establish visual parity with the concept.
+
+The first diagnostic change added continuous foundations, surrounding cliffs and a riverbed; the visible scene confirmed that spatial context was the missing layer. The completed environment pass adds rooted trees, distant ruins, mist layers, ivy, edge plants, surface cracks, beveled masonry, chamber architecture and static stream cascades. Scenery uses 24 instanced batches for 1,052 pieces and does not participate in navigation or raycasting. Interaction hitboxes retain separate box geometry. Shared art resources are disposed by the existing scene lifecycle. Shadows now use 2048 × 2048.
+
+[Actual updated scene](evidence/ruin-environment-v2.png). Browser checks found one canvas, finite instance transforms and no decorative raycast hits. Actual mesh clicks opened the gate, traversed the side route and collected the seal with an idle dragon and the side milestone recorded. An interim 10-second development-build sample measured a 10 ms median / 11 ms p95 frame interval; this is a smoke measurement, not a replacement for the earlier three-route benchmark. The final spawn frame recorded 1,187 draw calls and 196,484 triangles. All 81 frontend tests and the production build pass.
+
+This pass corrects the missing environment, but is not visual parity with the concept illustration. The character/dragon remain simple procedural models; hand-authored surface detail, richer foliage silhouettes and animated water remain art-production work. The previous captures and 60-second benchmarks describe the earlier scene. Backend/Blender integration and the known edited-save limitation are unchanged.
