@@ -60,3 +60,44 @@ The remote-branch v2 blocker above is superseded by this pull. Live HTTP mutatio
 Final contract-v2 verification for this pass: 198 backend tests pass on Python 3.11.18 as well as Python 3.15; all 8 frontend tests and both builds pass. A simulated lost replay response was retried with the same command ID and produced a labelled replay link retaining the original session. No local contract/schema changes were made.
 
 The committed browser narration regression now passes against the actual app tree rather than manually importing a second RuntimeProvider. The initial harness duplicated a hot-reloaded React context and was corrected before committing. It verifies audio received before Start is skipped, batched captions match the playing line, cancellation advances the queue, branch switches require a new Start, and mute stops playback.
+
+## Live deterministic handoff check (2026-12-05)
+
+Tested an isolated, uncommitted integration worktree combining Member 1 `e65c865` and Member 2 `76d58c0`, both including the Member 4 baseline on main `8e6faf9`. The merge retained Member 2's real API and Member 1's explicit HTTP 422 OpenAPI description; no new schema fields were invented. The monitor proxy pointed to the isolated backend on 8002, and the monitor ran on 5184. This merge has **not** been applied to main. Main still has its MOCK API.
+
+The combined checkout passed 100 frontend tests, both frontend builds and 226 backend tests. Its JSON Schema and OpenAPI drift checks passed under Python 3.11.18. Director credentials were not supplied. Health reported `director_status: not_configured`, `builder_status: not_configured` and `demo_tools_enabled: false`.
+
+`tests/browser/member4-live-monitor.js` now provides a repeatable real-HTTP/native-SSE test. It creates fresh sessions, submits exact v2 commands, and waits for committed outcomes rather than interpreting command acceptance as success. No database edits, fixture events, clock overrides, goal submission or candidate selection were used.
+
+| Route | Session | Completed revision / events | First interaction receipt / visible outcome | Seal receipt / visible completion |
+|---|---|---|---|---|
+| Gate and side passage | `s_8f7ddeef1c2d4ed0b6cd` | 5 / 18 | 156 ms / 2520 ms | 255 ms / 6707 ms |
+| Bell distraction | `s_d259113720c244049bff` | 4 / 15 | 111 ms / 1964 ms | 254 ms / 4681 ms |
+
+Both sessions owned the seal, retained the living dragon, and had no active retrieval objective. Only the side-route session recorded side-route entry; only the distraction session recorded distraction. Both reconstructed the same causal evidence on refresh, issued no monitor POSTs, used one SSE stream per normal page load, rejected duplicate command effects, and fit a 500px viewport without horizontal overflow. An empty initial stream may wait for the backend's 15-second heartbeat to flush proxy headers; the test accounts for this separately from action timing.
+
+The network test found and fixed a shared-runtime issue: a browser offline notification could leave the monitor claiming it was connected until the SSE socket failed. The runtime now closes the stream on that notification, keeps its committed state/cursor, marks the view offline, and retries recovery. In the side-route session, a gate-close command committed through a separate online context while the monitor was disconnected. Reconnection recovered all 25 events, including the missed gate close, without duplicating objective completion or losing seal ownership. The final automated run passed with no page errors. Main's eight frontend tests and both production builds also passed after the runtime fix.
+
+Earlier harness attempts were not counted as successful runs: one reused a prior page's mocked EventSource, one expected `accepted` instead of the contract's `duplicate` retry status, and the first disconnect check exposed the runtime issue above. The final harness isolates its browser context, verifies native EventSource, and waits for committed state. These are two deterministic API/monitor integration runs, **not** two of the five required full gameplay/generation rehearsals. No FPS, GLB timing, generated continuation, provider-backed narration or backup recording is claimed.
+
+### V2 handoff gaps observed during this check
+
+This table records the architecture tested at the time. The newer Three.js plan below supersedes its geometry-build dependency and four-member allocation.
+
+| Owner | Missing boundary | Current evidence / next required proof |
+|---|---|---|
+| Member 1 | Live graphical movement/interactions and asset loading | The inspected branch renders `PlayableWorld` only for local mode; live mode still uses `WorldPreview`. Repeat these action sequences through actual live game controls. |
+| Member 2 | Milestone-driven generation, persisted selection/supersession and enabled judge replay | The runtime exposes `commit_listeners`, but scheduling is not wired. Intervention/replay and client-result endpoints still call `not_implemented()`. Produce the complete persisted cycle using the published contracts. |
+| Members 2 + 3 | Actual build/export and guarded activation | Builder is not configured. Supply real asset records and exercise load/activation, failure and late-result rejection. |
+| Members 2 + 4 | Optional narration publication | The validated adapter exists; approved text, synthesis/asset registration and event publication still need backend wiring. Audio can be cut before the core evidence trail. |
+| Member 4 with all owners | Full acceptance and backup | After those boundaries work, run five fresh complete trials, record response/export/load/activation/FPS/fallback evidence, exercise judge replay separately, and capture a labelled recording of a real successful cycle. |
+
+Deterministic transport and recovery are now verified in the isolated combined checkout. The overall Member 4 completion gate remains open because a judge still cannot trace and play a real generated continuation end to end.
+
+### Main advanced to the Supabase / Three.js plan
+
+During the follow-up push, main advanced to `797115b`, merging Member 1 through PR #1 and adopting the [two-developer handoff](../docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md). The offline fix, live regression and this record were rebased onto that main. The runtime conflict was resolved by retaining Member 1's `dataMode` effect dependency and the new offline-listener cleanup. The SQLite integration backend was not merged. Its results above remain transport evidence for that exact checkout, not Supabase evidence.
+
+Current remaining monitor/demo work follows Dev B task B6. Dev A must first land the coordinated v3 scene contracts; canonical main is still v2. Then migrate monitor stages, rankings and references to the actual scene records/events, removing legacy export progress from the active v3 flow. Validate Postgres-backed action evidence, two real proposals, selected recipe, trusted Three.js readiness, authoritative activation and a playable continuation. Check historical replay, stale readiness, reload/reconnect, renderer failure and silent/read-only monitor behavior. Record five real model/browser trials with DB/model/event/preparation/activation/frame timing and a labelled successful backup recording. Blender, GLB, geometry workers and required Storage are no longer dependencies. Optional TTS remains outside the core proof.
+
+Post-rebase verification: 100 frontend tests, both builds, 198 backend tests on Python 3.11.18, and JSON Schema/OpenAPI drift checks passed. The rebased shared runtime is byte-identical to the runtime used in the passing isolated real-backend browser test. The existing game bundle-size warning remains. No canonical contract files were changed by this follow-up.
