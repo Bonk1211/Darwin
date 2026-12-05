@@ -119,7 +119,7 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
         <h3 id="monitor-world">World event</h3>
         {consequences.length > 0 ? <SessionEventLog events={consequences} label="World event log" /> : <p className="muted">No linked world event.</p>}
         {factKeys.length > 0 && <>
-          <h4>{generation ? `State used for planning · revision ${generation.source_revision}` : `Current state · revision ${snapshot?.revision}`}</h4>
+          {!generation && <h4>Current state · revision {snapshot?.revision}</h4>}
           <dl className="planning-facts">{factKeys.map((key) => {
             const value = facts[key];
             const current = snapshot?.facts[key];
