@@ -1,0 +1,47 @@
+# Member 2 — Darwin Engine and authoritative backend
+
+Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: one unexpected goal produces two real candidate plans, an explainable reproducible selection, and a committed playable continuation that preserves prior facts.
+
+## Ownership
+
+Own `backend/app/`, `contracts/`, backend dependency/lock files, schema export, state/rule tests and SQLite migrations/schema creation. Coordinate contract changes. Member 3 owns `backend/builder/` and the Blender adapter. You own the only build queue and the only world commit path.
+
+Use FastAPI/Uvicorn, Pydantic, SQLite and a hosted model's Python SDK. One process/worker for the demo. Use application lifespan to manage the queue consumer and MCP adapter lifecycle. Do not hold database transactions across network or Blender waits.
+
+## Build tasks in order
+
+1. **Freeze interface, first 30 minutes.** Publish schema version 1 and a fixture with WorldSnapshot, two distinct CandidatePlans, SelectionResult, AssetManifest and numbered events. Use the shared guide as source. Obtain coordinate approval from Members 1/3 and event-field approval from Member 4. Confirm model credentials without exposing them.
+2. **Truth before AI, by 11:45.** Implement session creation, snapshot, commands, event persistence and SSE. Create initial facts and navigation. Apply move/interact using explicit rules. Record commands with body hash and receipt for idempotency. World changes and their events commit transactionally. Persist job progress separately without incrementing world revision unnecessarily.
+3. **Director.** Send compact relevant facts, inventory, supported mechanics and explicit intent. Require two structured candidates in one call. Validate Pydantic output, legal effects, referenced entities, feasibility and different mechanisms. One bounded repair attempt for malformed/duplicate/impossible output; then explicit rejection. Never accept generated code or fabricate a second candidate.
+4. **Darwin selection.** Store both alternatives and all checks. Evaluate hard preconditions first; independently verify supported goal/preference claims against candidate actions/completion conditions. Rank by declared policy. Start with documented component build units, e.g. prepared reuse 0, bell 1, bridge 2. This is a workload heuristic, not measured speed. Stable tie-break; no hidden presenter choice.
+5. **State and intent inheritance.** Observed escape remains a fact; an explicit nonviolence instruction becomes a scoped supported predicate. No permanent player classification from one choice. GenerationRecord references parent, source events and inherited facts. Subsequent instructions supersede intent explicitly.
+6. **Build integration, by 13:00.** Schedule only the winner. Call Member 3's `build_asset` through the single consumer. Persist returned metadata; validate/register immutable file; emit `asset.ready`. Await frontend readiness without blocking ordinary requests. Recheck branch, goal and relevant facts before activation, then commit scene/navigation/objective together.
+7. **Judge control and recovery, by 14:00.** Allowlisted intervention invalidates dependent work. Replay creates a separate labelled session from the pre-selection snapshot; preserve original history. Unknown Blender worker state blocks new builds. Restart marks unfinished jobs interrupted instead of guessing completion. No automatic retry of unknown in-flight mutations.
+8. **Audio hook.** Give Member 4 approved dialogue and dependencies. Optional TTS orchestration lives server-side through a Member 4-owned adapter; publish audio via the asset registry. TTS failure cannot fail scene activation.
+
+## Endpoints and contracts
+
+Implement exactly the HTTP table and data/event shapes in [the shared guide](SHARED_CONTRACT_AND_INTEGRATION.md). Export generated OpenAPI/JSON Schema once the API exists; the Markdown is currently a specification, not evidence that endpoints work.
+
+- Bound input lengths and queue length; a new goal can supersede older planning. Do not spawn unlimited model tasks from repeated clicks.
+- Use same-origin asset IDs; never let a request choose a filesystem path.
+- Session snapshot and replay cursor must be mutually consistent.
+- Serve SSE replay from persisted events; register/live-poll without losing events between replay and live delivery.
+- Compare-and-commit world updates. Unrelated movement triggers precondition recheck, not unconditional generation cancellation.
+- Keep API keys and raw secret-bearing requests out of trace output.
+
+## Handoffs
+
+- To Members 1/4: functioning snapshot/commands/events before Director completion.
+- To Member 3: typed BuildRequest and progress callback; you persist progress and schedule work.
+- From Member 3: BuildResult or structured failure plus worker health, never direct world mutations.
+- From Member 1: client load acknowledgment; this is necessary but not sufficient for activation.
+- To Member 4: actual candidates, checks, selected ID and source events. No decorative progress percentages.
+
+## Minimum pytest suite and done condition
+
+Test legal escape, seal ownership, unavailable routes/items, no-harm validation, selection ranking/ties, one-observation evidence, relevant vs irrelevant fact changes, duplicate commands/callbacks, stale asset readiness, and transaction rollback on failed activation. Use fake provider/builder only for these rule tests; end-to-end must use real services.
+
+Done: an unseen request traverses the full chain and GenerationRecord explains the same result shown in game. Refresh/retry cannot duplicate effects; interruption cannot silently activate obsolete content. Report measured latency and remaining failures to Member 4.
+
+Cut extra agent roles, elaborate memory and speculative prefetch before hard validation or lineage. Never turn an invalid candidate into a successful result just to finish the demo.

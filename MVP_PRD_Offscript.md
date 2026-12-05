@@ -1,20 +1,50 @@
-# OFFSCRIPT — Hackathon MVP PRD
+# DARWIN ENGINE — Hackathon MVP PRD
 
-Version 2 · Updated 4 December 2026 · Proposed, not implemented
+Version 3.1 · Updated 4 December 2026 · Proposed, not implemented
 
 Event: 5 December 2026, 10:00–16:30 build window. Team: four people. Demo device: MacBook Pro M4; memory configuration unconfirmed.
 
-## 1. Product promise and one-line demo
+## 1. Identity, product promise and one-line demo
 
-**The judge leaves the intended boss encounter, supplies an unexpected goal, and watches an AI developer team construct a playable continuation—with inspectable decisions, validation and live Blender asset creation.**
+**Darwin Engine** is the system identity. The player-facing game name remains undecided; “Elsewhere” is an optional suggestion, not an approved name. Keep this existing document path so shared links still work.
 
-Pitch: **“Leave the script. Watch the game build what happens next.”**
+**One-line demo: The judge skips the dragon and states a goal; Darwin Engine generates two possible continuations, selects a feasible one using that goal and inherited world facts, then builds it into a playable encounter while judges inspect the evolution.**
 
-Primary achievement: a meaningful player decision changes the playable continuation. Equally important: judges can inspect the real work that caused that change. A new 3D object supports this proof; it is not the entire product.
+Pitch: **“Your decisions become the starting conditions for what comes next.”**
 
-The player-value hypothesis is greater agency: unconventional choices can remain playable without resetting the world. Different playthroughs may diverge; do not promise an unspoilerable, unexploitable or unlimited game.
+Primary achievement: player decisions cause meaningful changes to subsequent encounters. Equally important: the evolution is inspectable, from evidence to alternatives to selected playable result. Live Blender geometry supports this proof.
 
-This replaces the fixed ferryman-and-raft demo in version 1. The prior PRD is preserved in `MVP_PRD_Offscript_v1_archive.md`.
+### What “evolution” means here
+
+```text
+OBSERVE                 Record actions and explicit intent
+    ↓
+VARIATION               Generate two compact encounter candidates
+    ↓
+SELECTION               Reject impossible candidates; rank feasible candidates
+    ↓
+INHERITANCE             Preserve world facts and record the selected plan's lineage
+    ↓
+EXPRESSION              Build and play the selected encounter
+    ↓
+FEEDBACK                Record the outcome for the next decision
+```
+
+This is an evolution-inspired software design, not a biological simulation, genetic algorithm, model training or demonstrated long-term learning. Candidates are encounter plans, not evolved model weights. “Generation 1” means the first selected continuation from this session.
+
+### Player evidence and selection policy
+
+- Record observed actions as facts: “left chamber without taking seal.” Do not infer a permanent pacifist/stealth personality from a single escape.
+- Record explicit intent separately: “retrieve the seal without hurting the dragon.” Preserve its source event and scope; a later instruction can supersede it.
+- Hard validation comes first: legal actions, existing references, reachable routes, objective feasibility, world consistency, explicit prohibitions and resource budgets.
+- Among valid plans, prefer those satisfying the stated goal; then those matching a relevant expressed preference; then the smaller estimated build workload. Use stable candidate order for a final tie. Estimated workload is not a latency guarantee.
+- Use structured predicates and code checks for supported goals/preferences. If free text cannot be mapped confidently, request a short clarification rather than inventing a preference.
+- If neither candidate is valid, allow one bounded regeneration attempt with actual rejection reasons, then explain the limitation. Never relax a safety or world invariant to force a winner.
+- Observed behaviour can inform the Director's alternatives, but the MVP does not claim validated psychological profiling. Explicit intent outranks tentative inference.
+
+The player-value hypothesis is agency and relevant challenges, not automatically increased difficulty. Never punish every successful workaround or rewrite facts so the preferred story wins. Different playthroughs may diverge; no promise of an unspoilerable or unlimited game.
+
+This is the only current PRD. Archived copies were removed at the user's request. See the [implementation pack](implementation/README.md) for the four member guides and [shared API contract](implementation/SHARED_CONTRACT_AND_INTEGRATION.md).
 
 ## 2. MVP boundary
 
@@ -40,33 +70,50 @@ Free-form requests are accepted as input, but only these capabilities are execut
 
 Valid unconventional play changes the story. Engine faults, such as falling outside collision, trigger recovery to the last valid position; narrative adaptation does not replace bug handling.
 
-## 3. Three-minute demo and judge intervention
+## 3. Judge demo: show evolution, not just generation
 
-The examples below illustrate supported outcomes, not scripts to hardcode as whole branches.
+Target: three minutes. Times are rehearsal budgets, not measured performance. The examples below are supported possibilities, not fixed whole-story branches.
 
-| Beat | Player/judge action | Required system behaviour | Proof |
-|---|---|---|---|
-| Establish | See dragon, seal and escape route. | Load known starting state. | Prepared entities and world revision are visible. |
-| Depart | Judge abandons the encounter and leaves. | Commit escape; preserve existing facts. | Location changes; dragon alive; seal remains. |
-| Surprise | Judge supplies a goal, e.g. “Get the seal without hurting the dragon.” | Director composes a next encounter from current state and supported mechanics. | Show exact input, sanitized model request/output and plan ID. |
-| Build | Player explores the transition area. | Builder constructs one small structure/prop in Blender; dialogue is prepared concurrently after plan validation. | Actual job stages, elapsed time, Blender result and exported asset ID. |
-| Challenge | Judge changes one relevant fact through a clearly labelled demo intervention, e.g. “The dragon cannot hear.” | Validate and commit the intervention; revise or reject an incompatible plan. | A sound-based distraction cannot remain a valid solution. |
-| Play | Judge tries the generated continuation. | Activate validated geometry and mechanics; complete or fail the objective through play. | Same entities and events appear in game, inspector and event log. |
+| Time | Stage | Live action and expected evidence |
+|---|---|---|
+| 0:00–0:20 | Generation 0 | Show the dragon, seal and escape route. State which assets/mechanics are prepared. Open inherited facts: dragon alive, seal guarded, player outside chamber. |
+| 0:20–0:40 | Observe | Judge escapes and supplies a goal in their own words, e.g. “Get the seal without hurting the dragon.” Show the committed escape and exact instruction. No permanent player-type label appears. |
+| 0:40–1:00 | Variation | One real Director request returns two distinct compact candidate plans. Two cards branch from Generation 0, each showing its actual mechanism, preconditions and objective. |
+| 1:00–1:20 | Selection | Show real rule results and ranking explanation. For example, a bell distraction and an alternate access bridge may both satisfy nonviolence; the simpler supported build can win. Selection is code-driven, not a presenter clicking a favourite. |
+| 1:20–2:10 | Expression | Build only the selected candidate in Blender. Show job ID, timing and exported object. Player can explore the transition area while waiting. Activate only after load, route and state checks. |
+| 2:10–2:35 | Play and inherit | Judge uses the new interaction to pursue the objective. Facts panel shows what changed and what did not: the dragon is still alive, and the seal moves only if actually collected. The committed encounter becomes Generation 1. |
+| 2:35–3:00 | Feedback / challenge | Judge inspects the saved lineage and changes one relevant condition. Revalidate the actual plan and show a new selection decision; do not require a second fresh Blender build to complete this short demo. |
 
-A permitted intervention changes an existing capability, inventory fact or goal; it cannot add unsupported mechanics. It is a judge/debug control, not an unexplained player power.
+Suggested presenter lines:
 
-For example, an audible-distraction plan becomes invalid for a deaf dragon. The system may instead provide a supported crossing to an accessible retrieval point, or explain why no supported solution currently exists. It must not fabricate success.
+- Opening: **“This encounter expects you to face the dragon. Give us another goal.”**
+- Variation: **“These alternatives were proposed from your instruction and the current world.”**
+- Selection: **“Here is why this plan is feasible and why it was selected.”**
+- Inheritance: **“The world kept the consequences: the dragon did not disappear because you chose another route.”**
+- Closing: **“Darwin Engine carries your decisions forward into the next playable encounter.”**
 
-Keep the last playable scene available during replanning. A fixed transition area must not become an endless corridor used to hide loading.
+### A meaningful live challenge
+
+Choose a condition relevant to a candidate that actually appeared: if a plan depends on sound, toggle the dragon's hearing; if it needs wood, remove the unspent wood. The UI permits only existing capabilities, resources or goals. Label this as a judge/debug intervention, not a player superpower.
+
+Perform it before activation when the live sequence allows. Otherwise, use a clearly labelled replay from the pre-selection snapshot. Do not retroactively undo a collected seal or pretend a completed build is still pending. Revalidate stored candidates first; a new model call is needed only if none remains feasible.
+
+A deaf dragon must not be distracted by sound. An unaffected plan may remain selected; do not force a different outcome for theatre. If the chosen plan changes, any obsolete queued result is marked superseded. All build statuses remain truthful.
+
+### Evidence limits and fallback
+
+The proof is the connection between an unprepared instruction, actual alternatives, executable selection checks, inherited facts and a playable result. A decorative branching tree or random variation alone does not demonstrate adaptation. Do not claim this one cycle proves long-term personalisation.
+
+On missed generation deadlines, keep the existing scene playable and disclose use of a prepared fallback. The fixed transition must not become an endless corridor. Report whether the live build succeeded; a fallback is not evidence that it did.
 
 ## 4. What the agent team actually does
 
 | Role | Responsibility | Implementation |
 |---|---|---|
-| Director | Interpret meaningful decisions; propose objective, scene specification, character action and short dialogue. | One hosted-model call with structured output. |
+| Director | Read evidence and inherited facts; propose two compact encounter variants using supported mechanics. | One hosted-model call returning two distinct structured candidates, each with a short dialogue draft. |
 | World Builder | Turn an approved specification into procedural geometry and a GLB export. | Python orchestration through Blender MCP and approved modelling operations. |
 | Character Performer | Deliver approved dialogue with captions and appropriate existing animation. | TTS and presentation; reuse Director dialogue instead of requiring another model call. |
-| Validator | Enforce state, supported mechanics, reachability and resource budgets. | Pydantic plus explicit code checks. Optional model review is not a correctness/security boundary. |
+| Validator | Enforce state/mechanics/reachability/budgets; select feasible candidates using the declared policy. | Pydantic plus explicit code checks. Optional model review is not a correctness/security boundary. |
 
 These are responsibilities in one backend, not four independent services. Display real stages honestly; do not imply every stage is a separate thinking model.
 
@@ -90,7 +137,7 @@ Autonomy means the team completes plan → build → validate → activate after
 Assumption: cloud inference/voice is acceptable; confirm credentials and budget at the opening gate. Rendering, backend, persistence and Blender run locally. This is not an offline-AI claim.
 
 ```text
-Player action → FastAPI → Director proposal → rules validate
+Player action → FastAPI → two Director candidates → validate + select
                                                 │
                          ┌──────────────────────┴──────────────┐
                          ↓                                     ↓
@@ -118,7 +165,10 @@ Blender is the workshop; Three.js is the playable runtime. Blender Python execut
 
 Agree on these fields before four people build separate components:
 
-- `session_id`, `branch_id`, `plan_id`, `source_revision`, `command_id`.
+- `session_id`, `branch_id`, `generation_id`, `parent_generation_id`, `plan_id`, `source_revision`, `command_id`.
+- Evidence: source event, observed action, explicit intent, supported intent predicates, scope and superseded status.
+- Candidate set: two plan IDs, parent revision, preconditions, mechanic tags, rule results, ranking factors, selected ID and selection reason.
+- Inherited facts and eventual outcome event IDs. Persist alternatives and rejection reasons, not just the winner.
 - Referenced facts/preconditions, objective and supported completion condition.
 - Entities: stable ID, existing/new status, template, transform, material parameters and bounded asset specification.
 - Interactions: target entity, allowed action and validated parameters.
@@ -155,7 +205,7 @@ A separate workspace or another AI reviewer is not a sandbox for arbitrary Pytho
 2. Story decisions: call the Director on meaningful changes, not every frame or ordinary movement.
 3. Background construction: Blender builds while the player explores the current area.
 
-Generate one beat, not a whole story. Send relevant facts, recent events, inventory, goals and the mechanics catalogue; keep full history in storage. Ask for a compact plan and a short line. Validate in code, then prepare dialogue/audio and geometry concurrently where their dependencies permit.
+Generate one beat, not a whole story. Send relevant facts, recent events, inventory, goals and the mechanics catalogue; keep full history in storage. Ask for two compact candidates and short dialogue drafts in the same call. Validate and select one; build only that winner. Do not run two Blender builds to illustrate variation. Validate in code, then prepare dialogue/audio and geometry concurrently where their dependencies permit.
 
 A short response about an already committed escape can play before the next encounter exists. Dialogue promising a bridge or completed build must wait for the corresponding commitment. Cancel or suppress superseded audio.
 
@@ -184,7 +234,13 @@ Game: top-down scene, objective, inventory, text input, captions, mute control, 
 
 Proof view:
 
-- Director, Builder, Validator and Performer cards driven by actual backend events.
+- Main heading: **Darwin Engine — Evolution Monitor**.
+- A compact lineage: Generation 0 → two candidate cards → selected Generation 1. Rejected proposals remain visible as proposals, never as real world locations.
+- **Observed / Stated / Inherited** strip distinguishes action evidence, player instruction and persistent facts.
+- Candidate cards show supported mechanism, validation checks and selection factors. No invented “fitness 97%” score or arbitrary personality bars.
+- Winner label links to the actual built scene; pending, superseded and failed jobs retain their true status.
+- A **What survived?** panel shows inherited facts before/after play, and **What changed?** shows committed consequences.
+- Expandable Director, Builder, Validator and Performer details are driven by actual backend events.
 - Exact judge instruction and real job/request identifiers, elapsed times and sanitized structured outputs. Exclude credentials and hidden reasoning traces.
 - Prepared vs speculative vs newly committed content labels.
 - Validation results with concrete reasons, never a staged rejection.
@@ -200,6 +256,12 @@ Evidence sequence: judge supplies an unprepared goal → inspect request/output 
 | Test | Required result |
 |---|---|
 | Escape | New location reached; dragon/ seal facts preserved; no forced reset. |
+| Variation | One real request yields two mechanically distinct proposals; duplicates trigger one bounded retry or an explicit inability to provide alternatives. |
+| Selection | Stored rule results and declared ranking policy reproduce the selected candidate; no presenter-picked winner. |
+| Evidence calibration | One escape remains one observation; explicit intent is recorded separately and can be superseded. |
+| Inheritance | Generation 1 references its parent and source events; world facts persist unless changed by a committed action. |
+| Causal comparison | From the same snapshot and stored candidates, changing a relevant precondition invalidates its dependent plan; irrelevant changes do not force a new winner. |
+| Bounded cost | Two candidate proposals cause at most one active Blender build; no branching explosion. |
 | Ten unseen requests within advertised scope | Valid playable plan or honest rejection; no invalid committed state. |
 | Judge changes a relevant capability | Incompatible plan is revised/rejected, not merely reworded. |
 | Goal changes during Blender build | Stale output never activates. |
@@ -213,34 +275,67 @@ Evidence sequence: judge supplies an unprepared goal → inspect request/output 
 | Ten asset replacements | Retained asset count remains bounded; observe frame rate and memory trend. |
 | Five complete rehearsals | No hidden resets/manual database repairs; record latency and fallback use. |
 
-Implement focused pytest checks for escape invariants, plan preconditions, stale result rejection, idempotency and failure preservation. Perform real Blender/browser round trips; mocks alone cannot validate that boundary. A recorded backup must be labelled recorded.
+Implement focused pytest checks for escape invariants, plan preconditions, stale result rejection, idempotency, selection policy, inherited facts and failure preservation. Perform real Blender/browser round trips; mocks alone cannot validate that boundary. A recorded backup must be labelled recorded.
 
-## 11. Four-person ownership and delivery gates
+## 11. Four-member task delegation and integration gates
 
-| Owner | Responsibility |
+Detailed instructions: [Member 1 — game](implementation/MEMBER_1_PLAYABLE_WORLD.md), [Member 2 — backend](implementation/MEMBER_2_DARWIN_BACKEND.md), [Member 3 — Blender](implementation/MEMBER_3_BLENDER_BUILDER.md), [Member 4 — proof/demo](implementation/MEMBER_4_EVOLUTION_DEMO.md). All members use the [shared contract and integration guide](implementation/SHARED_CONTRACT_AND_INTEGRATION.md).
+
+Assign actual names at kickoff. These are human team responsibilities, not four independent AI services. One shared contract and one runnable integration branch are mandatory.
+
+| Member | Owns | Concrete deliverables | Done when |
+|---|---|---|---|
+| **1 — Playable world** | React/Three.js game scene | Starting chamber and transition; click-to-move grid; inventory and supported interactions; GLB loading; readiness callback; collision activation and disposal. | Receives a valid manifest, loads a new bridge/prop without restart, and the player completes its supported objective. |
+| **2 — Darwin Engine/backend** | FastAPI, Director, authoritative state and selector | Pydantic contract; two-candidate generation; evidence/intent separation; deterministic selection; SQLite commits/events; precondition checks; idempotency and stale-job protection. | A fresh instruction produces recorded variants, a reproducible selection and a valid state change; rule tests pass. |
+| **3 — Blender construction** | Local asset pipeline | Working pinned MCP setup; restricted primitive/modelling operations; serial jobs; bridge/prop export; dimensions/anchors/budget validation; failure/reset procedure. | Five fresh simple builds export and load through Member 1's interface; timing and failures are recorded. |
+| **4 — Evolution proof and demo** | React proof UI, audio integration and end-to-end verification | Lineage/candidate cards; evidence and inheritance inspector; live event replay; judge intervention control; short NPC TTS/captions; stress matrix and presenter runbook. | Judge can trace one action through actual candidates, selection, build and playable result; refresh and failure status are truthful. |
+
+Member 4 is integration/rehearsal coordinator, not sole owner of all testing. Each member verifies their boundary and fixes its failures. If overloaded, cut TTS before cutting the evolution proof; captions/text remain.
+
+### Shared contract in the first 30 minutes
+
+Member 2 publishes one versioned fixture containing WorldSnapshot, Evidence, two CandidatePlans, SelectionResult, AssetManifest and numbered EngineEvents. Member 1 approves coordinates, units, walkability and readiness semantics. Member 3 approves geometry limits and export conventions. Member 4 approves event fields needed to display real evidence.
+
+Proposed implementation ownership boundaries (paths to create, not existing code):
+
+- Member 1: `frontend/src/game/`.
+- Member 2: `backend/app/` and shared contract definitions/fixtures.
+- Member 3: `backend/builder/` and Blender scripts; fixed backend adapter contract with Member 2.
+- Member 4: `frontend/src/evolution/`, audio presentation, integration scenarios and demo notes.
+
+Avoid concurrent edits to central schemas. Member 2 coordinates schema changes; all consumers update in the same integration checkpoint. Use a shared fixture for early development, visibly labelled mock data; the final demo must use real calls and events.
+
+### Required handoffs
+
+1. **2 → 1 and 4:** initial snapshot and event stream; both screens show the same revision.
+2. **2 → 3:** selected job only, with branch ID, manifest specification, bounded parameters and output directory.
+3. **3 → 2 → 1:** ready asset manifest; frontend reports load-ready or load-failed. Backend revalidates before activation.
+4. **1 → 2:** player command and interaction result through authoritative rules; browser cannot simply award success.
+5. **2 → 4:** persisted candidates, actual validation results, selected ID and inherited-fact changes.
+
+### Schedule and checkpoints
+
+| Time | Four-person integration gate |
 |---|---|
-| 1 — Game | Scene, movement grid, interactions, loading and asset disposal. |
-| 2 — Backend | Director, shared schemas, rules, persistence and commits. |
-| 3 — Builder/audio | Blender MCP, approved operations, export, job recovery and TTS. |
-| 4 — Proof/integration | Live panel, event replay, judge controls, stress trials and demo evidence. |
+| 10:00–10:30 | Agree contract and names; verify model/TTS access; Member 3 starts Blender export immediately; Member 1 loads the sample GLB. Pin working versions. |
+| 10:30–11:45 | Parallel component work. By 11:45: playable starting scene, real candidate/selection output, one exported asset, and proof panel consuming the agreed fixture. |
+| 11:45–13:00 | First integrated loop: text action → two candidates → validation/selection → one Blender job → loaded playable result. Real events replace fixtures. |
+| 13:00–14:00 | Complete lineage/inheritance proof, judge intervention and optional NPC TTS. Demonstrate stale result rejection. |
+| 14:00–15:00 | Tighten latency and visual reveal; optional one-step prefetch only after the base loop is stable. No new mechanics. |
+| 15:00–16:00 | All four run unseen-input and failure trials; measure five rehearsals where feasible. Cut features if targets fail and record incomplete tests. |
+| 16:00–16:30 | Freeze; record labelled backup; prepare submission and actual Codex development evidence. |
 
-Adjust owners to actual skills; do not split the shared contract into incompatible implementations.
+### Cut order and release gate
 
-| Time | Gate |
-|---|---|
-| 10:00–10:30 | Agree scene contract. Verify model/TTS access and submit a simple Blender → GLB → browser trial immediately. Pin working versions. |
-| 10:30–11:45 | Parallel work: playable starting/transition scene; state/events; one reliable Blender asset; proof panel using clearly labelled development fixtures. |
-| 11:45–13:00 | Integrate text action → Director → validation → scene activation. Real events replace fixtures. |
-| 13:00–14:00 | Live Blender integration, NPC speech and judge fact intervention. |
-| 14:00–15:00 | Tighten visual reveal, failure recovery and latency; optional one-step prefetch only if the base loop is stable. |
-| 15:00–16:00 | Stress tests, fresh judge requests and full rehearsals; reduce scope if targets fail. |
-| 16:00–16:30 | Freeze, record labelled backup and prepare submission with actual Codex usage evidence. |
+Cut optional voice input, lip-sync, speculative prefetch, autonomous background NPC extras and elaborate effects first. Preserve two real candidates, explicit selection, inherited facts, one playable result and its evidence trail: these are the Darwin Engine claim.
 
-First cut optional voice input, lip-sync, speculative prefetch and elaborate effects. Keep text control, captions, inspectable events and state validation. If Blender fails the opening gate, explicitly revise the demo promise to procedural assembly in the browser; do not claim the Blender feature is complete.
+If Blender fails the opening gate, explicitly revise the demo to browser procedural assembly; keep the evolution loop but do not claim Blender success. Do not call the full MVP complete if it has only generated dialogue or a noninteractive model preview.
 
-Out of scope: full combat, multiplayer, arbitrary executable code, unlimited worlds, newly animated generated characters, local model inference, Redis/Celery infrastructure, separate agent services, vector database and timeline comparison.
+Out of scope: full combat, multiplayer, arbitrary executable code, unlimited worlds, newly animated generated characters, local model inference, genetic algorithms/model training, large candidate populations, Redis/Celery infrastructure, separate agent services, vector database and a full timeline browser. One stored pre-selection snapshot for the judge's causal check is in scope.
 
 ## 12. Remaining unknowns and references
+
+Name/trademark availability has not been checked. The evolution-inspired mechanism is a design hypothesis, not a verified novelty claim.
 
 Unverified: exact Mac RAM; teammate experience; model/TTS credentials and budget; cloud approval; pinned Blender/MCP compatibility; round-trip latency; geometric playability and sustained frame rate. The M4 is a plausible host for this bounded cloud-assisted design, not a verified performance guarantee.
 

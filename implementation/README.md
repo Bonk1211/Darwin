@@ -1,0 +1,27 @@
+# Darwin Engine — implementation pack
+
+Start with the [latest MVP PRD](../MVP_PRD_Offscript.md). The repository keeps one current PRD; older archive copies have been removed at the user's request.
+
+| Read next | Owner / purpose |
+|---|---|
+| [Shared contract and integration guide](SHARED_CONTRACT_AND_INTEGRATION.md) | Everyone: API routes, schemas, coordinates, events, activation and integration gates. |
+| [Member 1 — Playable world](MEMBER_1_PLAYABLE_WORLD.md) | Game, frontend shell, shared store and asset loading. |
+| [Member 2 — Darwin backend](MEMBER_2_DARWIN_BACKEND.md) | FastAPI, Director, selection, persistence and authoritative rules. |
+| [Member 3 — Blender builder](MEMBER_3_BLENDER_BUILDER.md) | Restricted procedural construction, MCP integration and GLB export. |
+| [Member 4 — Evolution proof/demo](MEMBER_4_EVOLUTION_DEMO.md) | Candidate/lineage UI, audio, judge controls and rehearsals. |
+
+## First 30 minutes
+
+1. Assign actual names; agree scope and available credentials/device.
+2. Member 2 publishes contract schemas/fixtures; Members 1/3 approve coordinates and manifest, Member 4 approves evidence fields.
+3. Members 1/3 prove a tiny GLB round trip immediately.
+4. Member 1 creates the one frontend shell/store; Member 4 mounts inside it.
+5. Confirm ownership and checkpoints; integrate state/events before adding AI polish.
+
+## What to integrate first
+
+**Prepared world → real state/events → two Director candidates → deterministic selection → one Blender build → browser load acknowledgment → backend activation → playable outcome.**
+
+Integrate at 11:45, 13:00 and 14:00; freeze new mechanics by 14:00. Keep 15:00–16:00 for real trials and 16:00–16:30 for submission. The full schedule remains in the PRD.
+
+These are implementation instructions, not existing endpoints or a tested application. Runtime code, fixtures and test results must be created by the team. No stack installation or benchmark is implied.

@@ -1,0 +1,48 @@
+# Member 3 — Blender construction and asset delivery
+
+Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md), especially the BuildRequest/BuildResult boundary. Your outcome: a selected structured scene specification becomes a validated, correctly oriented GLB that Member 1 can use in a running game.
+
+## Ownership
+
+Own `backend/builder/`, trusted Blender modelling/export scripts and compatibility/setup notes. Member 2 owns queue scheduling, persistent jobs and world activation. You own one build operation and its diagnostics, not another backend or a second job queue.
+
+Blender is the workshop, not the game runtime. Keep the approved operation library small: bridge and bell first. The Director can choose dimensions, supported details, placement and colour within bounds; it cannot submit arbitrary Python. Procedural composition is the honest generation claim.
+
+## Build tasks in order
+
+1. **Prove compatibility immediately.** Record exact Blender, add-on, MCP server and Python SDK versions. Start Blender with the required add-on/GUI and connect via the official MCP client through the configured transport. Create a simple asymmetric marker, export GLB and send it to Member 1. Do not spend the first hour polishing models before proving the import boundary.
+2. **Restricted operations.** Implement bridge and bell builders using trusted Python and validated typed parameters. Clamp by rejecting invalid dimensions, object counts and enum values—not by silently changing what was requested. No player-selected paths, imports, network fetches or executable script fragments. Backend serializes validated data into trusted code; never interpolate untrusted strings as Python expressions.
+3. **Coordinate/export agreement, by 11:45.** Test metre scale, Y-up exported coordinates, bridge X-axis span, local origin, entry/exit anchors and applied transforms. Blender starts Z-up; let export conversion handle it once. Include a rail or asymmetrical marker to prove orientation. Use simple export-compatible materials; no baking or complex shader dependency.
+4. **Implement adapter.** Provide `async build_asset(request, emit_progress) -> BuildResult` from the shared contract. Create one collection per job; operate only on its objects. Set actual stages, export into a configured job directory, check output and return metadata. FastAPI must remain responsive while awaiting MCP. Never run Blender API work on arbitrary Python threads inside Blender.
+5. **Validate before publication.** Export selected job collection only. Check nonempty output, file-size/triangle/object/dimension budgets, finite bounds and anchors. Write a temporary output then finalize the completed file. Return internal local path; Member 2 registers its public ID. Preview by parsing in the real browser, not only by looking at Blender.
+6. **Failure behaviour, by 14:00.** Translate disconnected socket, modelling error, timeout, invalid export and oversized output into stable error codes. A timeout does not mean Blender stopped. Return `worker_state:unknown` when uncertain; Member 2 blocks new jobs. Document manual reset/reconnect procedure and prove late output cannot overwrite a newer asset.
+7. **Benchmark.** Run five fresh modest parameter variations, recording MCP start, model completion, export completion and browser readiness with Members 1/2. Keep failed trials. Target ≤30 seconds loaded in four of five trials; this is unverified until tested.
+
+## Adapter details
+
+Use the exact spec and result in [the shared guide](SHARED_CONTRACT_AND_INTEGRATION.md). Initial caps: 30 objects, 20,000 triangles, 10 MiB export, 0.1–12 m dimensions. Treat them as proposed safety/performance budgets; change once at the opening benchmark with Member 2 and document the decision.
+
+Required progress callback payload: `{stage:"modeling"|"exporting"|"checking",message}`. Member 2 adds IDs/timestamps and persists it. Do not produce invented percentage progress. Avoid passing raw code/output containing sensitive environment data into the proof panel.
+
+`BuildResult` must return the same job/asset IDs; bounds and local anchors describe the exported orientation, not Blender's unconverted coordinates. Member 2 validates world placement; Member 1 validates load and renders. You do not create colliders by guessing from arbitrary silhouettes: agree the simple box footprint and expected walking surface from the same trusted geometry parameters.
+
+## Handoffs
+
+- First 30 minutes → Member 1: marker GLB, known dimensions and expected orientation.
+- By 11:45 → Member 2: adapter with one successful bridge and one intentional failure result.
+- By 13:00 → all: fresh selected spec produces job-scoped GLB, manifest and live import.
+- By 15:00 → Member 4: setup/run/reset steps, real timing records and screenshot/preview if useful. Screenshots supplement actual exports; they are not playable assets.
+
+Coordinate system mismatch belongs to you and Member 1 together. Metadata or job-state mismatch belongs to you and Member 2. Fix the boundary once; do not patch offsets independently on both ends.
+
+## Completion checks
+
+- Five fresh builds attempted and timed; success/failure honestly reported.
+- Assets import with intended scale, orientation and materials.
+- Bridge supports the expected approved walking surface in game.
+- A failing request does not erase the base scene or previous assets.
+- No concurrent Blender writer; unknown running job blocks the queue.
+- Rejected or superseded files never activate.
+- Browser can continue playing while Blender builds.
+
+Cut asset detail before export reliability. If the round trip fails, notify the team at the first gate and use the PRD's explicitly labelled procedural-browser fallback; do not spend the whole event debugging an optional visual pipeline silently.
