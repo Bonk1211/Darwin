@@ -243,7 +243,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       // The initial replay fills the monitor; the loaded snapshot already includes these events.
       if (event.event_id <= historyThrough) return;
       // Latest identity comes from the snapshot, not a late historical event.
-      if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'job.updated', 'asset.ready', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
+      if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'scene.prepared', 'scene.failed', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
       if (event.type === 'system.error' || event.type === 'command.rejected') setError(event.payload.message);
     }
     function onOffline() {

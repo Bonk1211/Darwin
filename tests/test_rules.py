@@ -30,7 +30,7 @@ def call(fn, state, *args):
     assert state.model_dump() == before
     assert result.state is not state
     WorldState.model_validate(result.state.model_dump())  # always a valid state
-    to_snapshot(result.state, last_event_id=0, jobs=[], generation_summaries=[])  # projects to a valid snapshot
+    to_snapshot(result.state, last_event_id=0, scene_summaries=[], generation_summaries=[])  # projects to a valid snapshot
     return result
 
 
@@ -470,9 +470,9 @@ def _bridge_plan(**overrides) -> CandidatePlan:
         'preconditions': [{'fact_key': 'seal.owner', 'op': 'eq', 'value': 'player_1'},
                           {'fact_key': 'bridge.active', 'op': 'eq', 'value': False}],
         'entities': [{'entity_id': 'bridge_1', 'template': 'bridge', 'position': [14.5, 2, 12.5], 'yaw': 0,
-                      'status': 'pending', 'asset_id': 'asset_bridge_1', 'interactions': []}],
+                      'status': 'pending', 'interactions': []}],
         'interactions': [], 'navigation_patch': {'activate_region_ids': ['bridge_deck', 'far_landing'], 'barrier_updates': []},
-        'asset_spec': {'kind': 'bridge', 'dimensions_m': [3, 0.4, 3], 'color_hex': '#8B643E', 'style': 'low_poly', 'detail': 'railings'},
+        'scene_spec': {'template': 'bridge', 'template_version': 1, 'dimensions_m': [3, 0.4, 3], 'detail': 'railings'},
         'dialogue': [], 'intent_matches': ['no_harm'],
     }
     plan.update(overrides)
@@ -549,7 +549,7 @@ def test_continuation_refuses_to_remove_support_or_patch_the_guard():
 
 def test_results_project_to_valid_snapshots():
     g = _seal_owned_game()
-    snapshot = to_snapshot(g.state, last_event_id=7, jobs=[], generation_summaries=[])
+    snapshot = to_snapshot(g.state, last_event_id=7, scene_summaries=[], generation_summaries=[])
     WorldSnapshot.model_validate_json(snapshot.model_dump_json())
     assert snapshot.player.inventory == [SEAL_ID] and snapshot.facts['player.region'] == 'seal_terrace'
 

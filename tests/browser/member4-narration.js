@@ -29,7 +29,7 @@
       const path = new URL(route.request().url()).pathname;
       const record = records.find(item => path.endsWith('/' + item.generation_id));
       await route.fulfill({ json: path.endsWith('/health')
-        ? { status: 'ok', contract_version: initial.contract_version, builder_status: 'idle', demo_tools_enabled: false }
+        ? { status: 'ok', contract_version: initial.contract_version, renderer: 'threejs', demo_tools_enabled: false, director_status: 'not_configured' }
         : record ?? snapshot });
     });
     await p.goto('http://127.0.0.1:5175/');

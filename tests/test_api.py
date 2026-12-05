@@ -1,13 +1,12 @@
 """Phase 3: persistence, HTTP API and SSE. Temp SQLite + FakeClock; no sleeps (settling is driven by tick())."""
 import asyncio
-import hashlib
 import json
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.contracts import FixtureBundle, JobRecord, SetGoalCommand
+from app.contracts import FixtureBundle, SetGoalCommand
 from app.director import OpenAIDirector
 from app.export_contracts import ROOT
 from app.main import create_app
@@ -48,8 +47,10 @@ def assert_milestones_point_at_outcomes(events):
 
 def test_health_reports_real_status_without_secrets(api):
     assert api.client.get('/api/v1/health').json() == {
-        'status': 'ok', 'contract_version': 2, 'builder_status': 'not_configured', 'demo_tools_enabled': False,
+        'status': 'ok', 'contract_version': 3, 'renderer': 'threejs', 'demo_tools_enabled': False,
         'director_status': 'not_configured'}
+    health = api.client.get('/api/v1/health').json()
+    assert not {'builder_status', 'worker_state', 'build_status'} & set(health)
 
 
 def test_health_director_configured_never_leaks_key(settings, clock):
@@ -62,7 +63,7 @@ def test_health_director_configured_never_leaks_key(settings, clock):
 
 def test_session_creation_is_durable_and_idempotent(api):
     created = api.create('cmd_create')
-    assert created['revision'] == 0 and created['last_event_id'] == 0 and created['contract_version'] == 2
+    assert created['revision'] == 0 and created['last_event_id'] == 0 and created['contract_version'] == 3
     assert created['player']['position'] == [4.5, 0.0, 2.5] and created['player']['region_id'] == 'courtyard'
     again = api.client.post('/api/v1/sessions', json={'command_id': 'cmd_create', 'seed': 'dragon_demo'})
     assert again.status_code == 201 and again.json()['session_id'] == created['session_id']
@@ -83,7 +84,8 @@ def test_unknown_ids_are_404(api):
     api.create()
     assert api.client.get('/api/v1/sessions/missing').json()['error']['code'] == 'SESSION_NOT_FOUND'
     assert api.client.get(f'{api.base}/generations/nope').status_code == 404
-    assert api.client.get(f'{api.base}/jobs/nope').json()['error']['code'] == 'JOB_NOT_FOUND'
+    assert api.client.get(f'{api.base}/scenes/nope').json()['error']['code'] == 'SCENE_NOT_FOUND'
+    assert api.client.get(f'{api.base}/jobs/nope').status_code == 404  # contract v2 route removed
     assert api.client.get('/api/v1/sessions/missing/events').status_code == 404
     body = {'command_id': 'c1', 'input_seq': 1, 'type': 'stop', 'payload': {}}
     assert api.client.post('/api/v1/sessions/missing/commands', json=body).status_code == 404
@@ -485,14 +487,20 @@ def test_sse_subscribers_are_bounded(api, settings):
 
 # ------------------------------------------------------------------ restart recovery and the store
 
-def make_job(job_id: str, status: str, clock) -> JobRecord:
-    running = status == 'running'
-    return JobRecord(job_id=job_id, generation_id='gen_1', candidate_id='cand_1', status=status,
-                     stage='modeling' if running else 'queued', started_at=clock.now() if running else None,
-                     updated_at=clock.now(), manifest=None, error=None, worker_state='busy' if running else 'idle')
+def fixture_bundle() -> FixtureBundle:
+    return FixtureBundle.model_validate_json((ROOT / 'contracts/fixtures/demo.json').read_text())
 
 
-def test_restart_restores_state_and_events_and_interrupts_jobs(settings, clock):
+def save_awaiting_scene(api):
+    """Store the fixture's awaiting_client continuation and its immutable recipe in this session."""
+    bundle = fixture_bundle()
+    record, scene = bundle.generations[1], bundle.scenes[0]
+    api.store.save_generation(api.sid, record)
+    api.store.save_scene(api.sid, scene)
+    return record, scene
+
+
+def test_restart_restores_state_and_events_and_keeps_awaiting_scenes(settings, clock):
     with TestClient(build_app(settings, clock)) as client:
         api = Api(client=client, clock=clock)
         api.create()
@@ -501,8 +509,7 @@ def test_restart_restores_state_and_events_and_interrupts_jobs(settings, clock):
         api.move_to((1.5, 1.0, 8.0))  # still walking when the server stops
         before = api.snapshot()
         events_before = api.events()
-        for job_id, status in (('job_run', 'running'), ('job_wait', 'queued'), ('job_ready', 'awaiting_client')):
-            api.store.save_job(api.sid, make_job(job_id, status, clock))
+        _, scene = save_awaiting_scene(api)
         sid = api.sid
     clock.advance(30)
     with TestClient(build_app(settings, clock)) as client:
@@ -510,23 +517,34 @@ def test_restart_restores_state_and_events_and_interrupts_jobs(settings, clock):
         assert api.runtime.next_due(sid) is not None  # settle timer re-armed from the stored movement
         events = api.events()
         assert events[:len(events_before)] == events_before
-        recovery = events[len(events_before):]
-        assert types(recovery) == ['job.updated', 'job.updated']
-        assert {(e['job_id'], e['payload']['status']) for e in recovery} == {('job_run', 'failed'), ('job_wait', 'failed')}
-        running = client.get(f'{api.base}/jobs/job_run').json()
-        assert running['status'] == 'failed' and running['error']['code'] == 'INTERRUPTED' and running['worker_state'] == 'unknown'
-        assert client.get(f'{api.base}/jobs/job_wait').json()['error']['code'] == 'INTERRUPTED'
-        assert client.get(f'{api.base}/jobs/job_ready').json()['status'] == 'awaiting_client'  # never guessed complete
+        assert not [e for e in events[len(events_before):] if e['type'].startswith('scene.')]  # nothing guessed on restart
+        stored = client.get(f'{api.base}/scenes/{scene.recipe.scene_id}').json()
+        assert stored == scene.model_dump(mode='json') and stored['status'] == 'awaiting_client'  # never guessed ready
         snap = api.snapshot()
         assert snap['facts']['gate.open'] is True and snap['revision'] > before['revision']  # crossing committed on catch-up
         assert snap['player']['position'] == [1.5, 1.0, 8.0] and snap['player']['region_id'] == 'side_ramp'
         assert snap['last_input_seq'] == before['last_input_seq']
-        assert [j['job_id'] for j in snap['jobs']] == ['job_run', 'job_wait', 'job_ready']
+        assert snap['scene_summaries'] == [{'scene_id': scene.recipe.scene_id, 'generation_id': scene.recipe.generation_id,
+                                            'status': 'awaiting_client'}]
         final_events = api.events()
     with TestClient(build_app(settings, clock)) as client:  # a further restart adds nothing
         api = Api(client=client, clock=clock, sid=sid)
         assert api.events() == final_events
         assert api.snapshot()['last_event_id'] == final_events[-1]['event_id']
+
+
+def test_contract_v2_store_is_refused_not_migrated(settings, clock):
+    import sqlite3
+    from app.store import StoreError
+    settings.db_path.parent.mkdir(parents=True)
+    conn = sqlite3.connect(settings.db_path)
+    conn.execute('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+    conn.execute("INSERT INTO meta VALUES ('schema_version', '1')")
+    conn.commit()
+    conn.close()
+    with pytest.raises(StoreError) as info:
+        Store(settings.db_path)
+    assert 'DARWIN_DB_PATH' in str(info.value)
 
 
 def test_store_rejects_stale_commit_and_rolls_back(settings, clock):
@@ -549,7 +567,7 @@ def test_store_rejects_stale_commit_and_rolls_back(settings, clock):
     reopened.close()
 
 
-# ------------------------------------------------------------------ demo tools gate, client results and assets
+# ------------------------------------------------------------------ demo tools gate, scene readiness and legacy routes
 
 @pytest.mark.parametrize('enabled', [False, True])
 def test_judge_gate_is_backend_controlled(settings, clock, enabled):
@@ -578,55 +596,56 @@ def test_invalid_demo_tools_setting_refuses_to_start(monkeypatch):
         create_app()
 
 
-def test_client_result_is_not_faked(api, clock):
+def test_scene_readiness_is_never_faked_and_v2_bodies_are_rejected(api):
     api.create()
-    callback = {'command_id': 'cmd_loaded', 'client_id': 'client_1', 'asset_id': 'asset_1', 'status': 'loaded', 'error_code': None}
-    assert api.client.post(f'{api.base}/jobs/job_x/client-result', json=callback).status_code == 404
-    api.store.save_job(api.sid, make_job('job_x', 'running', clock))
-    response = api.client.post(f'{api.base}/jobs/job_x/client-result', json=callback)
-    assert response.status_code == 409 and response.json()['error']['code'] == 'JOB_NOT_READY'  # no asset yet: never faked
-    assert api.store.get_job(api.sid, 'job_x').status == 'running'
+    record, scene = save_awaiting_scene(api)
+    scene_id = scene.recipe.scene_id
+    good = {'command_id': 'cmd_ready', 'client_id': 'client_1', 'generation_id': record.generation_id, 'status': 'ready', 'error_code': None}
+    v2 = {'command_id': 'cmd_loaded', 'client_id': 'client_1', 'asset_id': 'asset_1', 'status': 'loaded', 'error_code': None}
+    for bad in (v2, {**good, 'status': 'loaded'}, {**good, 'error_code': 'RENDER_FAILED'}, {**good, 'status': 'failed'},
+                {**good, 'status': 'failed', 'error_code': 'MADE_UP'}, {**good, 'asset_id': 'asset_1'}):
+        response = api.client.post(f'{api.base}/scenes/{scene_id}/client-result', json=bad)
+        assert response.status_code == 422 and response.json()['error']['code'] == 'INVALID_REQUEST'
+        assert 'contract v3' in response.json()['error']['message']
+    assert api.client.post(f'{api.base}/jobs/job_x/client-result', json=v2).status_code == 404  # v2 route is gone
+    assert api.client.post(f'{api.base}/scenes/scene_x/client-result', json=good).json()['error']['code'] == 'SCENE_NOT_FOUND'
+    assert api.store.get_scene(api.sid, scene_id).status == 'awaiting_client' and api.events() == []
+    # The fixture scene belongs to a different branch than this session: readiness can never activate it.
+    response = api.client.post(f'{api.base}/scenes/{scene_id}/client-result', json=good)
+    assert response.status_code == 202 and response.json()['status'] == 'rejected'
+    assert api.snapshot()['facts']['bridge.active'] is False and api.store.get_scene(api.sid, scene_id).status == 'superseded'
 
 
-def test_generation_and_job_reads_come_from_the_store(api):
-    bundle = FixtureBundle.model_validate_json((ROOT / 'contracts/fixtures/demo.json').read_text())
+def test_generation_and_scene_reads_come_from_the_store(api):
+    bundle = fixture_bundle()
     api.create()
     record = bundle.generations[0]
     api.store.save_generation(api.sid, record)
-    api.store.save_job(api.sid, bundle.job)
+    _, scene = save_awaiting_scene(api)
     assert api.client.get(f'{api.base}/generations/{record.generation_id}').json() == record.model_dump(mode='json')
-    assert api.client.get(f'{api.base}/jobs/{bundle.job.job_id}').json() == bundle.job.model_dump(mode='json')
+    assert api.client.get(f'{api.base}/scenes/{scene.recipe.scene_id}').json() == scene.model_dump(mode='json')
     summaries = api.snapshot()['generation_summaries']
-    assert summaries == [{'generation_id': record.generation_id, 'parent_generation_id': record.parent_generation_id,
-                          'status': record.status,
-                          'selected_candidate_id': record.selection.selected_candidate_id if record.selection else None}]
+    assert summaries == [{'generation_id': g.generation_id, 'parent_generation_id': g.parent_generation_id, 'status': g.status,
+                          'selected_candidate_id': g.selection.selected_candidate_id if g.selection else None}
+                         for g in bundle.generations]
 
 
-def test_assets_serve_only_registered_immutable_files(api, settings, clock):
+def test_legacy_asset_routes_are_removed(api):
     api.create()
-    data = b'glTF-marker-asset'
-    (settings.asset_dir / 'asset_bridge_1.glb').write_bytes(data)
-    (settings.asset_dir / 'unregistered.glb').write_bytes(b'x')
-    api.store.register_asset('asset_bridge_1', 'glb', sha256=hashlib.sha256(data).hexdigest(), byte_size=len(data),
-                             created_at=clock.now(), session_id=api.sid)
-    served = api.client.get('/assets/asset_bridge_1.glb')
-    assert served.status_code == 200 and served.content == data
-    assert served.headers['content-type'] == 'model/gltf-binary' and 'immutable' in served.headers['cache-control']
-    assert api.client.get('/assets/unregistered.glb').status_code == 404
-    assert api.client.get('/assets/asset_bridge_1.mp3').status_code == 404
-    for probe in ('/assets/..%2Fdarwin.sqlite3.glb', '/assets/%2E%2E%2Fdarwin.sqlite3.glb', '/assets/a%00b.glb',
-                  '/assets/../runtime/darwin.sqlite3.glb'):
-        response = api.client.get(probe)
-        assert response.status_code == 404, probe
+    for path in ('/assets/asset_bridge_1.glb', '/assets/audio_1.mp3', '/assets/..%2Fdarwin.sqlite3.glb'):
+        response = api.client.get(path)
+        assert response.status_code == 404, path
         assert b'SQLite' not in response.content
-    (settings.asset_dir / 'asset_bridge_1.glb').write_bytes(b'tampered')
-    assert api.client.get('/assets/asset_bridge_1.glb').status_code == 404
 
 
 def test_openapi_exports_all_handoffs(api):
     schema = api.client.get('/openapi.json').json()
     assert '/api/v1/sessions/{session_id}/commands' in schema['paths']
-    assert '/api/v1/sessions/{session_id}/jobs/{job_id}/client-result' in schema['paths']
+    assert '/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result' in schema['paths']
+    assert '/api/v1/sessions/{session_id}/scenes/{scene_id}' in schema['paths']
+    assert not [p for p in schema['paths'] if '/jobs' in p or p.startswith('/assets')]
+    assert {'SceneRecord', 'SceneClientResult', 'SceneRecipe'} <= set(schema['components']['schemas'])
+    assert 'JobRecord' not in schema['components']['schemas'] and 'ClientAssetResult' not in schema['components']['schemas']
     assert 'WorldSnapshot' in schema['components']['schemas']
     assert 'director_status' in schema['components']['schemas']['HealthResponse']['properties']
     for path in schema['paths'].values():

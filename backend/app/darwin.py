@@ -9,8 +9,8 @@ when every check passes. Among eligible plans the declared policy (PRD §1) rank
    stated *goal* tag (``retrieve_seal``, ``escape``) that the plan claims and that was verified;
 2. ``preference_match``: one per applicable stated *preference* tag (``no_harm``) that the plan
    claims and that was verified;
-3. lower ``build_units`` (``BUILD_UNITS``: prepared reuse 0, bell 1, bridge 2; a workload heuristic,
-   not measured time);
+3. lower ``preparation_units`` (``PREPARATION_UNITS``: prepared reuse 0, bell 1, bridge 2; a
+   deterministic complexity estimate for the trusted scene template, not measured time);
 4. original candidate order.
 
 "Applicable" stated intents are the non-superseded ones in the SelectionContext. With no unfinished
@@ -36,8 +36,9 @@ Check codes (stable):
   every location target is reachable by path and every interaction target is within reach.
 * ``PATCH_ALLOWED``: only reserved regions (with their socket's bridge) are activated, only gate
   barriers change, and nothing removes support under, closes a barrier on, or cuts off the player.
-* ``ASSET_SOCKET_FIT``: at most one new generated asset (bridge/bell), pending until activation;
-  bridges fit the reserved socket (span, width, anchors, regions); bells stand on free ground.
+* ``SCENE_SPEC_FIT``: at most one new entity, rendered by a supported trusted template/version
+  (bridge/bell, template_version 1) and pending until activation; bridges fit the reserved socket
+  (span, width, anchors, regions); bells stand on free ground within template bounds.
 * ``INTENT_CLAIMS_VERIFIED``: each claimed intent tag holds for the plan's actual content.
 * ``DISTINCT_MECHANISM`` (validate_all only): a later candidate repeating an earlier candidate's
   mechanic tag set is not a real alternative and fails; the earlier one passes.
@@ -53,7 +54,7 @@ from typing import get_args
 
 from app import navigation as nav_lib
 from app.contracts import (
-    BuildLimits, CandidatePlan, CandidateValidation, Entity, Interaction, IntentTag, MechanicTag, Navigation,
+    CandidatePlan, CandidateValidation, Entity, Interaction, IntentTag, MechanicTag, Navigation,
     NavigationPatch, Objective, SelectionRanking, SelectionResult, ValidationCheck,
 )
 from app.scenario import SCENARIO, SEAL_ID, BridgeSocket
@@ -61,12 +62,13 @@ from app.state import WorldState
 
 # --- Policy constants -------------------------------------------------------------------------------
 
-BUILD_UNITS: dict[str, int] = {'prepared': 0, 'bell': 1, 'bridge': 2}
+PREPARATION_UNITS: dict[str, int] = {'prepared': 0, 'bell': 1, 'bridge': 2}
 SUPPORTED_MECHANICS: frozenset[str] = frozenset(get_args(MechanicTag))
 GOAL_INTENTS: frozenset[str] = frozenset({'retrieve_seal', 'escape'})
 PREFERENCE_INTENTS: frozenset[str] = frozenset({'no_harm'})
 GENERATED_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
-MAX_NEW_ASSETS = 1
+SUPPORTED_TEMPLATE_VERSIONS: dict[str, tuple[int, ...]] = {'bridge': (1,), 'bell': (1,)}
+MAX_NEW_ENTITIES = 1
 MAX_CANDIDATES = 2
 # Placement tolerances and template bounds are proposed defaults, not measured limits.
 SOCKET_TOLERANCE_M = 0.05
@@ -83,20 +85,20 @@ OBJECTIVE_NOT_COMPLETED = 'OBJECTIVE_NOT_COMPLETED'
 OBJECTIVE_NEW_PLAYABLE = 'OBJECTIVE_NEW_PLAYABLE'
 OBJECTIVE_REACHABLE = 'OBJECTIVE_REACHABLE'
 PATCH_ALLOWED = 'PATCH_ALLOWED'
-ASSET_SOCKET_FIT = 'ASSET_SOCKET_FIT'
+SCENE_SPEC_FIT = 'SCENE_SPEC_FIT'
 INTENT_CLAIMS_VERIFIED = 'INTENT_CLAIMS_VERIFIED'
 DISTINCT_MECHANISM = 'DISTINCT_MECHANISM'
 
 CANDIDATE_CHECK_CODES: tuple[str, ...] = (
     BRANCH_MATCH, SOURCE_REVISION, PRECONDITIONS_HOLD, REFERENCES_EXIST, MECHANICS_SUPPORTED, MECHANICS_CONSISTENT,
-    OBJECTIVE_NOT_COMPLETED, OBJECTIVE_NEW_PLAYABLE, OBJECTIVE_REACHABLE, PATCH_ALLOWED, ASSET_SOCKET_FIT,
+    OBJECTIVE_NOT_COMPLETED, OBJECTIVE_NEW_PLAYABLE, OBJECTIVE_REACHABLE, PATCH_ALLOWED, SCENE_SPEC_FIT,
     INTENT_CLAIMS_VERIFIED,
 )
 # Activation-time revalidation: everything that depends on the live world. Ordered so that the most
 # explanatory failure (a completed objective) comes first in supersession reasons.
 REVALIDATION_CODES: tuple[str, ...] = (
     OBJECTIVE_NOT_COMPLETED, BRANCH_MATCH, SOURCE_REVISION, PRECONDITIONS_HOLD, MECHANICS_CONSISTENT,
-    REFERENCES_EXIST, PATCH_ALLOWED, ASSET_SOCKET_FIT, OBJECTIVE_REACHABLE,
+    REFERENCES_EXIST, PATCH_ALLOWED, SCENE_SPEC_FIT, OBJECTIVE_REACHABLE,
 )
 MAX_TEXT = 1000
 
@@ -116,12 +118,10 @@ class SelectionContext:
     completed_objective_ids: frozenset[str]
     stated_intents: tuple[StatedIntent, ...]
     supported_mechanics: frozenset[MechanicTag]
-    asset_limits: BuildLimits | None = None
 
 
 def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = (),
-                 supported_mechanics: Iterable[str] = SUPPORTED_MECHANICS,
-                 asset_limits: BuildLimits | None = None) -> SelectionContext:
+                 supported_mechanics: Iterable[str] = SUPPORTED_MECHANICS) -> SelectionContext:
     """Convenience: derive the unfinished objective and completed IDs from the state."""
     completed = frozenset(state.completed_objective_ids)
     objective = state.active_objective
@@ -130,7 +130,7 @@ def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = 
     return SelectionContext(
         unfinished_objective=objective.model_copy(deep=True) if objective else None,
         completed_objective_ids=completed, stated_intents=tuple(stated_intents),
-        supported_mechanics=frozenset(supported_mechanics), asset_limits=asset_limits,
+        supported_mechanics=frozenset(supported_mechanics),
     )
 
 
@@ -576,22 +576,22 @@ def _check_consistent(a: _Analysis) -> ValidationCheck:
             backing.append(f'{rings[0].interaction_id} distracts {rings[0].parameters.target_entity_id} (alive, can hear)')
     elif rings:
         problems.append(f'ring {rings[0].interaction_id} is a sound distraction but sound_distraction is not declared')
-    if c.asset_spec is not None and c.asset_spec.kind == 'bell' and 'sound_distraction' not in tags:
-        problems.append('a bell asset only serves sound_distraction, which is not declared')
+    if c.scene_spec is not None and c.scene_spec.template == 'bell' and 'sound_distraction' not in tags:
+        problems.append('a bell scene only serves sound_distraction, which is not declared')
 
     bridges = [e for e in c.entities if e.template == 'bridge']
     activates = bool(c.navigation_patch.activate_region_ids)
     if 'bridge_crossing' in tags:
-        if not bridges or c.asset_spec is None or c.asset_spec.kind != 'bridge':
-            problems.append('bridge_crossing requires a new bridge entity with a bridge asset_spec')
+        if not bridges or c.scene_spec is None or c.scene_spec.template != 'bridge':
+            problems.append('bridge_crossing requires a new bridge entity with a bridge scene_spec')
         if not activates:
             problems.append('bridge_crossing requires activating reserved crossing regions')
         if facts.get('bridge.active') is True:
             problems.append('bridge.active is already true; another bridge crossing cannot be built')
         if bridges and activates:
             backing.append(f'{bridges[0].entity_id} activates {", ".join(c.navigation_patch.activate_region_ids)}')
-    elif bridges or activates or (c.asset_spec is not None and c.asset_spec.kind == 'bridge'):
-        problems.append('the plan builds or activates a bridge crossing but bridge_crossing is not declared')
+    elif bridges or activates or (c.scene_spec is not None and c.scene_spec.template == 'bridge'):
+        problems.append('the plan adds or activates a bridge crossing but bridge_crossing is not declared')
 
     gate_updates = [u for u in c.navigation_patch.barrier_updates
                     if any(b.barrier_id == u.barrier_id and b.kind == 'gate' for b in state.navigation.barriers)]
@@ -764,8 +764,10 @@ def _rect_overlaps(ax: tuple[float, float], az: tuple[float, float], bx: Sequenc
     return ax[0] < bx[1] and bx[0] < ax[1] and az[0] < bz[1] and bz[0] < az[1]
 
 
-def _bridge_fit(entity: Entity, c: CandidatePlan) -> list[str]:
-    spec = c.asset_spec
+def bridge_fit_problems(entity: Entity, c: CandidatePlan) -> list[str]:
+    """Why a bridge entity + scene_spec does not fit its authored socket (empty = fits). Candidate-only:
+    shared with scenes.prepare_scene, which revalidates the selected candidate independently."""
+    spec = c.scene_spec
     problems: list[str] = []
     socket = _socket_for_entity(entity.entity_id)
     if socket is None:
@@ -794,13 +796,17 @@ def _bridge_fit(entity: Entity, c: CandidatePlan) -> list[str]:
     return problems
 
 
+def bell_dimension_problems(dimensions_m: Sequence[float]) -> list[str]:
+    if any(v > m for v, m in zip(dimensions_m, BELL_MAX_DIMENSIONS_M)):
+        return [f'bell dimensions {_pt(dimensions_m)} exceed {_pt(BELL_MAX_DIMENSIONS_M)} m']
+    return []
+
+
 def _bell_fit(entity: Entity, c: CandidatePlan, state: WorldState) -> list[str]:
-    spec = c.asset_spec
+    spec = c.scene_spec
     nav = state.navigation
-    problems: list[str] = []
     w, h, d = spec.dimensions_m
-    if any(v > m for v, m in zip((w, h, d), BELL_MAX_DIMENSIONS_M)):
-        problems.append(f'bell dimensions {_pt(spec.dimensions_m)} exceed {_pt(BELL_MAX_DIMENSIONS_M)} m')
+    problems: list[str] = bell_dimension_problems(spec.dimensions_m)
     x, y, z = entity.position
     region = nav_lib.region_at(x, z, nav)
     if region is None or region.requires_bridge:
@@ -826,36 +832,38 @@ def _bell_fit(entity: Entity, c: CandidatePlan, state: WorldState) -> list[str]:
     return problems
 
 
-def _check_asset(a: _Analysis, ctx: SelectionContext) -> ValidationCheck:
+def _check_scene(a: _Analysis, ctx: SelectionContext) -> ValidationCheck:
     c, state = a.c, a.state
     problems: list[str] = []
     generated = [e for e in c.entities if e.template in GENERATED_TEMPLATES]
     for entity in c.entities:
         if entity.template not in GENERATED_TEMPLATES:
-            problems.append(f'new entity {entity.entity_id} uses template {entity.template}; only {"/".join(GENERATED_TEMPLATES)} can be generated')
+            problems.append(f'new entity {entity.entity_id} uses template {entity.template}; only {"/".join(GENERATED_TEMPLATES)} scenes can be prepared')
         if entity.status != 'pending':
             problems.append(f'new entity {entity.entity_id} must stay pending until activation (status {entity.status})')
-    if len(generated) > MAX_NEW_ASSETS:
-        problems.append(f'plan adds {len(generated)} generated assets; at most {MAX_NEW_ASSETS} is allowed')
-    spec = c.asset_spec
-    limits = f' Build limits are enforced by the builder (max {ctx.asset_limits.max_triangles} triangles).' if ctx.asset_limits else ''
+    if len(c.entities) > MAX_NEW_ENTITIES:
+        problems.append(f'plan adds {len(c.entities)} new entities; at most {MAX_NEW_ENTITIES} is allowed')
+    spec = c.scene_spec
     if spec is None:
         if generated:
-            problems.append(f'new {generated[0].template} {generated[0].entity_id} requires an asset_spec')
-        return _fail_or_pass(ASSET_SOCKET_FIT, problems, 'No new asset: the plan reuses prepared world content.')
-    matching = [e for e in generated if e.template == spec.kind]
+            problems.append(f'new {generated[0].template} {generated[0].entity_id} requires a scene_spec')
+        return _fail_or_pass(SCENE_SPEC_FIT, problems, 'No new scene: the plan reuses prepared world content.')
+    if spec.template_version not in SUPPORTED_TEMPLATE_VERSIONS.get(spec.template, ()):
+        problems.append(f'scene template {spec.template} version {spec.template_version} is not supported')
+    matching = [e for e in generated if e.template == spec.template]
     if not matching:
-        problems.append(f'asset_spec kind {spec.kind} has no matching new {spec.kind} entity')
+        problems.append(f'scene_spec template {spec.template} has no matching new {spec.template} entity')
     else:
         entity = matching[0]
-        problems += _bridge_fit(entity, c) if spec.kind == 'bridge' else _bell_fit(entity, c, state)
-    if spec.kind == 'bridge' and matching:
+        problems += bridge_fit_problems(entity, c) if spec.template == 'bridge' else _bell_fit(entity, c, state)
+    if spec.template == 'bridge' and matching:
         socket = _socket_for_entity(matching[0].entity_id)
-        ok = (f'{_num(spec.dimensions_m[0])} m bridge {matching[0].entity_id} fits socket {socket.socket_id} '
-              f'(entry {_pt(socket.entry)}, exit {_pt(socket.exit)}).') if socket else ''
+        ok = (f'{_num(spec.dimensions_m[0])} m bridge {matching[0].entity_id} (template v{spec.template_version}) fits socket '
+              f'{socket.socket_id} (entry {_pt(socket.entry)}, exit {_pt(socket.exit)}).') if socket else ''
     else:
-        ok = f'{spec.kind} {matching[0].entity_id if matching else ""} stands on free authored ground within bounds.'
-    return _fail_or_pass(ASSET_SOCKET_FIT, problems, ok + limits)
+        ok = (f'{spec.template} {matching[0].entity_id if matching else ""} (template v{spec.template_version}) stands on free '
+              'authored ground within template bounds.')
+    return _fail_or_pass(SCENE_SPEC_FIT, problems, ok)
 
 
 def _intent_holds(tag: str, a: _Analysis) -> tuple[bool, str]:
@@ -908,7 +916,7 @@ _CHECKS = {
     OBJECTIVE_NEW_PLAYABLE: lambda a, ctx: _check_new_playable(a),
     OBJECTIVE_REACHABLE: lambda a, ctx: _check_reachable(a),
     PATCH_ALLOWED: lambda a, ctx: _check_patch(a),
-    ASSET_SOCKET_FIT: _check_asset,
+    SCENE_SPEC_FIT: _check_scene,
     INTENT_CLAIMS_VERIFIED: lambda a, ctx: _check_intents(a),
 }
 
@@ -974,20 +982,20 @@ def _score(c: CandidatePlan, ctx: SelectionContext) -> SelectionRanking:
         goal += 1
     goal += len(stated & GOAL_INTENTS & claimed)
     preference = len(stated & PREFERENCE_INTENTS & claimed)
-    units = BUILD_UNITS[c.asset_spec.kind] if c.asset_spec is not None else BUILD_UNITS['prepared']
-    return SelectionRanking(candidate_id=c.candidate_id, goal_match=goal, preference_match=preference, build_units=units)
+    units = PREPARATION_UNITS[c.scene_spec.template] if c.scene_spec is not None else PREPARATION_UNITS['prepared']
+    return SelectionRanking(candidate_id=c.candidate_id, goal_match=goal, preference_match=preference, preparation_units=units)
 
 
 def rank(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValidation], ctx: SelectionContext) -> list[SelectionRanking]:
-    """Rankings of eligible candidates, best first: goal desc, preference desc, build units asc, original order."""
+    """Rankings of eligible candidates, best first: goal desc, preference desc, preparation units asc, original order."""
     eligible = {v.candidate_id for v in validations if v.eligible}
     scored = [(index, _score(c, ctx)) for index, c in enumerate(cands) if c.candidate_id in eligible]
-    scored.sort(key=lambda item: (-item[1].goal_match, -item[1].preference_match, item[1].build_units, item[0]))
+    scored.sort(key=lambda item: (-item[1].goal_match, -item[1].preference_match, item[1].preparation_units, item[0]))
     return [ranking for _, ranking in scored]
 
 
 def _triple(r: SelectionRanking) -> str:
-    return f'{r.candidate_id} {r.goal_match}/{r.preference_match}/{r.build_units}'
+    return f'{r.candidate_id} {r.goal_match}/{r.preference_match}/{r.preparation_units}'
 
 
 def _reason(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValidation], ranking: list[SelectionRanking],
@@ -1009,16 +1017,16 @@ def _reason(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValid
         elif win.preference_match != runner.preference_match:
             parts.append(f'Goal match ties at {win.goal_match}; it has the higher preference match '
                          f'({win.preference_match} vs {runner.preference_match} for {runner.candidate_id}).')
-        elif win.build_units != runner.build_units:
+        elif win.preparation_units != runner.preparation_units:
             parts.append(f'Goal ({win.goal_match}) and preference ({win.preference_match}) match tie; it needs fewer estimated '
-                         f'build units ({win.build_units} vs {runner.build_units} for {runner.candidate_id}).')
+                         f'preparation units ({win.preparation_units} vs {runner.preparation_units} for {runner.candidate_id}).')
         else:
-            parts.append(f'All factors tie (goal {win.goal_match}, preference {win.preference_match}, build units '
-                         f'{win.build_units}); the earlier candidate order decides.')
+            parts.append(f'All factors tie (goal {win.goal_match}, preference {win.preference_match}, preparation units '
+                         f'{win.preparation_units}); the earlier candidate order decides.')
     if _goal_applicable(ctx) is None and not _applicable_tags(ctx):
         parts.append('No unfinished objective or stated intent applies, so goal and preference scores are neutral (0).')
-    parts.append('Scores (goal/preference/build units): ' + '; '.join(_triple(r) for r in ranking) + '.')
-    parts.append('Build units are an estimated workload (prepared 0, bell 1, bridge 2), not measured time.')
+    parts.append('Scores (goal/preference/preparation units): ' + '; '.join(_triple(r) for r in ranking) + '.')
+    parts.append('Preparation units are a deterministic complexity estimate (prepared 0, bell 1, bridge 2), not measured time.')
     return _clip(' '.join(parts))
 
 

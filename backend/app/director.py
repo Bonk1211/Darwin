@@ -77,8 +77,10 @@ SUPPORTED_MECHANIC_TAGS: tuple[str, ...] = ('sound_distraction', 'switch_door', 
 SUPPORTED_INTERACTION_TYPES: tuple[str, ...] = ('inspect', 'pickup', 'toggle', 'ring')
 SUPPORTED_PREDICATE_TYPES: tuple[str, ...] = ('at_cell', 'owns_item', 'interaction_activated')
 SUPPORTED_INTENT_TAGS: tuple[str, ...] = ('retrieve_seal', 'no_harm', 'escape')
-SUPPORTED_ASSET_KINDS: tuple[str, ...] = ('bridge', 'bell')
+SUPPORTED_SCENE_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
+SUPPORTED_TEMPLATE_VERSION = 1
 NEW_ENTITY_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
+TOTAL_DEADLINE_S = 30.0  # one outer budget around the first call and its single repair
 
 
 def _clip(text: str, limit: int) -> str:
@@ -171,14 +173,16 @@ class SocketView(ContextModel):
     arrival_cell: tuple[int, int]
 
 
-class AssetLimits(ContextModel):
-    kinds: list[str]
+class SceneLimits(ContextModel):
+    """Trusted Three.js templates the server can prepare. The model supplies only bounded template
+    inputs; geometry, materials and code ship with the frontend."""
+    templates: list[str]
+    template_version: int
     new_entity_templates: list[str]
-    max_new_assets_per_candidate: int
+    max_new_entities_per_candidate: int
     min_dimension_m: float
     max_dimension_m: float
-    style: str
-    details_by_kind: dict[str, list[str]]
+    details_by_template: dict[str, list[str]]
 
 
 class SupportedGrammar(ContextModel):
@@ -211,7 +215,7 @@ class DirectorContext(ContextModel):
     barriers: list[Barrier]
     reserved_region_ids: list[str]
     sockets: list[SocketView]
-    asset_limits: AssetLimits
+    scene_limits: SceneLimits
 
     def prompt_json(self) -> str:
         return self.model_dump_json()
@@ -231,15 +235,16 @@ def _mechanics() -> list[MechanicSpec]:
                      interaction_ids=[f'toggle_{GATE_ID}'], facts_changed=['gate.open']),
         MechanicSpec(tag='item_retrieval', summary=f'Pick up an item within reach, e.g. {SEAL_ID} (interaction pickup_{SEAL_ID}); ownership moves to the player.',
                      interaction_ids=[f'pickup_{SEAL_ID}'], facts_changed=['seal.owner']),
-        MechanicSpec(tag='bridge_crossing', summary=f'Generate a low-poly bridge entity {BRIDGE_ID} at the reserved socket only; activation opens the reserved deck and far landing regions.',
+        MechanicSpec(tag='bridge_crossing', summary=f'Prepare a trusted bridge scene template for entity {BRIDGE_ID} at the reserved socket only; activation opens the reserved deck and far landing regions.',
                      interaction_ids=[], facts_changed=['bridge.active']),
     ]
 
 
-def _asset_limits() -> AssetLimits:
-    return AssetLimits(kinds=list(SUPPORTED_ASSET_KINDS), new_entity_templates=list(NEW_ENTITY_TEMPLATES),
-                       max_new_assets_per_candidate=1, min_dimension_m=0.1, max_dimension_m=12.0, style='low_poly',
-                       details_by_kind={'bridge': ['none', 'railings'], 'bell': ['none']})
+def _scene_limits() -> SceneLimits:
+    return SceneLimits(templates=list(SUPPORTED_SCENE_TEMPLATES), template_version=SUPPORTED_TEMPLATE_VERSION,
+                       new_entity_templates=list(NEW_ENTITY_TEMPLATES), max_new_entities_per_candidate=1,
+                       min_dimension_m=0.1, max_dimension_m=12.0,
+                       details_by_template={'bridge': ['none', 'railings'], 'bell': ['none']})
 
 
 def _supported() -> SupportedGrammar:
@@ -302,7 +307,7 @@ def build_context(
         regions=[r.model_copy(deep=True) for r in state.navigation.regions],
         barriers=[b.model_copy(deep=True) for b in state.navigation.barriers],
         reserved_region_ids=[r.region_id for r in state.navigation.regions if r.requires_bridge],
-        sockets=sockets, asset_limits=_asset_limits(),
+        sockets=sockets, scene_limits=_scene_limits(),
     )
 
 
@@ -407,7 +412,7 @@ class ObjectiveDraft(DraftModel):
 
 
 class EntityDraft(DraftModel):
-    """A new entity this candidate introduces (needs a matching asset_spec)."""
+    """A new entity this candidate introduces (needs a matching scene_spec)."""
     entity_id: str
     template: Literal['bridge', 'bell']
     position: list[float] = Field(min_length=3, max_length=3)
@@ -424,11 +429,10 @@ class NavigationPatchDraft(DraftModel):
     barrier_updates: list[BarrierUpdateDraft] = Field(max_length=8)
 
 
-class AssetSpecDraft(DraftModel):
-    kind: Literal['bridge', 'bell']
+class SceneSpecDraft(DraftModel):
+    template: Literal['bridge', 'bell']
+    template_version: Literal[1]
     dimensions_m: list[float] = Field(min_length=3, max_length=3)
-    color_hex: str
-    style: Literal['low_poly']
     detail: Literal['none', 'railings']
 
 
@@ -447,7 +451,7 @@ class CandidateDraft(DraftModel):
     entities: list[EntityDraft] = Field(max_length=4)
     interactions: list[InteractionDraft] = Field(max_length=10)
     navigation_patch: NavigationPatchDraft
-    asset_spec: AssetSpecDraft | None
+    scene_spec: SceneSpecDraft | None
     dialogue: list[DialogueDraft] = Field(max_length=4)
     intent_matches: list[IntentTag] = Field(max_length=3)
 
@@ -494,13 +498,13 @@ class DirectorProvider(Protocol):
 SYSTEM_PROMPT = """You are the Director of Darwin Engine, a small authored adventure. Propose exactly TWO internal candidate plans for the NEXT playable story beat. Candidates are engine-internal proposals, never a menu shown to the player: the player may ignore both and act freely, and the server validates and selects.
 
 Hard rules:
-1. Use only the supported grammar in context.supported and context.mechanics: walking plus the interactions inspect, pickup, toggle and ring; mechanic tags sound_distraction, switch_door, item_retrieval, bridge_crossing; generated assets only kind "bridge" or "bell", style "low_poly". No new mechanics, physics, combat, harming characters, climbing, vehicles, fire or code.
+1. Use only the supported grammar in context.supported and context.mechanics: walking plus the interactions inspect, pickup, toggle and ring; mechanic tags sound_distraction, switch_door, item_retrieval, bridge_crossing; new scene content only through the trusted Three.js templates in context.scene_limits (template "bridge" or "bell", template_version 1, dimensions in metres). You never supply code, shaders, mesh data, colours, materials or URLs. No new mechanics, physics, combat, harming characters, climbing, vehicles, fire or code.
 2. Ground the beat in committed consequences: context.recent_outcomes, context.facts, the player's position, region and inventory, and the trigger. Put the event IDs you relied on in grounded_in_event_ids; cite only IDs present in context.
 3. Never reissue a completed objective (context.completed_objective_ids) or a goal the current facts already satisfy. Example: if facts["seal.owner"] is the player, do not propose retrieving the seal.
 4. Keep serving the unfinished context.active_objective and explicit stated intents within their scope. Observed actions are facts, not preferences: never infer a permanent personality or play style from one action, and never invent a preference.
 5. Reference only entity, interaction, region and barrier IDs present in context, or a new entity declared in the same candidate. An interaction on an existing entity must copy an authored interaction exactly (same interaction_id, entity_id, type and parameters).
-6. A new bridge goes only at the reserved socket in context.sockets: use its entity_id and position, activate exactly its activates_region_ids in navigation_patch, and give asset_spec kind "bridge". At most one new entity per candidate, and it must match the candidate's single asset_spec; a candidate without a new entity has asset_spec null.
-7. The two candidates must use different mechanisms (different mechanic_tags sets). Two variants of one mechanism are not variation. Every tag must be backed by the plan (ring for sound_distraction, toggle for switch_door, pickup or an owns_item goal for item_retrieval, a bridge asset or an active bridge for bridge_crossing).
+6. A new bridge goes only at the reserved socket in context.sockets: use its entity_id and position, activate exactly its activates_region_ids in navigation_patch, and give scene_spec template "bridge" (template_version 1, dimensions_m [span_m, thickness <= 1, deck_width_m]). At most one new entity per candidate, and it must match the candidate's single scene_spec; a candidate without a new entity has scene_spec null.
+7. The two candidates must use different mechanisms (different mechanic_tags sets). Two variants of one mechanism are not variation. Every tag must be backed by the plan (ring for sound_distraction, toggle for switch_door, pickup or an owns_item goal for item_retrieval, a bridge scene_spec or an active bridge for bridge_crossing).
 8. Preconditions are equality checks (op "eq") on allowlisted facts with correctly typed values: booleans for boolean facts, IDs for seal.owner and player.region. Objectives use 1-10 predicates: at_cell, owns_item, interaction_activated. Use a new objective_id for a new beat.
 9. Dialogue: at most 2 short lines (200 characters or fewer) per candidate, spoken by an existing entity. A line that depends on something not yet true lists it in requires; never promise a bridge or outcome as already done.
 10. intent_matches lists only supported intent tags the plan genuinely serves; the server verifies them independently.
@@ -666,8 +670,8 @@ def rehearsal_drafts(ctx: DirectorContext, repair: RepairNote | None = None) -> 
     socket = ctx.sockets[0]
     events = sorted(ctx.known_event_ids())[-4:]
     bridge_entity = {'entity_id': socket.entity_id, 'template': 'bridge', 'position': list(socket.position), 'yaw': 0.0}
-    bridge_asset = {'kind': 'bridge', 'dimensions_m': [socket.span_m, 0.4, socket.deck_width_m], 'color_hex': '#8B643E',
-                    'style': 'low_poly', 'detail': 'railings'}
+    bridge_scene = {'template': 'bridge', 'template_version': 1, 'dimensions_m': [socket.span_m, 0.4, socket.deck_width_m],
+                    'detail': 'railings'}
     patch = {'activate_region_ids': list(socket.activates_region_ids), 'barrier_updates': []}
     ring = {'interaction_id': f'ring_{BELL_ID}', 'entity_id': BELL_ID, 'type': 'ring', 'parameters': {'target_entity_id': DRAGON_ID}}
     pickup = {'interaction_id': f'pickup_{SEAL_ID}', 'entity_id': SEAL_ID, 'type': 'pickup', 'parameters': {'item_id': SEAL_ID}}
@@ -679,7 +683,7 @@ def rehearsal_drafts(ctx: DirectorContext, repair: RepairNote | None = None) -> 
              'mechanic_tags': ['bridge_crossing'],
              'preconditions': [{'fact_key': 'seal.owner', 'op': 'eq', 'value': ctx.player.entity_id},
                                {'fact_key': 'bridge.active', 'op': 'eq', 'value': False}],
-             'entities': [bridge_entity], 'interactions': [], 'navigation_patch': patch, 'asset_spec': bridge_asset,
+             'entities': [bridge_entity], 'interactions': [], 'navigation_patch': patch, 'scene_spec': bridge_scene,
              'dialogue': [], 'intent_matches': ['no_harm']},
             {'title': '[scripted] Ring the bell and carry the seal down the main stairs', 'grounded_in_event_ids': events,
              'objective': {'objective_id': 'return_to_courtyard', 'description': 'Carry the seal back to the courtyard',
@@ -688,7 +692,7 @@ def rehearsal_drafts(ctx: DirectorContext, repair: RepairNote | None = None) -> 
              'preconditions': [{'fact_key': 'dragon.can_hear', 'op': 'eq', 'value': True},
                                {'fact_key': 'seal.owner', 'op': 'eq', 'value': ctx.player.entity_id}],
              'entities': [], 'interactions': [ring], 'navigation_patch': {'activate_region_ids': [], 'barrier_updates': []},
-             'asset_spec': None, 'dialogue': [], 'intent_matches': ['no_harm']},
+             'scene_spec': None, 'dialogue': [], 'intent_matches': ['no_harm']},
         ]
     else:
         retrieve = {'objective_id': 'retrieve_seal', 'description': 'Retrieve the royal seal',
@@ -699,11 +703,11 @@ def rehearsal_drafts(ctx: DirectorContext, repair: RepairNote | None = None) -> 
              'preconditions': [{'fact_key': 'dragon.can_hear', 'op': 'eq', 'value': True},
                                {'fact_key': 'dragon.alive', 'op': 'eq', 'value': True}],
              'entities': [], 'interactions': [ring, pickup], 'navigation_patch': {'activate_region_ids': [], 'barrier_updates': []},
-             'asset_spec': None, 'dialogue': [], 'intent_matches': ['retrieve_seal', 'no_harm']},
+             'scene_spec': None, 'dialogue': [], 'intent_matches': ['retrieve_seal', 'no_harm']},
             {'title': '[scripted] Span the eastern gap to approach the seal', 'grounded_in_event_ids': events,
              'objective': retrieve, 'mechanic_tags': ['bridge_crossing', 'item_retrieval'],
              'preconditions': [{'fact_key': 'bridge.active', 'op': 'eq', 'value': False}],
-             'entities': [bridge_entity], 'interactions': [pickup], 'navigation_patch': patch, 'asset_spec': bridge_asset,
+             'entities': [bridge_entity], 'interactions': [pickup], 'navigation_patch': patch, 'scene_spec': bridge_scene,
              'dialogue': [], 'intent_matches': ['retrieve_seal', 'no_harm']},
         ]
     return DirectorDraft.model_validate({'candidates': candidates})
@@ -718,7 +722,7 @@ def draft_to_plan(draft: CandidateDraft, *, candidate_id: str, source_revision: 
     data = draft.model_dump(mode='python', exclude={'grounded_in_event_ids'})
     interactions = data['interactions']
     data['entities'] = [
-        {**entity, 'status': 'pending', 'asset_id': None,
+        {**entity, 'status': 'pending',
          'interactions': [item for item in interactions if item['entity_id'] == entity['entity_id']]}
         for entity in data['entities']
     ]
@@ -773,24 +777,26 @@ def candidate_problems(plan: CandidatePlan, draft: CandidateDraft, ctx: Director
         if tag not in ctx.supported.intent_tags:
             reasons.append(f'{prefix}: unsupported intent tag {tag!r}.')
 
-    # New entities and the single asset.
+    # New entities and the single scene.
     if len(new_ids) != len(set(new_ids)):
         reasons.append(f'{prefix}: new entity IDs must be unique.')
     for entity in plan.entities:
         if entity.entity_id in existing or entity.entity_id == ctx.player.entity_id:
             reasons.append(f'{prefix}: new entity {entity.entity_id!r} collides with an existing entity.')
-        if entity.template not in ctx.asset_limits.new_entity_templates:
+        if entity.template not in ctx.scene_limits.new_entity_templates:
             reasons.append(f'{prefix}: new entity template {entity.template!r} is not supported.')
-    asset = plan.asset_spec
-    if len(plan.entities) > ctx.asset_limits.max_new_assets_per_candidate:
-        reasons.append(f'{prefix}: at most {ctx.asset_limits.max_new_assets_per_candidate} new entity per candidate.')
-    if asset is not None:
-        if asset.kind not in ctx.asset_limits.kinds:
-            reasons.append(f'{prefix}: unsupported asset kind {asset.kind!r}.')
-        if not any(entity.template == asset.kind for entity in plan.entities):
-            reasons.append(f'{prefix}: asset_spec kind {asset.kind!r} needs a declared new {asset.kind} entity.')
+    scene = plan.scene_spec
+    if len(plan.entities) > ctx.scene_limits.max_new_entities_per_candidate:
+        reasons.append(f'{prefix}: at most {ctx.scene_limits.max_new_entities_per_candidate} new entity per candidate.')
+    if scene is not None:
+        if scene.template not in ctx.scene_limits.templates:
+            reasons.append(f'{prefix}: unsupported scene template {scene.template!r}.')
+        if scene.template_version != ctx.scene_limits.template_version:
+            reasons.append(f'{prefix}: unsupported scene template_version {scene.template_version!r}.')
+        if not any(entity.template == scene.template for entity in plan.entities):
+            reasons.append(f'{prefix}: scene_spec template {scene.template!r} needs a declared new {scene.template} entity.')
     elif plan.entities:
-        reasons.append(f'{prefix}: a new entity requires a matching asset_spec.')
+        reasons.append(f'{prefix}: a new entity requires a matching scene_spec.')
 
     # Interactions.
     interaction_ids = [i.interaction_id for i in plan.interactions]
@@ -845,8 +851,8 @@ def candidate_problems(plan: CandidatePlan, draft: CandidateDraft, ctx: Director
         reasons.append(f'{prefix}: switch_door requires a toggle interaction.')
     if 'item_retrieval' in tags and 'pickup' not in types and not any(p.type == 'owns_item' for p in plan.objective.all_of):
         reasons.append(f'{prefix}: item_retrieval requires a pickup interaction or an owns_item objective.')
-    if 'bridge_crossing' in tags and not (asset is not None and asset.kind == 'bridge') and ctx.facts.get('bridge.active') is not True:
-        reasons.append(f'{prefix}: bridge_crossing requires a bridge asset_spec (the bridge is not active).')
+    if 'bridge_crossing' in tags and not (scene is not None and scene.template == 'bridge') and ctx.facts.get('bridge.active') is not True:
+        reasons.append(f'{prefix}: bridge_crossing requires a bridge scene_spec (the bridge is not active).')
     return [_clip(reason, MAX_REASON_CHARS) for reason in reasons]
 
 
@@ -924,6 +930,7 @@ async def propose_candidates(
     branch_id: str,
     id_factory: Callable[[str], str],
     validate: Callable[[list[CandidatePlan]], list[str]] | None = None,
+    total_timeout_s: float = TOTAL_DEADLINE_S,
 ) -> ProposalOutcome:
     """Ask for two candidates; check them; repair at most once; never fabricate.
 
@@ -933,7 +940,29 @@ async def propose_candidates(
     both drafts converted to contract plans. Provider failures other than DIRECTOR_MALFORMED
     (not configured, timeout, unavailable, refused) propagate as DirectorError: the generation
     failed rather than being rejected.
+
+    One outer deadline (`total_timeout_s`, default 30 s) bounds BOTH attempts together: a slow first
+    call cannot leave a full budget for the repair. Expiry cancels the in-flight call and raises
+    DIRECTOR_TIMEOUT; no third call and no fabricated proposal.
     """
+    try:
+        async with asyncio.timeout(total_timeout_s):
+            return await _attempts(provider, ctx, source_revision=source_revision, branch_id=branch_id,
+                                   id_factory=id_factory, validate=validate)
+    except TimeoutError:
+        logger.warning('director.deadline provider=%s total_timeout_s=%g', provider.name, total_timeout_s)
+        raise DirectorError('DIRECTOR_TIMEOUT', f'No accepted Director proposal within the {total_timeout_s:g} s total deadline.') from None
+
+
+async def _attempts(
+    provider: DirectorProvider,
+    ctx: DirectorContext,
+    *,
+    source_revision: int,
+    branch_id: str,
+    id_factory: Callable[[str], str],
+    validate: Callable[[list[CandidatePlan]], list[str]] | None,
+) -> ProposalOutcome:
     rejected: list[str] = []
     raw: list[dict] = []
     error_codes: list[str] = []

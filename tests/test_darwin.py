@@ -3,11 +3,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app import darwin
 from app.contracts import CandidatePlan, FixtureBundle
 from app.darwin import (
-    ASSET_SOCKET_FIT, BUILD_UNITS, CANDIDATE_CHECK_CODES, DISTINCT_MECHANISM, INTENT_CLAIMS_VERIFIED, MECHANICS_CONSISTENT,
+    SCENE_SPEC_FIT, PREPARATION_UNITS, CANDIDATE_CHECK_CODES, DISTINCT_MECHANISM, INTENT_CLAIMS_VERIFIED, MECHANICS_CONSISTENT,
     MECHANICS_SUPPORTED, OBJECTIVE_NEW_PLAYABLE, OBJECTIVE_NOT_COMPLETED, OBJECTIVE_REACHABLE, PATCH_ALLOWED,
     PRECONDITIONS_HOLD, REFERENCES_EXIST, SUPPORTED_MECHANICS, SelectionContext, StatedIntent, check_still_valid,
     make_context, rank, select, semantic_reasons, supersession_reason, validate_all, validate_candidate,
@@ -24,8 +25,8 @@ RING = {'interaction_id': 'ring_bell_1', 'entity_id': 'bell_1', 'type': 'ring', 
 PICKUP = {'interaction_id': 'pickup_seal_1', 'entity_id': 'seal_1', 'type': 'pickup', 'parameters': {'item_id': 'seal_1'}}
 TOGGLE = {'interaction_id': 'toggle_gate_1', 'entity_id': 'gate_1', 'type': 'toggle', 'parameters': {'target_entity_id': 'gate_1'}}
 BRIDGE_ENTITY = {'entity_id': 'bridge_1', 'template': 'bridge', 'position': (14.5, 2.0, 12.5), 'yaw': 0.0,
-                 'status': 'pending', 'asset_id': 'asset_bridge_1', 'interactions': []}
-BRIDGE_SPEC = {'kind': 'bridge', 'dimensions_m': (3.0, 0.4, 3.0), 'color_hex': '#8B643E', 'style': 'low_poly', 'detail': 'railings'}
+                 'status': 'pending', 'interactions': []}
+BRIDGE_SPEC = {'template': 'bridge', 'template_version': 1, 'dimensions_m': (3.0, 0.4, 3.0), 'detail': 'railings'}
 
 
 # --- builders ----------------------------------------------------------------------------------------
@@ -65,7 +66,7 @@ def plan(candidate_id: str, **fields) -> CandidatePlan:
         'candidate_id': candidate_id, 'title': f'Plan {candidate_id}', 'source_revision': 0, 'branch_id': 'branch_1',
         'objective': {'objective_id': RETRIEVE_SEAL_OBJECTIVE, 'description': 'Retrieve the royal seal', 'all_of': [OWN_SEAL]},
         'mechanic_tags': ['item_retrieval'], 'preconditions': [], 'entities': [], 'interactions': [],
-        'navigation_patch': EMPTY_PATCH, 'asset_spec': None, 'dialogue': [], 'intent_matches': [],
+        'navigation_patch': EMPTY_PATCH, 'scene_spec': None, 'dialogue': [], 'intent_matches': [],
     }
     data.update(fields)
     return CandidatePlan.model_validate(data)
@@ -97,7 +98,7 @@ def bridge_plan(candidate_id: str = 'cand_bridge', **fields) -> CandidatePlan:
                           {'fact_key': 'dragon.alive', 'op': 'eq', 'value': True}],
         'entities': [BRIDGE_ENTITY],
         'navigation_patch': {'activate_region_ids': ['bridge_deck', 'far_landing'], 'barrier_updates': []},
-        'asset_spec': BRIDGE_SPEC, 'intent_matches': ['no_harm'],
+        'scene_spec': BRIDGE_SPEC, 'intent_matches': ['no_harm'],
     }
     return plan(candidate_id, **{**base, **fields})
 
@@ -134,7 +135,7 @@ def test_goal_match_selects_bell_for_unfinished_retrieval():
     cands = [bridge_plan(), bell_plan()]
     result = select(cands, validate_all(cands, state, ctx(state)), ctx(state))
     assert result.selected_candidate_id == 'cand_bell'
-    assert [(r.candidate_id, r.goal_match, r.preference_match, r.build_units) for r in result.ranking] == [
+    assert [(r.candidate_id, r.goal_match, r.preference_match, r.preparation_units) for r in result.ranking] == [
         ('cand_bell', 1, 0, 0), ('cand_bridge', 0, 0, 2)]
     assert 'higher goal match (1 vs 0 for cand_bridge)' in result.reason
 
@@ -214,13 +215,13 @@ def test_far_landing_is_reachable_only_with_the_bridge_patch():
     good = validate_candidate(bridge_plan(source_revision=5), state, ctx(state))
     assert check(good, OBJECTIVE_REACHABLE).passed
     assert 'cell [18,12] is reachable' in check(good, OBJECTIVE_REACHABLE).detail
-    no_patch = bridge_plan(source_revision=5, navigation_patch=EMPTY_PATCH, entities=[], asset_spec=None)
+    no_patch = bridge_plan(source_revision=5, navigation_patch=EMPTY_PATCH, entities=[], scene_spec=None)
     bad = validate_candidate(no_patch, state, ctx(state))
     assert 'cell [18,12] is not reachable from player_1' in check(bad, OBJECTIVE_REACHABLE).detail
     half = bridge_plan(source_revision=5, navigation_patch={'activate_region_ids': ['bridge_deck'], 'barrier_updates': []})
     half_validation = validate_candidate(half, state, ctx(state))
-    assert {OBJECTIVE_REACHABLE, ASSET_SOCKET_FIT} <= failed(half_validation)
-    assert 'missing far_landing' in check(half_validation, ASSET_SOCKET_FIT).detail
+    assert {OBJECTIVE_REACHABLE, SCENE_SPEC_FIT} <= failed(half_validation)
+    assert 'missing far_landing' in check(half_validation, SCENE_SPEC_FIT).detail
 
 
 def test_patch_rules():
@@ -245,8 +246,8 @@ def test_patch_rules():
 
 
 @pytest.mark.parametrize(('change', 'expected'), [
-    ({'asset_spec': {**BRIDGE_SPEC, 'dimensions_m': (4.0, 0.4, 3.0)}}, 'bridge length 4 m does not match socket bridge_1 span 3 m'),
-    ({'asset_spec': {**BRIDGE_SPEC, 'dimensions_m': (3.0, 0.4, 2.0)}}, 'bridge width 2 m does not match'),
+    ({'scene_spec': {**BRIDGE_SPEC, 'dimensions_m': (4.0, 0.4, 3.0)}}, 'bridge length 4 m does not match socket bridge_1 span 3 m'),
+    ({'scene_spec': {**BRIDGE_SPEC, 'dimensions_m': (3.0, 0.4, 2.0)}}, 'bridge width 2 m does not match'),
     ({'entities': [{**BRIDGE_ENTITY, 'position': (15.0, 2.0, 12.5)}]}, 'does not align with socket anchor [13,2,12.5]'),
     ({'entities': [{**BRIDGE_ENTITY, 'yaw': 1.5707963}]}, 'does not keep the span along X'),
     ({'entities': [{**BRIDGE_ENTITY, 'entity_id': 'bridge_9'}]}, 'must use a reserved socket entity ID'),
@@ -256,16 +257,16 @@ def test_patch_rules():
 def test_bridge_socket_fit_rejections(change, expected):
     state = base_state()
     validation = validate_candidate(bridge_plan(**change), state, ctx(state))
-    assert not check(validation, ASSET_SOCKET_FIT).passed
-    assert expected in check(validation, ASSET_SOCKET_FIT).detail
+    assert not check(validation, SCENE_SPEC_FIT).passed
+    assert expected in check(validation, SCENE_SPEC_FIT).detail
 
 
 def new_bell(position, dims=(1.0, 1.5, 1.0)) -> CandidatePlan:
-    entity = {'entity_id': 'bell_2', 'template': 'bell', 'position': position, 'yaw': 0.0, 'status': 'pending', 'asset_id': None,
+    entity = {'entity_id': 'bell_2', 'template': 'bell', 'position': position, 'yaw': 0.0, 'status': 'pending',
               'interactions': [{'interaction_id': 'ring_bell_2', 'entity_id': 'bell_2', 'type': 'ring',
                                 'parameters': {'target_entity_id': 'dragon_1'}}]}
-    spec = {'kind': 'bell', 'dimensions_m': dims, 'color_hex': '#D9AF53', 'style': 'low_poly', 'detail': 'none'}
-    return bell_plan('cand_new_bell', entities=[entity], interactions=[PICKUP], asset_spec=spec)
+    spec = {'template': 'bell', 'template_version': 1, 'dimensions_m': dims, 'detail': 'none'}
+    return bell_plan('cand_new_bell', entities=[entity], interactions=[PICKUP], scene_spec=spec)
 
 
 def test_bell_placement():
@@ -274,9 +275,9 @@ def test_bell_placement():
     assert good.eligible, [(c.code, c.detail) for c in good.checks if not c.passed]
     for position, expected in [((7.5, 0.0, 4.5), 'overlaps solid footprint bell_base'), ((4.5, 0.0, 2.5), 'overlaps player_1'),
                                ((14.5, 2.0, 12.5), 'not on active authored ground'), ((2.5, 1.0, 1.5), 'does not sit on the surface')]:
-        detail = check(validate_candidate(new_bell(position), state, ctx(state)), ASSET_SOCKET_FIT).detail
+        detail = check(validate_candidate(new_bell(position), state, ctx(state)), SCENE_SPEC_FIT).detail
         assert expected in detail
-    assert 'exceed' in check(validate_candidate(new_bell((2.5, 0.0, 1.5), dims=(3.0, 1.0, 1.0)), state, ctx(state)), ASSET_SOCKET_FIT).detail
+    assert 'exceed' in check(validate_candidate(new_bell((2.5, 0.0, 1.5), dims=(3.0, 1.0, 1.0)), state, ctx(state)), SCENE_SPEC_FIT).detail
 
 
 # --- references, mechanics, playability, intents ------------------------------------------------------
@@ -343,13 +344,13 @@ def test_duplicate_mechanisms_are_flagged():
 
 # --- ranking -----------------------------------------------------------------------------------------
 
-def test_ties_break_by_build_units_then_original_order():
+def test_ties_break_by_preparation_units_then_original_order():
     state = base_state()
     neutral = ctx(state, objective=False)
     cands = [bridge_plan(), bell_plan()]
     result = select(cands, validate_all(cands, state, neutral), neutral)
     assert result.selected_candidate_id == 'cand_bell'
-    assert 'fewer estimated build units (0 vs 2 for cand_bridge)' in result.reason
+    assert 'fewer estimated preparation units (0 vs 2 for cand_bridge)' in result.reason
     for order in ([bell_plan(), gate_plan()], [gate_plan(), bell_plan()]):
         validations = validate_all(order, state, neutral)
         assert all(v.eligible for v in validations)
@@ -398,8 +399,8 @@ def test_reason_reports_the_actual_ranking_numbers():
     cands = [bell_plan(), bridge_plan()]
     result = select(cands, validate_all(cands, state, ctx(state)), ctx(state))
     for r in result.ranking:
-        assert f'{r.candidate_id} {r.goal_match}/{r.preference_match}/{r.build_units}' in result.reason
-    assert BUILD_UNITS == {'prepared': 0, 'bell': 1, 'bridge': 2}
+        assert f'{r.candidate_id} {r.goal_match}/{r.preference_match}/{r.preparation_units}' in result.reason
+    assert PREPARATION_UNITS == {'prepared': 0, 'bell': 1, 'bridge': 2}
     assert '%' not in result.reason
     assert select(cands, validate_all(cands, state, ctx(state)), ctx(state)) == result  # reproducible
 
@@ -467,3 +468,43 @@ def test_darwin_module_is_pure():
     imports = [line for line in Path(darwin.__file__).read_text().splitlines() if line.startswith(('import ', 'from '))]
     for line in imports:
         assert not any(name in line for name in ('sqlite3', 'fastapi', 'random', 'time', 'datetime', 'os', 'openai')), line
+
+
+# --- contract v3 scene specs ----------------------------------------------------------------------------
+
+def test_scene_spec_limits():
+    """Unknown template/version, invalid dimensions and unsafe socket reject; valid bridge/bell accepted."""
+    state = seal_owned()
+    bridge = bridge_plan(source_revision=5, preconditions=[{'fact_key': 'bridge.active', 'op': 'eq', 'value': False}])
+    assert validate_candidate(bridge, state, ctx(state)).eligible
+    assert check(validate_candidate(bridge, state, ctx(state)), SCENE_SPEC_FIT).detail.startswith('3 m bridge bridge_1 (template v1)')
+    bell_state = base_state()
+    assert validate_candidate(new_bell((2.5, 0.0, 1.5)), bell_state, ctx(bell_state)).eligible
+    for bad in ({**BRIDGE_SPEC, 'template_version': 2}, {**BRIDGE_SPEC, 'template': 'castle'},
+                {**BRIDGE_SPEC, 'dimensions_m': (3.0, float('nan'), 3.0)}, {**BRIDGE_SPEC, 'dimensions_m': (0.05, 0.4, 3.0)},
+                {**BRIDGE_SPEC, 'dimensions_m': (13.0, 0.4, 3.0)}, {**BRIDGE_SPEC, 'color_hex': '#8B643E'},
+                {**BRIDGE_SPEC, 'url': '/assets/x.glb'}, {'kind': 'bridge', 'dimensions_m': (3.0, 0.4, 3.0), 'detail': 'none'},
+                {'template': 'bell', 'template_version': 1, 'dimensions_m': (1.0, 1.0, 1.0), 'detail': 'railings'}):
+        with pytest.raises(ValidationError):
+            bridge_plan(scene_spec=bad)
+    # A template version the contract cannot express (defence in depth if a record bypassed validation).
+    future = bridge.model_copy(update={'scene_spec': bridge.scene_spec.model_copy(update={'template_version': 2})})
+    assert 'version 2 is not supported' in check(validate_candidate(future, state, ctx(state)), SCENE_SPEC_FIT).detail
+    unsafe = bridge_plan(source_revision=5, entities=[{**BRIDGE_ENTITY, 'position': (14.5, 3.0, 12.5)}])
+    assert 'is not the socket position' in check(validate_candidate(unsafe, state, ctx(state)), SCENE_SPEC_FIT).detail
+    no_spec = bridge_plan(source_revision=5, scene_spec=None)
+    assert 'requires a scene_spec' in check(validate_candidate(no_spec, state, ctx(state)), SCENE_SPEC_FIT).detail
+
+
+def test_selection_order_stable_with_preparation_units():
+    """Equal scores keep proposal order; preparation_units prepared=0/bell=1/bridge=2, no measured-time claim."""
+    state = base_state()
+    context = ctx(state, objective=False)
+    a, b = bell_plan('cand_a'), gate_plan('cand_b')
+    result = select([a, b], validate_all([a, b], state, context), context)
+    assert [r.candidate_id for r in result.ranking] == ['cand_a', 'cand_b'] and result.ranking[0].preparation_units == 0
+    result = select([b, a], validate_all([b, a], state, context), context)
+    assert [r.candidate_id for r in result.ranking] == ['cand_b', 'cand_a']
+    assert 'not measured time' in result.reason and 'build' not in result.reason.lower()
+    bell = new_bell((2.5, 0.0, 1.5))
+    assert select([bell], validate_all([bell], state, context), context).ranking[0].preparation_units == 1

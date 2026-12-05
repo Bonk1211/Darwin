@@ -14,5 +14,11 @@ def test_member4_cycle_fixtures_use_unmodified_contract():
         assert frame.generations[-1].parent_generation_id == frame.generations[0].generation_id
         assert all(e.kind == 'observed' for e in frame.snapshot.evidence)
     assert frames[0].snapshot.active_generation_id is None
-    assert frames[1].job.error is not None
+    assert [f.scenes[0].status for f in frames] == ['awaiting_client', 'failed', 'active']
+    assert frames[1].scenes[0].error_code == 'RENDER_FAILED' and frames[1].events[-1].type == 'scene.failed'
+    assert frames[2].events[-1].type == 'scene.activated' and frames[2].events[-1].payload.scene_id == frames[2].scenes[0].recipe.scene_id
+    for frame in frames:
+        assert [s.model_dump() for s in frame.snapshot.scene_summaries] == [
+            {'scene_id': s.recipe.scene_id, 'generation_id': s.recipe.generation_id, 'status': s.status} for s in frame.scenes]
+        assert all(e.type not in ('job.updated', 'asset.ready') for e in frame.events)
     assert frames[2].snapshot.active_generation_id == frames[2].generations[-1].generation_id

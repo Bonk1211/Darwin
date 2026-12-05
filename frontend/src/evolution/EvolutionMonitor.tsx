@@ -136,7 +136,7 @@ export function EvolutionMonitor() {
           <p className="monitor-reference">{selected ? 'Selected' : validation?.eligible === false ? 'Ineligible' : 'Alternative'}</p>
           <p>{candidate.objective.description}</p>
           <p className="muted">Mechanisms: {candidate.mechanic_tags.join(", ")}</p>
-          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Recorded factors: goal {r.goal_match}, preference {r.preference_match}, build units {r.build_units}</p>)}
+          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Recorded factors: goal {r.goal_match}, preference {r.preference_match}, preparation units {r.preparation_units} (estimate, not measured time)</p>)}
           <p className="muted">Proposed content. Selection alone does not activate these changes.</p>
           <details data-disclosure-key={`candidate-${candidate.candidate_id}`}>
             <summary>Proposed gameplay changes</summary>

@@ -1,51 +1,6 @@
 {
   "components": {
     "schemas": {
-      "Anchors": {
-        "additionalProperties": false,
-        "properties": {
-          "entry": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Entry",
-            "type": "array"
-          },
-          "exit": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Exit",
-            "type": "array"
-          }
-        },
-        "required": [
-          "entry",
-          "exit"
-        ],
-        "title": "Anchors",
-        "type": "object"
-      },
       "ApiError": {
         "additionalProperties": false,
         "properties": {
@@ -86,175 +41,6 @@
           "retryable"
         ],
         "title": "ApiError",
-        "type": "object"
-      },
-      "AssetManifest": {
-        "additionalProperties": false,
-        "properties": {
-          "anchors": {
-            "$ref": "#/components/schemas/Anchors"
-          },
-          "asset_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Asset Id",
-            "type": "string"
-          },
-          "bounds_m": {
-            "$ref": "#/components/schemas/Bounds"
-          },
-          "byte_size": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 10485760.0,
-            "title": "Byte Size",
-            "type": "integer"
-          },
-          "candidate_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Candidate Id",
-            "type": "string"
-          },
-          "collision": {
-            "items": {
-              "$ref": "#/components/schemas/CollisionBox"
-            },
-            "maxItems": 16,
-            "title": "Collision",
-            "type": "array"
-          },
-          "contract_version": {
-            "const": 2,
-            "title": "Contract Version",
-            "type": "integer"
-          },
-          "generation_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Generation Id",
-            "type": "string"
-          },
-          "job_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Job Id",
-            "type": "string"
-          },
-          "sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Sha256",
-            "type": "string"
-          },
-          "transform": {
-            "$ref": "#/components/schemas/Transform"
-          },
-          "triangle_count": {
-            "maximum": 20000.0,
-            "minimum": 0.0,
-            "title": "Triangle Count",
-            "type": "integer"
-          },
-          "url": {
-            "pattern": "^/assets/[A-Za-z0-9_-]+\\.glb$",
-            "title": "Url",
-            "type": "string"
-          },
-          "walkable_region_ids": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            "maxItems": 8,
-            "title": "Walkable Region Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "contract_version",
-          "asset_id",
-          "job_id",
-          "generation_id",
-          "candidate_id",
-          "url",
-          "sha256",
-          "byte_size",
-          "triangle_count",
-          "bounds_m",
-          "transform",
-          "anchors",
-          "collision",
-          "walkable_region_ids"
-        ],
-        "title": "AssetManifest",
-        "type": "object"
-      },
-      "AssetSpec": {
-        "additionalProperties": false,
-        "properties": {
-          "color_hex": {
-            "pattern": "^#[0-9A-Fa-f]{6}$",
-            "title": "Color Hex",
-            "type": "string"
-          },
-          "detail": {
-            "enum": [
-              "none",
-              "railings"
-            ],
-            "title": "Detail",
-            "type": "string"
-          },
-          "dimensions_m": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "maximum": 12.0,
-                "minimum": 0.1,
-                "type": "number"
-              },
-              {
-                "maximum": 12.0,
-                "minimum": 0.1,
-                "type": "number"
-              },
-              {
-                "maximum": 12.0,
-                "minimum": 0.1,
-                "type": "number"
-              }
-            ],
-            "title": "Dimensions M",
-            "type": "array"
-          },
-          "kind": {
-            "enum": [
-              "bridge",
-              "bell"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "style": {
-            "const": "low_poly",
-            "title": "Style",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "dimensions_m",
-          "color_hex",
-          "style",
-          "detail"
-        ],
-        "title": "AssetSpec",
         "type": "object"
       },
       "AtCellParameters": {
@@ -413,64 +199,9 @@
         "title": "BarrierUpdate",
         "type": "object"
       },
-      "Bounds": {
-        "additionalProperties": false,
-        "properties": {
-          "max": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Max",
-            "type": "array"
-          },
-          "min": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Min",
-            "type": "array"
-          }
-        },
-        "required": [
-          "min",
-          "max"
-        ],
-        "title": "Bounds",
-        "type": "object"
-      },
       "CandidatePlan": {
         "additionalProperties": false,
         "properties": {
-          "asset_spec": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AssetSpec"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "branch_id": {
             "maxLength": 100,
             "minLength": 1,
@@ -576,6 +307,16 @@
             "title": "Preconditions",
             "type": "array"
           },
+          "scene_spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source_revision": {
             "maximum": 9007199254740991.0,
             "minimum": 0.0,
@@ -600,7 +341,7 @@
           "entities",
           "interactions",
           "navigation_patch",
-          "asset_spec",
+          "scene_spec",
           "dialogue",
           "intent_matches"
         ],
@@ -637,111 +378,6 @@
         "title": "CandidateValidation",
         "type": "object"
       },
-      "ClientAssetResult": {
-        "additionalProperties": false,
-        "properties": {
-          "asset_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Asset Id",
-            "type": "string"
-          },
-          "client_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Client Id",
-            "type": "string"
-          },
-          "command_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Command Id",
-            "type": "string"
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9_-]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "status": {
-            "enum": [
-              "loaded",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "command_id",
-          "client_id",
-          "asset_id",
-          "status",
-          "error_code"
-        ],
-        "title": "ClientAssetResult",
-        "type": "object"
-      },
-      "CollisionBox": {
-        "additionalProperties": false,
-        "properties": {
-          "center": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Center",
-            "type": "array"
-          },
-          "size": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              }
-            ],
-            "title": "Size",
-            "type": "array"
-          }
-        },
-        "required": [
-          "center",
-          "size"
-        ],
-        "title": "CollisionBox",
-        "type": "object"
-      },
       "CommandReceipt": {
         "additionalProperties": false,
         "description": "`accepted` is not committed success. `movement` is the movement plan after this command\n(null = standing still) at `movement_seq`. A `duplicate` replays the original receipt's data.",
@@ -752,20 +388,6 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "Command Id",
             "type": "string"
-          },
-          "job_id": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9_-]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Job Id"
           },
           "movement": {
             "anyOf": [
@@ -814,6 +436,20 @@
             "title": "Revision",
             "type": "integer"
           },
+          "scene_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
           "status": {
             "enum": [
               "accepted",
@@ -827,7 +463,7 @@
         "required": [
           "command_id",
           "status",
-          "job_id",
+          "scene_id",
           "revision",
           "movement_seq",
           "movement",
@@ -1035,20 +671,6 @@
         "additionalProperties": false,
         "description": "A world entity. The player is not listed here; see WorldSnapshot.player.\n\n`carried` entities are held in an owner's inventory: they keep their last world position\nand are not rendered in the world.",
         "properties": {
-          "asset_id": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9_-]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Id"
-          },
           "entity_id": {
             "maxLength": 100,
             "minLength": 1,
@@ -1144,7 +766,6 @@
           "position",
           "yaw",
           "status",
-          "asset_id",
           "interactions"
         ],
         "title": "Entity",
@@ -1253,7 +874,7 @@
             "type": "array"
           },
           "contract_version": {
-            "const": 2,
+            "const": 3,
             "title": "Contract Version",
             "type": "integer"
           },
@@ -1337,6 +958,20 @@
             ],
             "title": "Pre Selection Revision"
           },
+          "scene_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
           "selection": {
             "anyOf": [
               {
@@ -1366,7 +1001,6 @@
             "enum": [
               "planning",
               "selecting",
-              "building",
               "awaiting_client",
               "active",
               "completed",
@@ -1418,7 +1052,8 @@
           "selection",
           "status",
           "superseded_reason",
-          "outcome_event_ids"
+          "outcome_event_ids",
+          "scene_id"
         ],
         "title": "GenerationRecord",
         "type": "object"
@@ -1465,7 +1100,6 @@
             "enum": [
               "planning",
               "selecting",
-              "building",
               "awaiting_client",
               "active",
               "completed",
@@ -1550,26 +1184,8 @@
       "HealthResponse": {
         "additionalProperties": false,
         "properties": {
-          "builder_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "idle",
-                  "busy",
-                  "unknown",
-                  "unavailable"
-                ],
-                "type": "string"
-              },
-              {
-                "const": "not_configured",
-                "type": "string"
-              }
-            ],
-            "title": "Builder Status"
-          },
           "contract_version": {
-            "const": 2,
+            "const": 3,
             "title": "Contract Version",
             "type": "integer"
           },
@@ -1585,6 +1201,11 @@
             "title": "Director Status",
             "type": "string"
           },
+          "renderer": {
+            "const": "threejs",
+            "title": "Renderer",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "ok",
@@ -1598,7 +1219,7 @@
         "required": [
           "status",
           "contract_version",
-          "builder_status",
+          "renderer",
           "demo_tools_enabled",
           "director_status"
         ],
@@ -1816,141 +1437,6 @@
           "value"
         ],
         "title": "InterventionRequest",
-        "type": "object"
-      },
-      "JobError": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "JobError",
-        "type": "object"
-      },
-      "JobRecord": {
-        "additionalProperties": false,
-        "properties": {
-          "candidate_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Candidate Id",
-            "type": "string"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/JobError"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "generation_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Generation Id",
-            "type": "string"
-          },
-          "job_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Job Id",
-            "type": "string"
-          },
-          "manifest": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AssetManifest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "stage": {
-            "enum": [
-              "queued",
-              "modeling",
-              "exporting",
-              "checking",
-              "loading",
-              "complete"
-            ],
-            "title": "Stage",
-            "type": "string"
-          },
-          "started_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Started At"
-          },
-          "status": {
-            "enum": [
-              "queued",
-              "running",
-              "awaiting_client",
-              "active",
-              "failed",
-              "superseded"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          },
-          "worker_state": {
-            "enum": [
-              "idle",
-              "busy",
-              "unknown",
-              "unavailable"
-            ],
-            "title": "Worker State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "job_id",
-          "generation_id",
-          "candidate_id",
-          "status",
-          "stage",
-          "started_at",
-          "updated_at",
-          "manifest",
-          "error",
-          "worker_state"
-        ],
-        "title": "JobRecord",
         "type": "object"
       },
       "MoveInputCommand": {
@@ -2819,15 +2305,268 @@
         "title": "SayPayload",
         "type": "object"
       },
+      "SceneClientResult": {
+        "additionalProperties": false,
+        "description": "Browser readiness for one prepared scene. `ready` is rendering evidence only: activation still\nrequires the server's identity and legality recheck. Idempotent by command_id.",
+        "properties": {
+          "client_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UNSUPPORTED_TEMPLATE",
+                  "UNSUPPORTED_TEMPLATE_VERSION",
+                  "INVALID_RECIPE",
+                  "BUDGET_EXCEEDED",
+                  "WEBGL_UNAVAILABLE",
+                  "WEBGL_CONTEXT_LOST",
+                  "RENDER_FAILED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "client_id",
+          "generation_id",
+          "status",
+          "error_code"
+        ],
+        "title": "SceneClientResult",
+        "type": "object"
+      },
+      "SceneRecipe": {
+        "additionalProperties": false,
+        "description": "Immutable, server-generated recipe for one selected candidate's new content. Every value is\ncopied from a validated candidate; the renderer dispatches on (spec.template, spec.template_version).",
+        "properties": {
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "scene_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "source_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Source Revision",
+            "type": "integer"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/SceneSpec"
+          }
+        },
+        "required": [
+          "scene_id",
+          "generation_id",
+          "candidate_id",
+          "branch_id",
+          "source_revision",
+          "entity_id",
+          "spec"
+        ],
+        "title": "SceneRecipe",
+        "type": "object"
+      },
+      "SceneRecord": {
+        "additionalProperties": false,
+        "description": "A stored recipe and its mutable preparation status. The recipe never changes once stored.",
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/SceneRecipe"
+          },
+          "status": {
+            "enum": [
+              "awaiting_client",
+              "active",
+              "failed",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe",
+          "status",
+          "error_code"
+        ],
+        "title": "SceneRecord",
+        "type": "object"
+      },
+      "SceneSpec": {
+        "additionalProperties": false,
+        "description": "Bounded input for one trusted, versioned Three.js template (metres, Y-up, bridge span along X,\nunit scale). Position, yaw and entity ID come from the candidate's validated entity; materials\ncome from the authored palette. No URLs, colours, code or mesh data are accepted.",
+        "properties": {
+          "detail": {
+            "enum": [
+              "none",
+              "railings"
+            ],
+            "title": "Detail",
+            "type": "string"
+          },
+          "dimensions_m": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maximum": 12.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "maximum": 12.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "maximum": 12.0,
+                "minimum": 0.1,
+                "type": "number"
+              }
+            ],
+            "title": "Dimensions M",
+            "type": "array"
+          },
+          "template": {
+            "enum": [
+              "bridge",
+              "bell"
+            ],
+            "title": "Template",
+            "type": "string"
+          },
+          "template_version": {
+            "const": 1,
+            "title": "Template Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "template",
+          "template_version",
+          "dimensions_m",
+          "detail"
+        ],
+        "title": "SceneSpec",
+        "type": "object"
+      },
+      "SceneSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "scene_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "awaiting_client",
+              "active",
+              "failed",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_id",
+          "generation_id",
+          "status"
+        ],
+        "title": "SceneSummary",
+        "type": "object"
+      },
       "SelectionRanking": {
         "additionalProperties": false,
         "properties": {
-          "build_units": {
-            "maximum": 9007199254740991.0,
-            "minimum": 0.0,
-            "title": "Build Units",
-            "type": "integer"
-          },
           "candidate_id": {
             "maxLength": 100,
             "minLength": 1,
@@ -2846,13 +2585,19 @@
             "minimum": 0.0,
             "title": "Preference Match",
             "type": "integer"
+          },
+          "preparation_units": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Preparation Units",
+            "type": "integer"
           }
         },
         "required": [
           "candidate_id",
           "goal_match",
           "preference_match",
-          "build_units"
+          "preparation_units"
         ],
         "title": "SelectionRanking",
         "type": "object"
@@ -3082,44 +2827,6 @@
         "title": "ToggleParameters",
         "type": "object"
       },
-      "Transform": {
-        "additionalProperties": false,
-        "properties": {
-          "position": {
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Position",
-            "type": "array"
-          },
-          "scale": {
-            "const": 1,
-            "title": "Scale",
-            "type": "integer"
-          },
-          "yaw": {
-            "title": "Yaw",
-            "type": "number"
-          }
-        },
-        "required": [
-          "position",
-          "yaw",
-          "scale"
-        ],
-        "title": "Transform",
-        "type": "object"
-      },
       "ValidationCheck": {
         "additionalProperties": false,
         "properties": {
@@ -3185,7 +2892,7 @@
             "type": "string"
           },
           "contract_version": {
-            "const": 2,
+            "const": 3,
             "title": "Contract Version",
             "type": "integer"
           },
@@ -3236,13 +2943,6 @@
               "$ref": "#/components/schemas/GenerationSummary"
             },
             "title": "Generation Summaries",
-            "type": "array"
-          },
-          "jobs": {
-            "items": {
-              "$ref": "#/components/schemas/JobRecord"
-            },
-            "title": "Jobs",
             "type": "array"
           },
           "last_event_id": {
@@ -3307,6 +3007,14 @@
             "title": "Scenario Id",
             "type": "string"
           },
+          "scene_summaries": {
+            "items": {
+              "$ref": "#/components/schemas/SceneSummary"
+            },
+            "maxItems": 64,
+            "title": "Scene Summaries",
+            "type": "array"
+          },
           "session_id": {
             "maxLength": 100,
             "minLength": 1,
@@ -3336,7 +3044,7 @@
           "facts",
           "evidence",
           "active_objective",
-          "jobs",
+          "scene_summaries",
           "generation_summaries",
           "navigation",
           "movement"
@@ -3347,9 +3055,9 @@
     }
   },
   "info": {
-    "description": "Authoritative Darwin Engine backend (contract v2 draft): durable sessions, deterministic commands and SSE.",
+    "description": "Authoritative Darwin Engine backend (contract v3): durable sessions, deterministic commands, Three.js scene recipes and SSE.",
     "title": "Darwin Engine API",
-    "version": "2.0.0"
+    "version": "3.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4048,213 +3756,6 @@
         "summary": "Intervention"
       }
     },
-    "/api/v1/sessions/{session_id}/jobs/{job_id}": {
-      "get": {
-        "operationId": "job_api_v1_sessions__session_id__jobs__job_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "job_id",
-            "required": true,
-            "schema": {
-              "title": "Job Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobRecord"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Request validation failed."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Job"
-      }
-    },
-    "/api/v1/sessions/{session_id}/jobs/{job_id}/client-result": {
-      "post": {
-        "description": "Browser load acknowledgement. Necessary but not sufficient: `loaded` activates only after the\nbackend revalidates the plan against the latest state. Idempotent by command_id.",
-        "operationId": "client_result_api_v1_sessions__session_id__jobs__job_id__client_result_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "job_id",
-            "required": true,
-            "schema": {
-              "title": "Job Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClientAssetResult"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandReceipt"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Request validation failed."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Client Result"
-      }
-    },
     "/api/v1/sessions/{session_id}/replays": {
       "post": {
         "description": "Labelled replay in a NEW session from the generation's pre-selection snapshot.",
@@ -4355,16 +3856,26 @@
         "summary": "Replay"
       }
     },
-    "/assets/{asset_id}.glb": {
+    "/api/v1/sessions/{session_id}/scenes/{scene_id}": {
       "get": {
-        "operationId": "asset_assets__asset_id__glb_get",
+        "description": "The immutable scene recipe and its preparation status (awaiting_client/active/failed/superseded).",
+        "operationId": "scene_api_v1_sessions__session_id__scenes__scene_id__get",
         "parameters": [
           {
             "in": "path",
-            "name": "asset_id",
+            "name": "session_id",
             "required": true,
             "schema": {
-              "title": "Asset Id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
               "type": "string"
             }
           }
@@ -4373,7 +3884,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SceneRecord"
+                }
               }
             },
             "description": "Successful Response"
@@ -4439,28 +3952,50 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Asset"
+        "summary": "Scene"
       }
     },
-    "/assets/{audio_id}.mp3": {
-      "get": {
-        "operationId": "audio_assets__audio_id__mp3_get",
+    "/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result": {
+      "post": {
+        "description": "Browser readiness for a prepared scene. Necessary but not sufficient: `ready` activates only\nafter the backend rechecks identity and legality against the latest state. Idempotent by command_id.",
+        "operationId": "scene_client_result_api_v1_sessions__session_id__scenes__scene_id__client_result_post",
         "parameters": [
           {
             "in": "path",
-            "name": "audio_id",
+            "name": "session_id",
             "required": true,
             "schema": {
-              "title": "Audio Id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
               "type": "string"
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneClientResult"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CommandReceipt"
+                }
               }
             },
             "description": "Successful Response"
@@ -4526,7 +4061,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Audio"
+        "summary": "Scene Client Result"
       }
     }
   }

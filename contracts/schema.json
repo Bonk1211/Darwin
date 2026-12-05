@@ -1,51 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "Anchors": {
-      "additionalProperties": false,
-      "properties": {
-        "entry": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ],
-          "title": "Entry",
-          "type": "array"
-        },
-        "exit": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ],
-          "title": "Exit",
-          "type": "array"
-        }
-      },
-      "required": [
-        "entry",
-        "exit"
-      ],
-      "title": "Anchors",
-      "type": "object"
-    },
     "ApiError": {
       "additionalProperties": false,
       "properties": {
@@ -87,302 +42,6 @@
         "retryable"
       ],
       "title": "ApiError",
-      "type": "object"
-    },
-    "AssetManifest": {
-      "additionalProperties": false,
-      "properties": {
-        "contract_version": {
-          "const": 2,
-          "title": "Contract Version",
-          "type": "integer"
-        },
-        "asset_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Asset Id",
-          "type": "string"
-        },
-        "job_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Job Id",
-          "type": "string"
-        },
-        "generation_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Generation Id",
-          "type": "string"
-        },
-        "candidate_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Candidate Id",
-          "type": "string"
-        },
-        "url": {
-          "pattern": "^/assets/[A-Za-z0-9_-]+\\.glb$",
-          "title": "Url",
-          "type": "string"
-        },
-        "sha256": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Sha256",
-          "type": "string"
-        },
-        "byte_size": {
-          "exclusiveMinimum": 0,
-          "maximum": 10485760,
-          "title": "Byte Size",
-          "type": "integer"
-        },
-        "triangle_count": {
-          "maximum": 20000,
-          "minimum": 0,
-          "title": "Triangle Count",
-          "type": "integer"
-        },
-        "bounds_m": {
-          "$ref": "#/$defs/Bounds"
-        },
-        "transform": {
-          "$ref": "#/$defs/Transform"
-        },
-        "anchors": {
-          "$ref": "#/$defs/Anchors"
-        },
-        "collision": {
-          "items": {
-            "$ref": "#/$defs/CollisionBox"
-          },
-          "maxItems": 16,
-          "title": "Collision",
-          "type": "array"
-        },
-        "walkable_region_ids": {
-          "items": {
-            "maxLength": 100,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "type": "string"
-          },
-          "maxItems": 8,
-          "title": "Walkable Region Ids",
-          "type": "array"
-        }
-      },
-      "required": [
-        "contract_version",
-        "asset_id",
-        "job_id",
-        "generation_id",
-        "candidate_id",
-        "url",
-        "sha256",
-        "byte_size",
-        "triangle_count",
-        "bounds_m",
-        "transform",
-        "anchors",
-        "collision",
-        "walkable_region_ids"
-      ],
-      "title": "AssetManifest",
-      "type": "object"
-    },
-    "AssetReadyEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "contract_version": {
-          "const": 2,
-          "title": "Contract Version",
-          "type": "integer"
-        },
-        "event_id": {
-          "maximum": 9007199254740991,
-          "minimum": 1,
-          "title": "Event Id",
-          "type": "integer"
-        },
-        "session_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Session Id",
-          "type": "string"
-        },
-        "branch_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Branch Id",
-          "type": "string"
-        },
-        "revision": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "timestamp": {
-          "format": "date-time",
-          "title": "Timestamp",
-          "type": "string"
-        },
-        "command_id": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Command Id"
-        },
-        "generation_id": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Generation Id"
-        },
-        "job_id": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Job Id"
-        },
-        "type": {
-          "const": "asset.ready",
-          "title": "Type",
-          "type": "string"
-        },
-        "payload": {
-          "$ref": "#/$defs/AssetReadyPayload"
-        }
-      },
-      "required": [
-        "contract_version",
-        "event_id",
-        "session_id",
-        "branch_id",
-        "revision",
-        "timestamp",
-        "command_id",
-        "generation_id",
-        "job_id",
-        "type",
-        "payload"
-      ],
-      "title": "AssetReadyEvent",
-      "type": "object"
-    },
-    "AssetReadyPayload": {
-      "additionalProperties": false,
-      "properties": {
-        "job_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Job Id",
-          "type": "string"
-        },
-        "manifest": {
-          "$ref": "#/$defs/AssetManifest"
-        }
-      },
-      "required": [
-        "job_id",
-        "manifest"
-      ],
-      "title": "AssetReadyPayload",
-      "type": "object"
-    },
-    "AssetSpec": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "enum": [
-            "bridge",
-            "bell"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "dimensions_m": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "maximum": 12,
-              "minimum": 0.1,
-              "type": "number"
-            },
-            {
-              "maximum": 12,
-              "minimum": 0.1,
-              "type": "number"
-            },
-            {
-              "maximum": 12,
-              "minimum": 0.1,
-              "type": "number"
-            }
-          ],
-          "title": "Dimensions M",
-          "type": "array"
-        },
-        "color_hex": {
-          "pattern": "^#[0-9A-Fa-f]{6}$",
-          "title": "Color Hex",
-          "type": "string"
-        },
-        "style": {
-          "const": "low_poly",
-          "title": "Style",
-          "type": "string"
-        },
-        "detail": {
-          "enum": [
-            "none",
-            "railings"
-          ],
-          "title": "Detail",
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "dimensions_m",
-        "color_hex",
-        "style",
-        "detail"
-      ],
-      "title": "AssetSpec",
       "type": "object"
     },
     "AtCellParameters": {
@@ -541,279 +200,6 @@
       "title": "BarrierUpdate",
       "type": "object"
     },
-    "Bounds": {
-      "additionalProperties": false,
-      "properties": {
-        "min": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ],
-          "title": "Min",
-          "type": "array"
-        },
-        "max": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ],
-          "title": "Max",
-          "type": "array"
-        }
-      },
-      "required": [
-        "min",
-        "max"
-      ],
-      "title": "Bounds",
-      "type": "object"
-    },
-    "BuildFailure": {
-      "additionalProperties": false,
-      "properties": {
-        "code": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Code",
-          "type": "string"
-        },
-        "message": {
-          "maxLength": 1000,
-          "minLength": 1,
-          "title": "Message",
-          "type": "string"
-        },
-        "worker_state": {
-          "enum": [
-            "idle",
-            "unknown"
-          ],
-          "title": "Worker State",
-          "type": "string"
-        }
-      },
-      "required": [
-        "code",
-        "message",
-        "worker_state"
-      ],
-      "title": "BuildFailure",
-      "type": "object"
-    },
-    "BuildLimits": {
-      "additionalProperties": false,
-      "properties": {
-        "max_objects": {
-          "maximum": 30,
-          "minimum": 1,
-          "title": "Max Objects",
-          "type": "integer"
-        },
-        "max_triangles": {
-          "maximum": 20000,
-          "minimum": 1,
-          "title": "Max Triangles",
-          "type": "integer"
-        },
-        "max_bytes": {
-          "maximum": 10485760,
-          "minimum": 1,
-          "title": "Max Bytes",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "max_objects",
-        "max_triangles",
-        "max_bytes"
-      ],
-      "title": "BuildLimits",
-      "type": "object"
-    },
-    "BuildProgress": {
-      "additionalProperties": false,
-      "properties": {
-        "stage": {
-          "enum": [
-            "modeling",
-            "exporting",
-            "checking"
-          ],
-          "title": "Stage",
-          "type": "string"
-        },
-        "message": {
-          "maxLength": 1000,
-          "minLength": 1,
-          "title": "Message",
-          "type": "string"
-        }
-      },
-      "required": [
-        "stage",
-        "message"
-      ],
-      "title": "BuildProgress",
-      "type": "object"
-    },
-    "BuildRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "contract_version": {
-          "const": 2,
-          "title": "Contract Version",
-          "type": "integer"
-        },
-        "job_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Job Id",
-          "type": "string"
-        },
-        "branch_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Branch Id",
-          "type": "string"
-        },
-        "generation_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Generation Id",
-          "type": "string"
-        },
-        "candidate_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Candidate Id",
-          "type": "string"
-        },
-        "source_revision": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Source Revision",
-          "type": "integer"
-        },
-        "asset_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Asset Id",
-          "type": "string"
-        },
-        "spec": {
-          "$ref": "#/$defs/AssetSpec"
-        },
-        "limits": {
-          "$ref": "#/$defs/BuildLimits"
-        },
-        "deadline_seconds": {
-          "maximum": 30,
-          "minimum": 1,
-          "title": "Deadline Seconds",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "contract_version",
-        "job_id",
-        "branch_id",
-        "generation_id",
-        "candidate_id",
-        "source_revision",
-        "asset_id",
-        "spec",
-        "limits",
-        "deadline_seconds"
-      ],
-      "title": "BuildRequest",
-      "type": "object"
-    },
-    "BuildResult": {
-      "additionalProperties": false,
-      "properties": {
-        "job_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Job Id",
-          "type": "string"
-        },
-        "asset_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Asset Id",
-          "type": "string"
-        },
-        "local_path": {
-          "minLength": 1,
-          "title": "Local Path",
-          "type": "string"
-        },
-        "byte_size": {
-          "exclusiveMinimum": 0,
-          "title": "Byte Size",
-          "type": "integer"
-        },
-        "triangle_count": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Triangle Count",
-          "type": "integer"
-        },
-        "bounds_m": {
-          "$ref": "#/$defs/Bounds"
-        },
-        "anchors": {
-          "$ref": "#/$defs/Anchors"
-        },
-        "warnings": {
-          "items": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": "Warnings",
-          "type": "array"
-        }
-      },
-      "required": [
-        "job_id",
-        "asset_id",
-        "local_path",
-        "byte_size",
-        "triangle_count",
-        "bounds_m",
-        "anchors",
-        "warnings"
-      ],
-      "title": "BuildResult",
-      "type": "object"
-    },
     "CandidatePlan": {
       "additionalProperties": false,
       "properties": {
@@ -914,10 +300,10 @@
         "navigation_patch": {
           "$ref": "#/$defs/NavigationPatch"
         },
-        "asset_spec": {
+        "scene_spec": {
           "anyOf": [
             {
-              "$ref": "#/$defs/AssetSpec"
+              "$ref": "#/$defs/SceneSpec"
             },
             {
               "type": "null"
@@ -956,7 +342,7 @@
         "entities",
         "interactions",
         "navigation_patch",
-        "asset_spec",
+        "scene_spec",
         "dialogue",
         "intent_matches"
       ],
@@ -997,7 +383,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -1060,7 +446,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -1072,7 +458,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "candidates.proposed",
@@ -1092,123 +478,18 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
       "title": "CandidatesProposedEvent",
       "type": "object"
     },
-    "ClientAssetResult": {
-      "additionalProperties": false,
-      "properties": {
-        "command_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Command Id",
-          "type": "string"
-        },
-        "client_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Client Id",
-          "type": "string"
-        },
-        "asset_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Asset Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "loaded",
-            "failed"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "error_code": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Error Code"
-        }
-      },
-      "required": [
-        "command_id",
-        "client_id",
-        "asset_id",
-        "status",
-        "error_code"
-      ],
-      "title": "ClientAssetResult",
-      "type": "object"
-    },
-    "CollisionBox": {
-      "additionalProperties": false,
-      "properties": {
-        "center": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ],
-          "title": "Center",
-          "type": "array"
-        },
-        "size": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            }
-          ],
-          "title": "Size",
-          "type": "array"
-        }
-      },
-      "required": [
-        "center",
-        "size"
-      ],
-      "title": "CollisionBox",
-      "type": "object"
-    },
     "CommandCommittedEvent": {
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -1271,7 +552,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -1283,7 +564,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "command.committed",
@@ -1303,7 +584,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -1347,7 +628,7 @@
           "title": "Status",
           "type": "string"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -1359,7 +640,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "revision": {
           "maximum": 9007199254740991,
@@ -1412,7 +693,7 @@
       "required": [
         "command_id",
         "status",
-        "job_id",
+        "scene_id",
         "revision",
         "movement_seq",
         "movement",
@@ -1425,7 +706,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -1488,7 +769,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -1500,7 +781,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "command.rejected",
@@ -1520,7 +801,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -1666,7 +947,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -1729,7 +1010,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -1741,7 +1022,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "dialogue.cancelled",
@@ -1761,7 +1042,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -1789,7 +1070,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -1852,7 +1133,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -1864,7 +1145,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "dialogue.ready",
@@ -1884,7 +1165,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -2101,20 +1382,6 @@
           "title": "Status",
           "type": "string"
         },
-        "asset_id": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Asset Id"
-        },
         "interactions": {
           "items": {
             "discriminator": {
@@ -2156,7 +1423,6 @@
         "position",
         "yaw",
         "status",
-        "asset_id",
         "interactions"
       ],
       "title": "Entity",
@@ -2179,7 +1445,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -2242,7 +1508,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -2254,7 +1520,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         }
       },
       "required": [
@@ -2266,7 +1532,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id"
+        "scene_id"
       ],
       "title": "EventBase",
       "type": "object"
@@ -2362,20 +1628,18 @@
           "title": "Generations",
           "type": "array"
         },
-        "build_request": {
-          "$ref": "#/$defs/BuildRequest"
-        },
-        "manifest": {
-          "$ref": "#/$defs/AssetManifest"
-        },
-        "job": {
-          "$ref": "#/$defs/JobRecord"
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/SceneRecord"
+          },
+          "maxItems": 16,
+          "title": "Scenes",
+          "type": "array"
         },
         "events": {
           "items": {
             "discriminator": {
               "mapping": {
-                "asset.ready": "#/$defs/AssetReadyEvent",
                 "candidates.proposed": "#/$defs/CandidatesProposedEvent",
                 "command.committed": "#/$defs/CommandCommittedEvent",
                 "command.rejected": "#/$defs/CommandRejectedEvent",
@@ -2384,11 +1648,12 @@
                 "generation.rejected": "#/$defs/GenerationRejectedEvent",
                 "generation.started": "#/$defs/GenerationStartedEvent",
                 "generation.superseded": "#/$defs/GenerationSupersededEvent",
-                "job.updated": "#/$defs/JobUpdatedEvent",
                 "milestone.recorded": "#/$defs/MilestoneRecordedEvent",
                 "objective.completed": "#/$defs/ObjectiveCompletedEvent",
                 "outcome.committed": "#/$defs/OutcomeCommittedEvent",
                 "scene.activated": "#/$defs/SceneActivatedEvent",
+                "scene.failed": "#/$defs/SceneFailedEvent",
+                "scene.prepared": "#/$defs/ScenePreparedEvent",
                 "selection.completed": "#/$defs/SelectionCompletedEvent",
                 "system.error": "#/$defs/SystemErrorEvent",
                 "world.changed": "#/$defs/WorldChangedEvent"
@@ -2415,10 +1680,10 @@
                 "$ref": "#/$defs/GenerationRejectedEvent"
               },
               {
-                "$ref": "#/$defs/JobUpdatedEvent"
+                "$ref": "#/$defs/ScenePreparedEvent"
               },
               {
-                "$ref": "#/$defs/AssetReadyEvent"
+                "$ref": "#/$defs/SceneFailedEvent"
               },
               {
                 "$ref": "#/$defs/SceneActivatedEvent"
@@ -2466,9 +1731,7 @@
         "label",
         "snapshot",
         "generations",
-        "build_request",
-        "manifest",
-        "job",
+        "scenes",
         "events",
         "phases"
       ],
@@ -2556,7 +1819,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -2686,7 +1949,6 @@
           "enum": [
             "planning",
             "selecting",
-            "building",
             "awaiting_client",
             "active",
             "completed",
@@ -2718,6 +1980,20 @@
           },
           "title": "Outcome Event Ids",
           "type": "array"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scene Id"
         }
       },
       "required": [
@@ -2736,7 +2012,8 @@
         "selection",
         "status",
         "superseded_reason",
-        "outcome_event_ids"
+        "outcome_event_ids",
+        "scene_id"
       ],
       "title": "GenerationRecord",
       "type": "object"
@@ -2745,7 +2022,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -2808,7 +2085,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -2820,7 +2097,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "generation.rejected",
@@ -2840,7 +2117,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -2851,7 +2128,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -2914,7 +2191,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -2926,7 +2203,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "generation.started",
@@ -2946,7 +2223,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -2981,7 +2258,6 @@
           "enum": [
             "planning",
             "selecting",
-            "building",
             "awaiting_client",
             "active",
             "completed",
@@ -3020,7 +2296,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -3083,7 +2359,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -3095,7 +2371,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "generation.superseded",
@@ -3115,7 +2391,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -3196,27 +2472,14 @@
           "type": "string"
         },
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
-        "builder_status": {
-          "anyOf": [
-            {
-              "enum": [
-                "idle",
-                "busy",
-                "unknown",
-                "unavailable"
-              ],
-              "type": "string"
-            },
-            {
-              "const": "not_configured",
-              "type": "string"
-            }
-          ],
-          "title": "Builder Status"
+        "renderer": {
+          "const": "threejs",
+          "title": "Renderer",
+          "type": "string"
         },
         "demo_tools_enabled": {
           "title": "Demo Tools Enabled",
@@ -3234,7 +2497,7 @@
       "required": [
         "status",
         "contract_version",
-        "builder_status",
+        "renderer",
         "demo_tools_enabled",
         "director_status"
       ],
@@ -3504,290 +2767,6 @@
       "title": "InterventionRequest",
       "type": "object"
     },
-    "JobError": {
-      "additionalProperties": false,
-      "properties": {
-        "code": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Code",
-          "type": "string"
-        },
-        "message": {
-          "maxLength": 1000,
-          "minLength": 1,
-          "title": "Message",
-          "type": "string"
-        }
-      },
-      "required": [
-        "code",
-        "message"
-      ],
-      "title": "JobError",
-      "type": "object"
-    },
-    "JobRecord": {
-      "additionalProperties": false,
-      "properties": {
-        "job_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Job Id",
-          "type": "string"
-        },
-        "generation_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Generation Id",
-          "type": "string"
-        },
-        "candidate_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Candidate Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "running",
-            "awaiting_client",
-            "active",
-            "failed",
-            "superseded"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "stage": {
-          "enum": [
-            "queued",
-            "modeling",
-            "exporting",
-            "checking",
-            "loading",
-            "complete"
-          ],
-          "title": "Stage",
-          "type": "string"
-        },
-        "started_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Started At"
-        },
-        "updated_at": {
-          "format": "date-time",
-          "title": "Updated At",
-          "type": "string"
-        },
-        "manifest": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/AssetManifest"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "error": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/JobError"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "worker_state": {
-          "enum": [
-            "idle",
-            "busy",
-            "unknown",
-            "unavailable"
-          ],
-          "title": "Worker State",
-          "type": "string"
-        }
-      },
-      "required": [
-        "job_id",
-        "generation_id",
-        "candidate_id",
-        "status",
-        "stage",
-        "started_at",
-        "updated_at",
-        "manifest",
-        "error",
-        "worker_state"
-      ],
-      "title": "JobRecord",
-      "type": "object"
-    },
-    "JobUpdatedEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "contract_version": {
-          "const": 2,
-          "title": "Contract Version",
-          "type": "integer"
-        },
-        "event_id": {
-          "maximum": 9007199254740991,
-          "minimum": 1,
-          "title": "Event Id",
-          "type": "integer"
-        },
-        "session_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Session Id",
-          "type": "string"
-        },
-        "branch_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Branch Id",
-          "type": "string"
-        },
-        "revision": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "title": "Revision",
-          "type": "integer"
-        },
-        "timestamp": {
-          "format": "date-time",
-          "title": "Timestamp",
-          "type": "string"
-        },
-        "command_id": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Command Id"
-        },
-        "generation_id": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Generation Id"
-        },
-        "job_id": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Job Id"
-        },
-        "type": {
-          "const": "job.updated",
-          "title": "Type",
-          "type": "string"
-        },
-        "payload": {
-          "$ref": "#/$defs/JobUpdatedPayload"
-        }
-      },
-      "required": [
-        "contract_version",
-        "event_id",
-        "session_id",
-        "branch_id",
-        "revision",
-        "timestamp",
-        "command_id",
-        "generation_id",
-        "job_id",
-        "type",
-        "payload"
-      ],
-      "title": "JobUpdatedEvent",
-      "type": "object"
-    },
-    "JobUpdatedPayload": {
-      "additionalProperties": false,
-      "properties": {
-        "job_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Job Id",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "queued",
-            "running",
-            "awaiting_client",
-            "active",
-            "failed",
-            "superseded"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "stage": {
-          "enum": [
-            "queued",
-            "modeling",
-            "exporting",
-            "checking",
-            "loading",
-            "complete"
-          ],
-          "title": "Stage",
-          "type": "string"
-        }
-      },
-      "required": [
-        "job_id",
-        "status",
-        "stage"
-      ],
-      "title": "JobUpdatedPayload",
-      "type": "object"
-    },
     "Milestone": {
       "additionalProperties": false,
       "description": "A committed, deduplicated gameplay milestone. IDs are stable per session (one-shot),\nso re-detection of the same milestone is a no-op. Sources are earlier persisted event IDs.",
@@ -3837,7 +2816,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -3900,7 +2879,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -3912,7 +2891,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "milestone.recorded",
@@ -3932,7 +2911,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -4188,7 +3167,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -4251,7 +3230,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -4263,7 +3242,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "objective.completed",
@@ -4283,7 +3262,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -4369,7 +3348,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -4432,7 +3411,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -4444,7 +3423,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "outcome.committed",
@@ -4464,7 +3443,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -5096,7 +4075,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -5159,7 +4138,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -5171,7 +4150,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "scene.activated",
@@ -5191,7 +4170,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -5208,7 +4187,7 @@
           "title": "Generation Id",
           "type": "string"
         },
-        "asset_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -5220,21 +4199,85 @@
               "type": "null"
             }
           ],
-          "title": "Asset Id"
+          "title": "Scene Id"
         }
       },
       "required": [
         "generation_id",
-        "asset_id"
+        "scene_id"
       ],
       "title": "SceneActivatedPayload",
       "type": "object"
     },
-    "SelectionCompletedEvent": {
+    "SceneClientResult": {
+      "additionalProperties": false,
+      "description": "Browser readiness for one prepared scene. `ready` is rendering evidence only: activation still\nrequires the server's identity and legality recheck. Idempotent by command_id.",
+      "properties": {
+        "command_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "client_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Client Id",
+          "type": "string"
+        },
+        "generation_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "UNSUPPORTED_TEMPLATE",
+                "UNSUPPORTED_TEMPLATE_VERSION",
+                "INVALID_RECIPE",
+                "BUDGET_EXCEEDED",
+                "WEBGL_UNAVAILABLE",
+                "WEBGL_CONTEXT_LOST",
+                "RENDER_FAILED"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error Code"
+        }
+      },
+      "required": [
+        "command_id",
+        "client_id",
+        "generation_id",
+        "status",
+        "error_code"
+      ],
+      "title": "SceneClientResult",
+      "type": "object"
+    },
+    "SceneFailedEvent": {
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -5297,7 +4340,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -5309,7 +4352,472 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
+        },
+        "type": {
+          "const": "scene.failed",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/SceneFailedPayload"
+        }
+      },
+      "required": [
+        "contract_version",
+        "event_id",
+        "session_id",
+        "branch_id",
+        "revision",
+        "timestamp",
+        "command_id",
+        "generation_id",
+        "scene_id",
+        "type",
+        "payload"
+      ],
+      "title": "SceneFailedEvent",
+      "type": "object"
+    },
+    "SceneFailedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "generation_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "code": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "generation_id",
+        "scene_id",
+        "code"
+      ],
+      "title": "SceneFailedPayload",
+      "type": "object"
+    },
+    "ScenePreparedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": 3,
+          "title": "Contract Version",
+          "type": "integer"
+        },
+        "event_id": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Event Id",
+          "type": "integer"
+        },
+        "session_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "command_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command Id"
+        },
+        "generation_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Generation Id"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scene Id"
+        },
+        "type": {
+          "const": "scene.prepared",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ScenePreparedPayload"
+        }
+      },
+      "required": [
+        "contract_version",
+        "event_id",
+        "session_id",
+        "branch_id",
+        "revision",
+        "timestamp",
+        "command_id",
+        "generation_id",
+        "scene_id",
+        "type",
+        "payload"
+      ],
+      "title": "ScenePreparedEvent",
+      "type": "object"
+    },
+    "ScenePreparedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "generation_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Scene Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "generation_id",
+        "scene_id"
+      ],
+      "title": "ScenePreparedPayload",
+      "type": "object"
+    },
+    "SceneRecipe": {
+      "additionalProperties": false,
+      "description": "Immutable, server-generated recipe for one selected candidate's new content. Every value is\ncopied from a validated candidate; the renderer dispatches on (spec.template, spec.template_version).",
+      "properties": {
+        "scene_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "generation_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "candidate_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "source_revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Revision",
+          "type": "integer"
+        },
+        "entity_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "spec": {
+          "$ref": "#/$defs/SceneSpec"
+        }
+      },
+      "required": [
+        "scene_id",
+        "generation_id",
+        "candidate_id",
+        "branch_id",
+        "source_revision",
+        "entity_id",
+        "spec"
+      ],
+      "title": "SceneRecipe",
+      "type": "object"
+    },
+    "SceneRecord": {
+      "additionalProperties": false,
+      "description": "A stored recipe and its mutable preparation status. The recipe never changes once stored.",
+      "properties": {
+        "recipe": {
+          "$ref": "#/$defs/SceneRecipe"
+        },
+        "status": {
+          "enum": [
+            "awaiting_client",
+            "active",
+            "failed",
+            "superseded"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error Code"
+        }
+      },
+      "required": [
+        "recipe",
+        "status",
+        "error_code"
+      ],
+      "title": "SceneRecord",
+      "type": "object"
+    },
+    "SceneSpec": {
+      "additionalProperties": false,
+      "description": "Bounded input for one trusted, versioned Three.js template (metres, Y-up, bridge span along X,\nunit scale). Position, yaw and entity ID come from the candidate's validated entity; materials\ncome from the authored palette. No URLs, colours, code or mesh data are accepted.",
+      "properties": {
+        "template": {
+          "enum": [
+            "bridge",
+            "bell"
+          ],
+          "title": "Template",
+          "type": "string"
+        },
+        "template_version": {
+          "const": 1,
+          "title": "Template Version",
+          "type": "integer"
+        },
+        "dimensions_m": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maximum": 12,
+              "minimum": 0.1,
+              "type": "number"
+            },
+            {
+              "maximum": 12,
+              "minimum": 0.1,
+              "type": "number"
+            },
+            {
+              "maximum": 12,
+              "minimum": 0.1,
+              "type": "number"
+            }
+          ],
+          "title": "Dimensions M",
+          "type": "array"
+        },
+        "detail": {
+          "enum": [
+            "none",
+            "railings"
+          ],
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "template",
+        "template_version",
+        "dimensions_m",
+        "detail"
+      ],
+      "title": "SceneSpec",
+      "type": "object"
+    },
+    "SceneSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "scene_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "generation_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "awaiting_client",
+            "active",
+            "failed",
+            "superseded"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scene_id",
+        "generation_id",
+        "status"
+      ],
+      "title": "SceneSummary",
+      "type": "object"
+    },
+    "SelectionCompletedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": 3,
+          "title": "Contract Version",
+          "type": "integer"
+        },
+        "event_id": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Event Id",
+          "type": "integer"
+        },
+        "session_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "command_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command Id"
+        },
+        "generation_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Generation Id"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scene Id"
         },
         "type": {
           "const": "selection.completed",
@@ -5329,7 +4837,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -5375,10 +4883,10 @@
           "title": "Preference Match",
           "type": "integer"
         },
-        "build_units": {
+        "preparation_units": {
           "maximum": 9007199254740991,
           "minimum": 0,
-          "title": "Build Units",
+          "title": "Preparation Units",
           "type": "integer"
         }
       },
@@ -5386,7 +4894,7 @@
         "candidate_id",
         "goal_match",
         "preference_match",
-        "build_units"
+        "preparation_units"
       ],
       "title": "SelectionRanking",
       "type": "object"
@@ -5568,7 +5076,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -5631,7 +5139,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -5643,7 +5151,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "system.error",
@@ -5651,7 +5159,7 @@
           "type": "string"
         },
         "payload": {
-          "$ref": "#/$defs/JobError"
+          "$ref": "#/$defs/SystemErrorPayload"
         }
       },
       "required": [
@@ -5663,11 +5171,35 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
       "title": "SystemErrorEvent",
+      "type": "object"
+    },
+    "SystemErrorPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "SystemErrorPayload",
       "type": "object"
     },
     "ToggleInteraction": {
@@ -5722,44 +5254,6 @@
       "title": "ToggleParameters",
       "type": "object"
     },
-    "Transform": {
-      "additionalProperties": false,
-      "properties": {
-        "position": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ],
-          "title": "Position",
-          "type": "array"
-        },
-        "yaw": {
-          "title": "Yaw",
-          "type": "number"
-        },
-        "scale": {
-          "const": 1,
-          "title": "Scale",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "position",
-        "yaw",
-        "scale"
-      ],
-      "title": "Transform",
-      "type": "object"
-    },
     "ValidationCheck": {
       "additionalProperties": false,
       "properties": {
@@ -5793,7 +5287,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -5856,7 +5350,7 @@
           ],
           "title": "Generation Id"
         },
-        "job_id": {
+        "scene_id": {
           "anyOf": [
             {
               "maxLength": 100,
@@ -5868,7 +5362,7 @@
               "type": "null"
             }
           ],
-          "title": "Job Id"
+          "title": "Scene Id"
         },
         "type": {
           "const": "world.changed",
@@ -5888,7 +5382,7 @@
         "timestamp",
         "command_id",
         "generation_id",
-        "job_id",
+        "scene_id",
         "type",
         "payload"
       ],
@@ -5940,7 +5434,7 @@
       "description": "`revision` counts committed world changes; motion does not bump it. `movement_seq` counts\nchanges to the movement plan. `last_input_seq` is the highest accepted input sequence, so a\nreloaded client can continue above it. `simulated_at` is the server time the state was integrated to.",
       "properties": {
         "contract_version": {
-          "const": 2,
+          "const": 3,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -6063,11 +5557,12 @@
             }
           ]
         },
-        "jobs": {
+        "scene_summaries": {
           "items": {
-            "$ref": "#/$defs/JobRecord"
+            "$ref": "#/$defs/SceneSummary"
           },
-          "title": "Jobs",
+          "maxItems": 64,
+          "title": "Scene Summaries",
           "type": "array"
         },
         "generation_summaries": {
@@ -6122,7 +5617,7 @@
         "facts",
         "evidence",
         "active_objective",
-        "jobs",
+        "scene_summaries",
         "generation_summaries",
         "navigation",
         "movement"
@@ -6166,7 +5661,6 @@
     "EngineEvent": {
       "discriminator": {
         "mapping": {
-          "asset.ready": "#/$defs/AssetReadyEvent",
           "candidates.proposed": "#/$defs/CandidatesProposedEvent",
           "command.committed": "#/$defs/CommandCommittedEvent",
           "command.rejected": "#/$defs/CommandRejectedEvent",
@@ -6175,11 +5669,12 @@
           "generation.rejected": "#/$defs/GenerationRejectedEvent",
           "generation.started": "#/$defs/GenerationStartedEvent",
           "generation.superseded": "#/$defs/GenerationSupersededEvent",
-          "job.updated": "#/$defs/JobUpdatedEvent",
           "milestone.recorded": "#/$defs/MilestoneRecordedEvent",
           "objective.completed": "#/$defs/ObjectiveCompletedEvent",
           "outcome.committed": "#/$defs/OutcomeCommittedEvent",
           "scene.activated": "#/$defs/SceneActivatedEvent",
+          "scene.failed": "#/$defs/SceneFailedEvent",
+          "scene.prepared": "#/$defs/ScenePreparedEvent",
           "selection.completed": "#/$defs/SelectionCompletedEvent",
           "system.error": "#/$defs/SystemErrorEvent",
           "world.changed": "#/$defs/WorldChangedEvent"
@@ -6206,10 +5701,10 @@
           "$ref": "#/$defs/GenerationRejectedEvent"
         },
         {
-          "$ref": "#/$defs/JobUpdatedEvent"
+          "$ref": "#/$defs/ScenePreparedEvent"
         },
         {
-          "$ref": "#/$defs/AssetReadyEvent"
+          "$ref": "#/$defs/SceneFailedEvent"
         },
         {
           "$ref": "#/$defs/SceneActivatedEvent"
@@ -6308,5 +5803,5 @@
       ]
     }
   },
-  "title": "Darwin Engine contracts v2"
+  "title": "Darwin Engine contracts v3"
 }

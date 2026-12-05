@@ -195,12 +195,12 @@ def test_initial_state_matches_authored_scenario():
 
 def test_snapshot_projection():
     state = initial_state('session_1', 'branch_1', NOW)
-    snapshot = to_snapshot(state, last_event_id=0, jobs=[], generation_summaries=[])
-    assert isinstance(snapshot, WorldSnapshot) and snapshot.contract_version == 2
+    snapshot = to_snapshot(state, last_event_id=0, scene_summaries=[], generation_summaries=[])
+    assert isinstance(snapshot, WorldSnapshot) and snapshot.contract_version == 3
     assert snapshot.player.cell == (4, 2) and snapshot.player.region_id == 'courtyard'
     assert snapshot.simulated_at == NOW and snapshot.scenario_id == 'ruin_v1'
     WorldSnapshot.model_validate_json(snapshot.model_dump_json())
     moved = state.model_copy(update={'player_position': (11.5, 2.0, 12.5)})
-    assert to_snapshot(moved, last_event_id=3, jobs=[], generation_summaries=[]).player.region_id == 'seal_terrace'
+    assert to_snapshot(moved, last_event_id=3, scene_summaries=[], generation_summaries=[]).player.region_id == 'seal_terrace'
     with pytest.raises(ValueError):
-        to_snapshot(state.model_copy(update={'player_position': (3.5, 0.0, 8.0)}), last_event_id=0, jobs=[], generation_summaries=[])
+        to_snapshot(state.model_copy(update={'player_position': (3.5, 0.0, 8.0)}), last_event_id=0, scene_summaries=[], generation_summaries=[])
