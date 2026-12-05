@@ -37,7 +37,7 @@ export function WorldPreview() {
     </div>
     <div className="world-footer"><p>{snapshot?.active_objective?.description ?? 'Prepared encounter; no active objective.'}</p>
       <p className="muted">Player [{snapshot?.player.position.join(', ')}] · {snapshot?.player.region_id} · inventory: {snapshot?.player.inventory.join(', ') || 'empty'}</p>
-      <p className="muted">Prepared primitives · movement, interactions and GLB loading are Member 1’s next tasks.</p>
+      <p className="muted">Prepared world preview. Live controls and generated scenes are not connected yet.</p>
     </div>
   </section>;
 }
