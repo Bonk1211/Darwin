@@ -12,6 +12,7 @@ const configuredMode = import.meta.env.VITE_DATA_MODE ?? 'mock';
 type Connection = 'mock' | 'local' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
 
 interface Runtime {
+  mockScenes?: FixtureBundle['scenes'];
   dataMode: DataMode;
   local: LocalRuntime | null;
   snapshot: WorldSnapshot | null;
@@ -250,7 +251,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
       // The initial replay fills the monitor; the loaded snapshot already includes these events.
       if (event.event_id <= historyThrough) return;
       // Latest identity comes from the snapshot, not a late historical event.
-      if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'job.updated', 'asset.ready', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
+      if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'scene.prepared', 'scene.failed', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
       if (event.type === 'system.error' || event.type === 'command.rejected') setError(event.payload.message);
     }
     function onOffline() {
@@ -345,7 +346,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
   const expectedGenerationId = selectedGenerationId ?? snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   const candidateRecord = selectedGenerationId ? inspected : generation;
   const visibleGeneration = candidateRecord?.generation_id === expectedGenerationId && candidateRecord?.branch_id === snapshot?.branch_id ? candidateRecord : null;
-  return <RuntimeContext.Provider value={{ dataMode, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, latestGeneration: generation, events, health, connection, error: inspectionError ?? error,
+  return <RuntimeContext.Provider value={{ dataMode, mockScenes: fixtureMode ? fixture.scenes : undefined, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, latestGeneration: generation, events, health, connection, error: inspectionError ?? error,
     selectedGenerationId, selectGeneration, refreshSnapshot, historyUnavailable, historicalGenerations,
     isMock: dataMode !== 'live' || health?.status === 'mock', sendCommand }}>{children}</RuntimeContext.Provider>;
 }

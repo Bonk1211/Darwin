@@ -4,7 +4,7 @@ export function judgeAction(snapshot: WorldSnapshot | null, generation: Generati
   if (!snapshot || !generation || generation.branch_id !== snapshot.branch_id) {
     return { replay: false, available: false };
   }
-  const pending = ['selecting', 'building', 'awaiting_client'].includes(generation.status);
+  const pending = ['selecting', 'awaiting_client'].includes(generation.status);
   const historical = generation.generation_id !== snapshot.generation_summaries.at(-1)?.generation_id;
   const replay = historical || (!pending && generation.status !== 'planning');
   return {

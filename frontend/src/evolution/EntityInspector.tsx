@@ -24,7 +24,6 @@ export function EntityInspector() {
       <div><dt>Template</dt><dd>{entity.template}</dd></div>
       <div><dt>Status</dt><dd>{entity.status}</dd></div>
       <div><dt>Position (metres)</dt><dd>{entity.position.join(', ')}</dd></div>
-      <div><dt>Asset</dt><dd>{entity.asset_id ?? 'Prepared / no asset reference'}</dd></div>
       <div><dt>Interactions</dt><dd>{entity.interactions.map(i => `${i.type} (${i.interaction_id})`).join(', ') || 'None'}</dd></div>
     </dl>}
   </details>;

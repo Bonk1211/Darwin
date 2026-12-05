@@ -5,7 +5,7 @@ import { useDisclosurePreferences } from './preferences';
 import { MonitorTools, RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
-import { collectEvolutionEvidence } from './evidence';
+import { collectEvolutionEvidence, generationFailure } from './evidence';
 import { RouteComparison } from './RouteComparison';
 
 const factLabels: Record<FactKey, string> = {
@@ -62,6 +62,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
   if (dataMode === 'local') return local ? <LocalMonitor runtime={local} /> : null;
   const generation = currentGeneration?.branch_id === snapshot?.branch_id ? currentGeneration : null;
   const { observations, statedGoals, commands, consequences } = collectEvolutionEvidence(snapshot, generation, events);
+  const failure = generationFailure(snapshot, generation, events);
   const selection = generation?.selection;
   const selectedCandidate = generation?.candidates.find((candidate) => candidate.candidate_id === selection?.selected_candidate_id);
   const facts = generation?.inherited_facts ?? snapshot?.facts ?? {};
@@ -73,6 +74,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
           {generation.generation_id} · {generation.status.replaceAll('_', ' ')}
         </p>}
         {generation?.status === 'superseded' && <p className="notice">This generation is obsolete. Its selected plan is historical and must not activate.</p>}
+        {failure && <p className="error" role="alert">{failure.message}{failure.eventId !== null && <small className="monitor-reference">Recorded event #{failure.eventId}</small>}</p>}
         {selection ? <>
           <h4>{selectedCandidate?.title ?? selection.selected_candidate_id}</h4>
           {selectedCandidate && <p>{selectedCandidate.objective.description}</p>}
@@ -175,7 +177,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
           <p className="monitor-reference">{selected ? 'Selected' : validation?.eligible === false ? 'Ineligible' : 'Alternative'}</p>
           <p>{candidate.objective.description}</p>
           <p className="muted">Mechanisms: {candidate.mechanic_tags.join(", ")}</p>
-          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Recorded factors: goal {r.goal_match}, preference {r.preference_match}, build units {r.build_units}</p>)}
+          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Recorded factors: goal {r.goal_match}, preference {r.preference_match}, preparation units {r.preparation_units} (estimate, not measured time)</p>)}
           <p className="muted">Proposed content. Selection alone does not activate these changes.</p>
           <details data-disclosure-key={`candidate-${candidate.candidate_id}`}>
             <summary>Proposed gameplay changes</summary>

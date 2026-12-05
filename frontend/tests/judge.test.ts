@@ -17,7 +17,7 @@ test('committed encounters use a recorded pre-selection replay instead of in-pla
 });
 
 test('only selected pending work can be intervened on and historical work always replays', () => {
-  for (const status of ['selecting', 'building', 'awaiting_client'] as const) {
+  for (const status of ['selecting', 'awaiting_client'] as const) {
     const generation: GenerationRecord = { ...latest, status };
     assert.deepEqual(judgeAction(snapshot, generation), { replay: false, available: true });
     assert.deepEqual(judgeAction(snapshot, { ...generation, selection: null }), { replay: false, available: false });

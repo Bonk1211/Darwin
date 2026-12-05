@@ -1,4 +1,4 @@
-"""Darwin Engine HTTP API (contract v2): durable sessions, deterministic commands, SSE.
+"""Darwin Engine HTTP API (contract v3): durable sessions, deterministic commands, scene recipes, SSE.
 
 Architecture (single worker, one process):
 
@@ -12,34 +12,34 @@ Architecture (single worker, one process):
   would have. Tests use `FakeClock` (timers never fire) and call `await runtime.tick()`.
 * SSE: subscribe to the broker first, then replay persisted events after the cursor, then stream
   live events, dropping any event ID already sent (no gap, no duplicate).
-* Phase 4: `app.engine.Engine` is registered as a commit listener (`CommitInfo`) and owns
-  orchestration (Director, Darwin selection, the single build queue, activation, judge tools).
-  `create_app(director=..., builder=..., autorun=...)` injects the Director provider and the build
-  adapter; `autorun=False` (tests) defers background work until `await app.state.engine.drain()`.
+* `app.engine.Engine` is registered as a commit listener (`CommitInfo`) and owns orchestration
+  (Director, Darwin selection, scene recipe preparation, browser readiness, activation, judge tools).
+  `create_app(director=..., autorun=...)` injects the Director provider; `autorun=False` (tests)
+  defers background work until `await app.state.engine.drain()`.
+* Contract v3: there is no builder, job queue, asset registry or file serving. Scenes are immutable
+  recipes rendered by trusted Three.js templates in the browser (health reports renderer "threejs").
 """
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import logging
-import re
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException
 
 from app import rules
 from app.clock import Clock, SystemClock
 from app.config import Settings
 from app.contracts import (
-    ClientAssetResult,
+    CONTRACT_VERSION,
     Command,
     CommandReceipt,
     CommandRejection,
@@ -49,11 +49,11 @@ from app.contracts import (
     GenerationRecord,
     HealthResponse,
     InterventionRequest,
-    JobError,
-    JobRecord,
     ReplayRequest,
     ReplayResponse,
     SayCommand,
+    SceneClientResult,
+    SceneRecord,
     SetGoalCommand,
     WorldSnapshot,
 )
@@ -67,8 +67,6 @@ from app.store import (
 
 logger = logging.getLogger(__name__)
 
-ASSET_ID = re.compile(r'^[A-Za-z0-9_-]{1,100}$')
-ASSET_MEDIA = {'glb': 'model/gltf-binary', 'mp3': 'audio/mpeg'}
 MAX_CATCH_UP_COMMITS = 10_000
 BACKLOG_PAGE = 500
 
@@ -109,7 +107,7 @@ class CommitInfo:
 
 CommitListener = Callable[[CommitInfo], Awaitable[None]]
 """Listeners run sequentially on the event loop, outside the session lock (so they may commit via
-the runtime), after the HTTP-visible work is done. Keep them quick: spawn a task for model/builder
+the runtime), after the HTTP-visible work is done. Keep them quick: spawn a task for model
 work. Exceptions are logged and swallowed; they never undo a commit."""
 
 
@@ -220,14 +218,12 @@ class EngineRuntime:
     # -------------------------------------------------- lifecycle
 
     async def start(self, store: Store) -> None:
-        """Startup recovery: sessions reload from SQLite, unfinished jobs are failed as INTERRUPTED
-        (never silently completed), and settle timers are re-armed."""
+        """Startup recovery: sessions reload from SQLite and settle timers are re-armed. Stored scene
+        recipes (awaiting_client and active) are kept unchanged; the engine fails interrupted planning."""
         self.store = store
         for session_id in store.session_ids():
             async with self.lock(session_id):
-                infos = self._fail_interrupted_jobs(session_id)
                 self._reschedule(session_id)
-            await self._notify(infos)
 
     async def stop(self) -> None:
         timers = list(self._timers.values())
@@ -241,24 +237,6 @@ class EngineRuntime:
             except BaseException:  # noqa: BLE001 - cancelled or already logged
                 pass
         self.broker.close_all()
-
-    def _fail_interrupted_jobs(self, session_id: str) -> list[CommitInfo]:
-        jobs = self.store.list_jobs(session_id, ('queued', 'running'))
-        if not jobs:
-            return []
-        now = self.clock.now()
-        failed, drafts = [], []
-        for job in jobs:
-            failed.append(job.model_copy(update={
-                'status': 'failed', 'updated_at': now,
-                'error': JobError(code='INTERRUPTED', message='The server restarted before this job finished; it was not completed.'),
-                # A running build may have left the worker mid-operation: report unknown instead of guessing.
-                'worker_state': 'unknown' if job.status == 'running' else job.worker_state,
-            }))
-            drafts.append(EventDraft('job.updated', {'job_id': job.job_id, 'status': 'failed', 'stage': job.stage},
-                                     job_id=job.job_id, generation_id=job.generation_id))
-        state = self.store.load_state(session_id)
-        return [self.commit(session_id, state, None, drafts, reason='recovery', now=now, jobs=failed)]
 
     # -------------------------------------------------- helpers
 
@@ -274,12 +252,14 @@ class EngineRuntime:
 
     def commit(self, session_id: str, before: WorldState, new_state: WorldState | Callable[[int], WorldState] | None,
                drafts: list[EventDraft], *, reason: str, now: datetime, command=None, body_hash: str | None = None,
-               receipt: CommandReceipt | None = None, jobs=(), generations=(), kv=()) -> CommitInfo:
+               receipt: CommandReceipt | None = None, generations=(), scenes=(), scene_results=(), kv=()) -> CommitInfo:
         """The single world commit path. The caller must hold `self.lock(session_id)`.
-        Persists (state, events, milestones, receipt, jobs, generations, engine kv) atomically, then broadcasts."""
+        Persists (state, events, milestones, receipt, generations, scenes, scene readiness, engine kv)
+        atomically, then broadcasts."""
         record = (command.command_id, body_hash, receipt) if command is not None and receipt is not None else None
         result = self.store.commit(session_id, before.revision, new_state, drafts, timestamp=now, command=record,
-                                   jobs=list(jobs), generations=list(generations), kv=list(kv))
+                                   generations=list(generations), scenes=list(scenes), scene_results=list(scene_results),
+                                   kv=list(kv))
         self.broker.publish(session_id, result.events)  # persisted first, then broadcast
         state = new_state if isinstance(new_state, WorldState) else self.store.load_state(session_id)
         return CommitInfo(session_id, reason, result.events, result.milestone_ids, state, command, receipt)
@@ -398,19 +378,20 @@ class EngineRuntime:
         return await self.snapshot(session_id)
 
     async def snapshot(self, session_id: str) -> WorldSnapshot:
-        """Commit anything due, then read state + cursor + jobs + generations in one transaction."""
+        """Commit anything due, then read state + cursor + scene/generation summaries in one transaction."""
         self.require_session(session_id)
         now = self.clock.now()
         async with self.lock(session_id):
             infos = self._catch_up(session_id, now)
             self._reschedule(session_id)
-            read = self.store.snapshot_with_cursor(session_id, max_jobs=self.settings.max_snapshot_jobs)
+            read = self.store.snapshot_with_cursor(session_id, max_scenes=self.settings.max_snapshot_scenes)
         await self._notify(infos)
         state = read.state
         view = rules.advance(state, now)  # presentation: integrate motion to now (nothing is due yet)
         if not view.world_changed and not view.outcomes:
             state = view.state
-        return to_snapshot(state, last_event_id=read.last_event_id, jobs=read.jobs, generation_summaries=read.generation_summaries)
+        return to_snapshot(state, last_event_id=read.last_event_id, scene_summaries=read.scene_summaries,
+                           generation_summaries=read.generation_summaries)
 
     # -------------------------------------------------- commands
 
@@ -445,7 +426,7 @@ class EngineRuntime:
             lead = [committed(cmd.command_id)] if (result.outcomes or result.world_changed) else []
         else:
             lead = [rejected(cmd.command_id, result.rejection)]
-        receipt = CommandReceipt(command_id=cmd.command_id, status='accepted' if result.accepted else 'rejected', job_id=None,
+        receipt = CommandReceipt(command_id=cmd.command_id, status='accepted' if result.accepted else 'rejected', scene_id=None,
                                  revision=new.revision, movement_seq=new.movement_seq, movement=new.movement,
                                  rejection=None if result.accepted else result.rejection)
         return self.commit(session_id, state, new, rule_event_drafts(result, cmd.command_id, lead), reason='command', now=now,
@@ -456,7 +437,7 @@ class EngineRuntime:
             api_error(409, 'STALE_REVISION', 'Refresh the world snapshot.', retryable=True, current_revision=state.revision)
 
         def receipt_for(s: WorldState, rejection: CommandRejection | None = None) -> CommandReceipt:
-            return CommandReceipt(command_id=cmd.command_id, status='rejected' if rejection else 'accepted', job_id=None,
+            return CommandReceipt(command_id=cmd.command_id, status='rejected' if rejection else 'accepted', scene_id=None,
                                   revision=s.revision, movement_seq=s.movement_seq, movement=s.movement, rejection=rejection)
 
         if isinstance(cmd, SayCommand):
@@ -482,7 +463,7 @@ class EngineRuntime:
             return WorldState.model_validate(data)
 
         drafts = [committed(cmd.command_id), EventDraft('world.changed', {'revision': new_revision}, command_id=cmd.command_id)]
-        receipt = CommandReceipt(command_id=cmd.command_id, status='accepted', job_id=None, revision=new_revision,
+        receipt = CommandReceipt(command_id=cmd.command_id, status='accepted', scene_id=None, revision=new_revision,
                                  movement_seq=state.movement_seq, movement=state.movement, rejection=None)
         return self.commit(session_id, state, with_goal, drafts, reason='command', now=now, command=cmd, body_hash=body_hash,
                            receipt=receipt)
@@ -529,20 +510,14 @@ class EngineRuntime:
 # ---------------------------------------------------------------------- app
 
 def create_app(*, clock: Clock | None = None, settings: Settings | None = None, director: DirectorProvider | None = None,
-               builder: Callable | None = None, autorun: bool = True,
-               id_factory: Callable[[str], str] = default_ids) -> FastAPI:
-    """`director`: defaults to OpenAIDirector.from_env(). `builder`: an async
-    `build_asset(request, emit_progress) -> BuildResult`; defaults to Member 3's adapter, reported
-    as `not_configured` in health while that default is used. `autorun=False` defers engine/build work
-    until `await app.state.engine.drain()` (deterministic tests)."""
-    from builder import build_asset as default_builder
-
+               autorun: bool = True, id_factory: Callable[[str], str] = default_ids) -> FastAPI:
+    """`director`: defaults to OpenAIDirector.from_env(). `autorun=False` defers engine work until
+    `await app.state.engine.drain()` (deterministic tests)."""
     settings = settings or Settings.from_env()
     clock = clock or SystemClock()
     director = director or OpenAIDirector.from_env()
     runtime = EngineRuntime(settings=settings, clock=clock, id_factory=id_factory)
-    engine = Engine(runtime, director=director, builder=builder or default_builder, settings=settings, autorun=autorun,
-                    builder_configured=builder is not None and builder is not default_builder)
+    engine = Engine(runtime, director=director, settings=settings, autorun=autorun)
     runtime.commit_listeners.append(engine.on_commit)
 
     @asynccontextmanager
@@ -560,8 +535,9 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
 
     app = FastAPI(
         title='Darwin Engine API',
-        version='2.0.0',
-        description='Authoritative Darwin Engine backend (contract v2 draft): durable sessions, deterministic commands and SSE.',
+        version='3.0.0',
+        description='Authoritative Darwin Engine backend (contract v3): durable sessions, deterministic commands, '
+                    'Three.js scene recipes and SSE.',
         # Python versions use different default reason phrases for HTTP 422.
         responses={code: {'model': ErrorResponse} for code in (403, 404, 409, 429, 503)}
         | {422: {'model': ErrorResponse, 'description': 'Request validation failed.'}},
@@ -573,7 +549,6 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     app.state.demo_tools_enabled = settings.demo_tools_enabled
     app.state.engine_runtime = runtime
     app.state.engine = engine
-    app.state.builder_queue = engine.queue
     app.state.commit_listeners = runtime.commit_listeners  # the engine is registered first
 
     @app.exception_handler(HTTPException)
@@ -586,7 +561,7 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _exc: RequestValidationError):
         # Do not echo raw request bodies, which may contain private player input.
-        return JSONResponse({'error': {'code': 'INVALID_REQUEST', 'message': 'Request does not match contract v2.', 'retryable': False}}, status_code=422)
+        return JSONResponse({'error': {'code': 'INVALID_REQUEST', 'message': f'Request does not match contract v{CONTRACT_VERSION}.', 'retryable': False}}, status_code=422)
 
     @app.exception_handler(SessionNotFound)
     async def missing_session(_request: Request, _exc: SessionNotFound):
@@ -612,11 +587,10 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     @app.get('/api/v1/health', response_model=HealthResponse)
     async def health():
         # A scripted/fake Director is labelled `mock`; status never claims a provider is reachable.
+        # Scenes render in the browser through trusted Three.js templates: no builder dependency.
         raw = director.status() if hasattr(director, 'status') else 'not_configured'
         fake = raw not in ('configured', 'not_configured')
-        builder_status = engine.builder_status
-        status = 'degraded' if builder_status == 'unknown' else ('mock' if fake else 'ok')
-        return {'status': status, 'contract_version': 2, 'builder_status': builder_status,
+        return {'status': 'mock' if fake else 'ok', 'contract_version': CONTRACT_VERSION, 'renderer': 'threejs',
                 'demo_tools_enabled': app.state.demo_tools_enabled, 'director_status': 'configured' if fake else raw}
 
     @app.post('/api/v1/sessions', response_model=WorldSnapshot, status_code=201)
@@ -639,22 +613,21 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
             api_error(404, 'GENERATION_NOT_FOUND', 'Unknown generation ID.')
         return record
 
-    @app.get('/api/v1/sessions/{session_id}/jobs/{job_id}', response_model=JobRecord)
-    async def job(session_id: str, job_id: str):
+    @app.get('/api/v1/sessions/{session_id}/scenes/{scene_id}', response_model=SceneRecord)
+    async def scene(session_id: str, scene_id: str):
+        """The immutable scene recipe and its preparation status (awaiting_client/active/failed/superseded)."""
         runtime.require_session(session_id)
-        record = runtime.store.get_job(session_id, job_id)
+        record = runtime.store.get_scene(session_id, scene_id)
         if record is None:
-            api_error(404, 'JOB_NOT_FOUND', 'Unknown job ID.')
+            api_error(404, 'SCENE_NOT_FOUND', 'Unknown scene ID.')
         return record
 
-    @app.post('/api/v1/sessions/{session_id}/jobs/{job_id}/client-result', response_model=CommandReceipt, status_code=202)
-    async def client_result(session_id: str, job_id: str, body: ClientAssetResult):
-        """Browser load acknowledgement. Necessary but not sufficient: `loaded` activates only after the
-        backend revalidates the plan against the latest state. Idempotent by command_id."""
+    @app.post('/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result', response_model=CommandReceipt, status_code=202)
+    async def scene_client_result(session_id: str, scene_id: str, body: SceneClientResult):
+        """Browser readiness for a prepared scene. Necessary but not sufficient: `ready` activates only
+        after the backend rechecks identity and legality against the latest state. Idempotent by command_id."""
         runtime.require_session(session_id)
-        if runtime.store.get_job(session_id, job_id) is None:
-            api_error(404, 'JOB_NOT_FOUND', 'Unknown job ID.')
-        return await engine.client_result(session_id, job_id, body)
+        return await engine.client_result(session_id, scene_id, body)
 
     @app.post('/api/v1/sessions/{session_id}/interventions', response_model=CommandReceipt, status_code=202,
               dependencies=[Depends(require_demo_tools)])
@@ -690,29 +663,6 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
             api_error(429, 'TOO_MANY_STREAMS', 'Too many event streams are open for this session.', True)
         return StreamingResponse(runtime.stream(session_id, after, request.is_disconnected), media_type='text/event-stream',
                                  headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
-
-    def asset_file(asset_id: str, ext: Literal['glb', 'mp3']):
-        """Serve only registered, immutable files by ID; a request never chooses a filesystem path."""
-        if not ASSET_ID.fullmatch(asset_id):
-            api_error(404, 'ASSET_NOT_FOUND', 'Unknown asset ID.')
-        record = runtime.store.get_asset(asset_id, ext)
-        root = settings.asset_dir.resolve()
-        path = settings.asset_dir / f'{asset_id}.{ext}'
-        if record is None or path.is_symlink() or not path.is_file() or path.resolve().parent != root:
-            api_error(404, 'ASSET_NOT_FOUND', 'Unknown asset ID.')
-        data = path.read_bytes()
-        if len(data) != record['byte_size'] or hashlib.sha256(data).hexdigest() != record['sha256']:
-            logger.error('asset content changed after registration asset=%s.%s', asset_id, ext)
-            api_error(404, 'ASSET_NOT_FOUND', 'Unknown asset ID.')
-        return FileResponse(path, media_type=ASSET_MEDIA[ext], headers={'Cache-Control': 'public, max-age=31536000, immutable'})
-
-    @app.get('/assets/{asset_id}.glb')
-    async def asset(asset_id: str):
-        return asset_file(asset_id, 'glb')
-
-    @app.get('/assets/{audio_id}.mp3')
-    async def audio(audio_id: str):
-        return asset_file(audio_id, 'mp3')
 
     return app
 

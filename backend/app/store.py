@@ -6,7 +6,8 @@ writes the new WorldState, assigns per-session event IDs, writes the events, rec
 (deduplicated by session + milestone_id) and stores the command receipt in ONE transaction.
 Callers broadcast the returned events only after `commit` returns (persist before broadcast).
 
-Schema (version 1, created idempotently):
+Schema (version 2 = contract v3 scenes, created idempotently; a version-1 file from contract v2 is
+refused with a clear error, never reinterpreted):
   meta(key PK, value)                                      schema_version
   sessions(session_id PK, branch_id, scenario_id, create_command_id UNIQUE, create_body_sha256, label, created_at)
   world_state(session_id PK, revision, state_json, updated_at)
@@ -14,13 +15,18 @@ Schema (version 1, created idempotently):
   commands(session_id, command_id, body_sha256, receipt_json, created_at) PK(session_id, command_id)
   milestones(session_id, milestone_id, kind, event_id)                    PK(session_id, milestone_id)
   generations(session_id, generation_id, seq, status, record_json)        PK(session_id, generation_id)
-  jobs(session_id, job_id, seq, status, job_json)                         PK(session_id, job_id)
-  assets(asset_id, ext, session_id, sha256, byte_size, created_at)        PK(asset_id, ext)
+  scenes(session_id, scene_id, seq, generation_id, candidate_id, recipe_json, status, error_code)
+                                                                          PK(session_id, scene_id)
+  scene_results(session_id, scene_id, client_id, command_id, status, error_code, created_at)
+                                                                          PK(session_id, scene_id, client_id)
   engine_kv(session_id, key, value_json)                                  PK(session_id, key)
 
-`engine_kv` (added in Phase 4, created idempotently, so schema_version stays 1) holds engine
-bookkeeping that has no contract shape: pre-selection WorldState snapshots for replays
-(`presel:<generation_id>`) and per-line dialogue delivery status (`dialogue:<generation_id>`).
+`scenes` rows hold the immutable SceneRecipe JSON (and its generation/candidate identity) plus the
+only mutable columns, status and error_code; a trigger aborts any UPDATE that changes the recipe
+or identity columns, in addition to the Store check. `scene_results` records browser readiness
+(ready/failed) per client in the same transaction as its receipt and any activation.
+`engine_kv` holds engine bookkeeping that has no contract shape: pre-selection WorldState snapshots
+for replays (`presel:<generation_id>`) and per-line dialogue delivery status (`dialogue:<generation_id>`).
 """
 from __future__ import annotations
 
@@ -37,15 +43,17 @@ from typing import Any
 
 from pydantic import BaseModel, TypeAdapter
 
-from app.contracts import CONTRACT_VERSION, CommandReceipt, EngineEvent, GenerationRecord, GenerationSummary, JobRecord
+from app.contracts import (
+    CONTRACT_VERSION, CommandReceipt, EngineEvent, GenerationRecord, GenerationSummary, SceneRecord, SceneSummary,
+)
 from app.state import WorldState
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 EVENT_ADAPTER: TypeAdapter = TypeAdapter(EngineEvent)
 
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS sessions (
+_SCHEMA: tuple[str, ...] = (
+    'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+    """CREATE TABLE IF NOT EXISTS sessions (
     session_id TEXT PRIMARY KEY,
     branch_id TEXT NOT NULL,
     scenario_id TEXT NOT NULL,
@@ -53,68 +61,82 @@ CREATE TABLE IF NOT EXISTS sessions (
     create_body_sha256 TEXT NOT NULL,
     label TEXT,
     created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS world_state (
+)""",
+    """CREATE TABLE IF NOT EXISTS world_state (
     session_id TEXT PRIMARY KEY REFERENCES sessions(session_id),
     revision INTEGER NOT NULL,
     state_json TEXT NOT NULL,
     updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS events (
+)""",
+    """CREATE TABLE IF NOT EXISTS events (
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
     event_id INTEGER NOT NULL,
     type TEXT NOT NULL,
     revision INTEGER NOT NULL,
     event_json TEXT NOT NULL,
     PRIMARY KEY (session_id, event_id)
-);
-CREATE TABLE IF NOT EXISTS commands (
+)""",
+    """CREATE TABLE IF NOT EXISTS commands (
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
     command_id TEXT NOT NULL,
     body_sha256 TEXT NOT NULL,
     receipt_json TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY (session_id, command_id)
-);
-CREATE TABLE IF NOT EXISTS milestones (
+)""",
+    """CREATE TABLE IF NOT EXISTS milestones (
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
     milestone_id TEXT NOT NULL,
     kind TEXT NOT NULL,
     event_id INTEGER NOT NULL,
     PRIMARY KEY (session_id, milestone_id)
-);
-CREATE TABLE IF NOT EXISTS generations (
+)""",
+    """CREATE TABLE IF NOT EXISTS generations (
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
     generation_id TEXT NOT NULL,
     seq INTEGER NOT NULL,
     status TEXT NOT NULL,
     record_json TEXT NOT NULL,
     PRIMARY KEY (session_id, generation_id)
-);
-CREATE TABLE IF NOT EXISTS jobs (
+)""",
+    """CREATE TABLE IF NOT EXISTS scenes (
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    job_id TEXT NOT NULL,
+    scene_id TEXT NOT NULL,
     seq INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    job_json TEXT NOT NULL,
-    PRIMARY KEY (session_id, job_id)
-);
-CREATE TABLE IF NOT EXISTS assets (
-    asset_id TEXT NOT NULL,
-    ext TEXT NOT NULL CHECK (ext IN ('glb', 'mp3')),
-    session_id TEXT,
-    sha256 TEXT NOT NULL,
-    byte_size INTEGER NOT NULL,
+    generation_id TEXT NOT NULL,
+    candidate_id TEXT NOT NULL,
+    recipe_json TEXT NOT NULL CHECK (length(CAST(recipe_json AS BLOB)) <= 65536),
+    status TEXT NOT NULL CHECK (status IN ('awaiting_client', 'active', 'failed', 'superseded')),
+    error_code TEXT,
+    PRIMARY KEY (session_id, scene_id),
+    FOREIGN KEY (session_id, generation_id) REFERENCES generations(session_id, generation_id)
+)""",
+    """CREATE TRIGGER IF NOT EXISTS scenes_recipe_immutable
+BEFORE UPDATE OF scene_id, seq, generation_id, candidate_id, recipe_json, session_id ON scenes
+WHEN NEW.recipe_json IS NOT OLD.recipe_json OR NEW.generation_id IS NOT OLD.generation_id
+  OR NEW.candidate_id IS NOT OLD.candidate_id OR NEW.scene_id IS NOT OLD.scene_id
+  OR NEW.session_id IS NOT OLD.session_id OR NEW.seq IS NOT OLD.seq
+BEGIN
+    SELECT RAISE(ABORT, 'scene recipes are immutable');
+END""",
+    """CREATE TABLE IF NOT EXISTS scene_results (
+    session_id TEXT NOT NULL,
+    scene_id TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    command_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('ready', 'failed')),
+    error_code TEXT,
     created_at TEXT NOT NULL,
-    PRIMARY KEY (asset_id, ext)
-);
-CREATE TABLE IF NOT EXISTS engine_kv (
+    PRIMARY KEY (session_id, scene_id, client_id),
+    FOREIGN KEY (session_id, scene_id) REFERENCES scenes(session_id, scene_id)
+)""",
+    """CREATE TABLE IF NOT EXISTS engine_kv (
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
     key TEXT NOT NULL,
     value_json TEXT NOT NULL,
     PRIMARY KEY (session_id, key)
-);
-"""
+)""",
+)
 
 
 class StoreError(Exception):
@@ -154,7 +176,7 @@ class EventDraft:
     payload: dict[str, Any]
     command_id: str | None = None
     generation_id: str | None = None
-    job_id: str | None = None
+    scene_id: str | None = None
     source_refs: tuple[int, ...] = ()
     milestone_id: str | None = None
     milestone_kind: str | None = None
@@ -191,14 +213,14 @@ def rejected(command_id: str, rejection) -> EventDraft:
 
 
 def rule_event_drafts(result, command_id: str | None, lead: list[EventDraft], *, generation_id: str | None = None,
-                      job_id: str | None = None) -> list[EventDraft]:
+                      scene_id: str | None = None) -> list[EventDraft]:
     """Ordered events for one rules.RuleResult commit: `lead` (command.committed/rejected), one
     outcome.committed per outcome, objective.completed per completed objective, milestone.recorded
     per milestone (source = its outcome event), command.rejected per arrival rejection (original
     interact command ID), then world.changed when the revision advanced. Motion alone: no events."""
     drafts = list(lead)
     base = len(drafts)
-    env = {'generation_id': generation_id, 'job_id': job_id}
+    env = {'generation_id': generation_id, 'scene_id': scene_id}
     for outcome in result.outcomes:
         drafts.append(EventDraft('outcome.committed', outcome.model_dump(mode='json'), command_id=command_id, **env))
     for objective_id in result.completed_objective_ids:
@@ -218,7 +240,7 @@ def rule_event_drafts(result, command_id: str | None, lead: list[EventDraft], *,
 class SnapshotRead:
     state: WorldState
     last_event_id: int
-    jobs: list[JobRecord]
+    scene_summaries: list[SceneSummary]
     generation_summaries: list[GenerationSummary]
 
 
@@ -259,14 +281,15 @@ class Store:
 
     def _migrate(self) -> None:
         with self._tx() as db:
-            for statement in _SCHEMA.split(';'):
-                if statement.strip():
-                    db.execute(statement)
+            db.execute(_SCHEMA[0])
             row = db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+            if row is not None and int(row['value']) != SCHEMA_VERSION:
+                raise StoreError(f'Unsupported database schema version {row["value"]}; expected {SCHEMA_VERSION} '
+                                 '(contract v3 scenes). Older contract-v2 job/asset databases are not migrated: use a new DARWIN_DB_PATH.')
+            for statement in _SCHEMA[1:]:
+                db.execute(statement)
             if row is None:
                 db.execute("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
-            elif int(row['value']) != SCHEMA_VERSION:
-                raise StoreError(f'Unsupported database schema version {row["value"]}; expected {SCHEMA_VERSION}.')
 
     @staticmethod
     def _session_row(db: sqlite3.Connection, session_id: str) -> sqlite3.Row:
@@ -325,31 +348,41 @@ class Store:
         with self._lock:
             return self._state(self._conn, session_id)
 
-    def snapshot_with_cursor(self, session_id: str, *, max_jobs: int = 20) -> SnapshotRead:
-        """State, last_event_id, jobs and generation summaries read in ONE transaction."""
+    def snapshot_with_cursor(self, session_id: str, *, max_scenes: int = 64) -> SnapshotRead:
+        """State, last_event_id, scene summaries and generation summaries read in ONE transaction.
+        Scene summaries always include every active and awaiting_client scene (needed to rebuild the
+        world and resume pending preparations), then the newest terminal ones up to `max_scenes`."""
         with self._tx() as db:
             state = self._state(db, session_id)
             last = self._last_event_id(db, session_id)
-            jobs = [JobRecord.model_validate_json(r['job_json']) for r in db.execute(
-                'SELECT job_json FROM (SELECT job_json, seq FROM jobs WHERE session_id = ? ORDER BY seq DESC LIMIT ?) ORDER BY seq',
-                (session_id, max_jobs))]
+            rows = db.execute('SELECT scene_id, generation_id, status, seq FROM scenes WHERE session_id = ? ORDER BY seq',
+                              (session_id,)).fetchall()
+            live = [r for r in rows if r['status'] in ('active', 'awaiting_client')]
+            rest = [r for r in rows if r['status'] not in ('active', 'awaiting_client')]
+            keep = live + rest[max(0, len(rest) - max(0, max_scenes - len(live))):]
+            scenes = [SceneSummary(scene_id=r['scene_id'], generation_id=r['generation_id'], status=r['status'])
+                      for r in sorted(keep, key=lambda r: r['seq'])]
             summaries = self._summaries(db, session_id)
-        return SnapshotRead(state=state, last_event_id=last, jobs=jobs, generation_summaries=summaries)
+        return SnapshotRead(state=state, last_event_id=last, scene_summaries=scenes, generation_summaries=summaries)
 
     # ------------------------------------------------------------------ commits and events
 
     def commit(self, session_id: str, expected_prev_revision: int,
                new_state: WorldState | Callable[[int], WorldState] | None, event_drafts: list[EventDraft], *,
                timestamp: datetime, command: tuple[str, str, CommandReceipt] | None = None,
-               jobs: list[JobRecord] = (), generations: list[GenerationWrite] = (),
+               generations: list[GenerationWrite] = (), scenes: list[SceneRecord] = (),
+               scene_results: list[tuple[str, str, str, str, str | None]] = (),
                kv: list[tuple[str, Any]] = ()) -> CommitResult:
         """Atomically write the new state, numbered events, milestones and the command receipt.
 
         `new_state` may be a callable receiving the first event ID this commit will assign (so a
         state can reference its own command event, e.g. stated Evidence). `None` keeps the stored
-        state (event-only commit, e.g. job progress). `command` is (command_id, body_sha256, receipt).
-        `jobs`/`generations`/`kv` are upserted in the same transaction as their events (a generation
-        may be a callable receiving the assigned event IDs, see GenerationWrite).
+        state (event-only commit, e.g. a scene preparation). `command` is (command_id, body_sha256, receipt).
+        `generations`/`scenes`/`kv` are upserted in the same transaction as their events (a generation
+        may be a callable receiving the assigned event IDs, see GenerationWrite); generations are
+        written before scenes so a scene's generation row exists. A scene's recipe is immutable: only
+        its status/error_code may change. `scene_results` rows are (scene_id, client_id, command_id,
+        status, error_code) browser readiness records.
         Raises RevisionConflict if the stored revision differs from `expected_prev_revision`.
         """
         with self._tx() as db:
@@ -370,11 +403,17 @@ class Store:
                 revision = new_state.revision
             else:
                 revision = expected_prev_revision
-            for job in jobs:
-                self._upsert_job(db, session_id, job)
             result = self._write_events(db, session_id, session['branch_id'], revision, event_drafts, timestamp)
             for record in generations:
                 self._upsert_generation(db, session_id, record(list(result.assigned)) if callable(record) else record)
+            for scene in scenes:
+                self._upsert_scene(db, session_id, scene)
+            for scene_id, client_id, command_id, status, error_code in scene_results:
+                db.execute('INSERT INTO scene_results (session_id, scene_id, client_id, command_id, status, error_code, created_at) '
+                           'VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (session_id, scene_id, client_id) DO UPDATE SET '
+                           'command_id = excluded.command_id, status = excluded.status, error_code = excluded.error_code, '
+                           'created_at = excluded.created_at',
+                           (session_id, scene_id, client_id, command_id, status, error_code, _iso(timestamp)))
             for key, value in kv:
                 self._put_kv(db, session_id, key, value)
             if command is not None:
@@ -406,7 +445,7 @@ class Store:
             event = EVENT_ADAPTER.validate_python({
                 'contract_version': CONTRACT_VERSION, 'event_id': next_id, 'session_id': session_id,
                 'branch_id': branch_id, 'revision': revision, 'timestamp': timestamp, 'type': draft.type,
-                'command_id': draft.command_id, 'generation_id': draft.generation_id, 'job_id': draft.job_id,
+                'command_id': draft.command_id, 'generation_id': draft.generation_id, 'scene_id': draft.scene_id,
                 'payload': payload,
             })
             db.execute('INSERT INTO events (session_id, event_id, type, revision, event_json) VALUES (?, ?, ?, ?, ?)',
@@ -473,7 +512,7 @@ class Store:
                                 (session_id, milestone_id, kind, event_id))
             return cursor.rowcount == 1
 
-    # ------------------------------------------------------------------ generations and jobs
+    # ------------------------------------------------------------------ generations
 
     @staticmethod
     def _upsert_generation(db: sqlite3.Connection, session_id: str, record: GenerationRecord) -> None:
@@ -513,27 +552,57 @@ class Store:
         with self._lock:
             return self._summaries(self._conn, session_id)
 
-    @staticmethod
-    def _upsert_job(db: sqlite3.Connection, session_id: str, job: JobRecord) -> None:
-        seq = db.execute('SELECT COALESCE(MAX(seq), 0) + 1 FROM jobs WHERE session_id = ?', (session_id,)).fetchone()[0]
-        db.execute('INSERT INTO jobs (session_id, job_id, seq, status, job_json) VALUES (?, ?, ?, ?, ?) '
-                   'ON CONFLICT (session_id, job_id) DO UPDATE SET status = excluded.status, job_json = excluded.job_json',
-                   (session_id, job.job_id, seq, job.status, job.model_dump_json()))
+    # ------------------------------------------------------------------ scenes
 
-    def save_job(self, session_id: str, job: JobRecord) -> None:
+    @staticmethod
+    def _upsert_scene(db: sqlite3.Connection, session_id: str, scene: SceneRecord) -> None:
+        recipe = scene.recipe
+        recipe_json = recipe.model_dump_json()
+        row = db.execute('SELECT recipe_json FROM scenes WHERE session_id = ? AND scene_id = ?', (session_id, recipe.scene_id)).fetchone()
+        if row is None:
+            if db.execute('SELECT 1 FROM generations WHERE session_id = ? AND generation_id = ?',
+                          (session_id, recipe.generation_id)).fetchone() is None:
+                raise StoreError('A scene must belong to a generation of the same session.')
+            seq = db.execute('SELECT COALESCE(MAX(seq), 0) + 1 FROM scenes WHERE session_id = ?', (session_id,)).fetchone()[0]
+            db.execute('INSERT INTO scenes (session_id, scene_id, seq, generation_id, candidate_id, recipe_json, status, error_code) '
+                       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                       (session_id, recipe.scene_id, seq, recipe.generation_id, recipe.candidate_id, recipe_json,
+                        scene.status, scene.error_code))
+            return
+        if row['recipe_json'] != recipe_json:
+            raise StoreError(f'Scene {recipe.scene_id} recipe is immutable; only status and error_code may change.')
+        db.execute('UPDATE scenes SET status = ?, error_code = ? WHERE session_id = ? AND scene_id = ?',
+                   (scene.status, scene.error_code, session_id, recipe.scene_id))
+
+    @staticmethod
+    def _scene(row: sqlite3.Row) -> SceneRecord:
+        return SceneRecord.model_validate({'recipe': json.loads(row['recipe_json']), 'status': row['status'],
+                                           'error_code': row['error_code']})
+
+    def save_scene(self, session_id: str, scene: SceneRecord) -> None:
         with self._tx() as db:
             self._session_row(db, session_id)
-            self._upsert_job(db, session_id, job)
+            self._upsert_scene(db, session_id, scene)
 
-    def get_job(self, session_id: str, job_id: str) -> JobRecord | None:
+    def get_scene(self, session_id: str, scene_id: str) -> SceneRecord | None:
         with self._lock:
-            row = self._conn.execute('SELECT job_json FROM jobs WHERE session_id = ? AND job_id = ?', (session_id, job_id)).fetchone()
-        return None if row is None else JobRecord.model_validate_json(row['job_json'])
+            row = self._conn.execute('SELECT recipe_json, status, error_code FROM scenes WHERE session_id = ? AND scene_id = ?',
+                                     (session_id, scene_id)).fetchone()
+        return None if row is None else self._scene(row)
 
-    def list_jobs(self, session_id: str, statuses: tuple[str, ...] | None = None) -> list[JobRecord]:
+    def list_scenes(self, session_id: str, statuses: tuple[str, ...] | None = None) -> list[SceneRecord]:
         with self._lock:
-            rows = self._conn.execute('SELECT status, job_json FROM jobs WHERE session_id = ? ORDER BY seq', (session_id,)).fetchall()
-        return [JobRecord.model_validate_json(r['job_json']) for r in rows if statuses is None or r['status'] in statuses]
+            rows = self._conn.execute('SELECT recipe_json, status, error_code FROM scenes WHERE session_id = ? ORDER BY seq',
+                                      (session_id,)).fetchall()
+        return [self._scene(r) for r in rows if statuses is None or r['status'] in statuses]
+
+    def scene_results(self, session_id: str, scene_id: str) -> list[dict]:
+        """Recorded browser readiness for a scene: [{client_id, command_id, status, error_code, created_at}]."""
+        with self._lock:
+            rows = self._conn.execute('SELECT client_id, command_id, status, error_code, created_at FROM scene_results '
+                                      'WHERE session_id = ? AND scene_id = ? ORDER BY created_at, client_id',
+                                      (session_id, scene_id)).fetchall()
+        return [dict(r) for r in rows]
 
     # ------------------------------------------------------------------ engine bookkeeping
 
@@ -553,24 +622,3 @@ class Store:
         with self._lock:
             row = self._conn.execute('SELECT value_json FROM engine_kv WHERE session_id = ? AND key = ?', (session_id, key)).fetchone()
         return None if row is None else json.loads(row['value_json'])
-
-    # ------------------------------------------------------------------ asset registry
-
-    def register_asset(self, asset_id: str, ext: str, *, sha256: str, byte_size: int, created_at: datetime,
-                       session_id: str | None = None) -> None:
-        """Register an immutable published file `<asset_dir>/<asset_id>.<ext>`. Re-registering the
-        same ID with different content is refused."""
-        with self._tx() as db:
-            row = db.execute('SELECT sha256, byte_size FROM assets WHERE asset_id = ? AND ext = ?', (asset_id, ext)).fetchone()
-            if row is not None:
-                if (row['sha256'], row['byte_size']) != (sha256, byte_size):
-                    raise StoreError('Assets are immutable; this ID is already registered with other content.')
-                return
-            db.execute('INSERT INTO assets (asset_id, ext, session_id, sha256, byte_size, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-                       (asset_id, ext, session_id, sha256, byte_size, _iso(created_at)))
-
-    def get_asset(self, asset_id: str, ext: str) -> dict | None:
-        with self._lock:
-            row = self._conn.execute('SELECT asset_id, ext, sha256, byte_size FROM assets WHERE asset_id = ? AND ext = ?',
-                                     (asset_id, ext)).fetchone()
-        return None if row is None else dict(row)

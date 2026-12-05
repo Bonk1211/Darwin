@@ -1,10 +1,10 @@
-"""Phase 4 orchestration: triggers -> Director -> Darwin -> build -> client readiness -> activation.
+"""Orchestration (contract v3): triggers -> Director -> Darwin -> scene recipe -> browser readiness -> activation.
 
-The engine is a commit listener (`on_commit`) plus a few request handlers (client results, judge
-interventions, replays). It never mutates the world except through `EngineRuntime.commit`, always
-under the session lock (`runtime.run_locked`), and it keeps the listener fast: model and build work
-runs in spawned tasks (`_spawn`). In production those are asyncio tasks; with `autorun=False`
-(tests) they wait in a queue until `await engine.drain()`, which makes ordering deterministic.
+The engine is a commit listener (`on_commit`) plus a few request handlers (scene client results,
+judge interventions, replays). It never mutates the world except through `EngineRuntime.commit`,
+always under the session lock (`runtime.run_locked`), and it keeps the listener fast: model work runs
+in spawned tasks (`_spawn`). In production those are asyncio tasks; with `autorun=False` (tests)
+they wait in a queue until `await engine.drain()`, which makes ordering deterministic.
 
 Triggers (deduplicated, durable): a generation is requested by
 * `session_start` — a new session with no generation yet;
@@ -19,42 +19,48 @@ never start a generation. Requests are derived from the store (recorded mileston
 evidence not yet consumed by any GenerationRecord.trigger), so they survive restarts and a replayed
 or retried action can never be counted twice (the store records each milestone ID once).
 
-Coalescing: at most one pending continuation (planning/selecting/building/awaiting_client) per
-session. A milestone trigger also waits while an *active* continuation still has its objective
-unfinished (an explicit goal does not wait for that). A trigger that arrives while a generation is
-planning is left for later: when the Director returns, its selection is checked against the newest
-state; if it is already obsolete it is superseded and exactly one fresh generation starts from the
-newest state. Model work is therefore bounded by meaningful milestones, never queued unboundedly,
-and capped per session (`Settings.max_generations_per_session`).
+Coalescing: at most one pending continuation (planning/selecting/awaiting_client) per session. A
+milestone trigger also waits while an *active* continuation still has its objective unfinished (an
+explicit goal does not wait for that). A trigger that arrives while a generation is planning is left
+for later: when the Director returns, its selection is checked against the newest state; if it is
+already obsolete it is superseded and exactly one fresh generation starts from the newest state.
+Model work is bounded by meaningful milestones and capped per session.
+
+Scenes: a selected candidate with a `scene_spec` becomes an immutable SceneRecipe
+(`scenes.prepare_scene`), persisted as a SceneRecord `awaiting_client` together with the
+generation's `scene_id` and a `scene.prepared` event in ONE commit. The browser prepares the trusted
+Three.js template hidden and reports `ready`/`failed` (`client_result`, idempotent by command_id).
+`ready` is rendering evidence only: under the session lock the engine rechecks scene/generation/
+branch/candidate identity and `darwin.check_still_valid`, then calls `rules.activate_continuation`
+and commits its RuleResult, generation/scene `active` and `scene.activated` atomically. `failed`
+records `scene.failed` and leaves the world untouched. A candidate without a scene_spec (prepared
+reuse) skips awaiting_client and activates through the same recheck with `scene_id=null`.
 
 Supersession: after every world-changing commit each pending generation's selected plan is
 revalidated with `darwin.supersession_reason`; an obsolete one becomes `superseded` with a concrete
-reason, its open job is marked `superseded` (a running Blender call keeps running, but its result is
-recorded as late and never activates) and its undelivered dialogue is cancelled. Unrelated movement
-or facts the plan does not depend on leave it pending. An *active* continuation whose objective gets
-completed becomes `completed`, or `superseded` (bypassed) if the player completed it without using
-the plan's own interactions (e.g. the seal taken via the side route instead of the bell plan).
-Committed history and achievements are never rewritten.
+reason, its awaiting_client scene is marked `superseded` (late readiness can never activate it) and
+its undelivered dialogue is cancelled. Unrelated movement or facts the plan does not depend on leave
+it pending. An *active* continuation whose objective gets completed becomes `completed`, or
+`superseded` (bypassed) if the player completed it without using the plan's own interactions.
+Committed history, achievements and active scene content are never rewritten.
 
 Status transitions implemented:
-  generation: planning -> selecting -> (rejected | superseded | building | active)
-              building -> awaiting_client -> active -> (completed | superseded)
-              planning|selecting|building -> failed (Director/builder/asset error, restart INTERRUPTED)
-              building|awaiting_client -> superseded (stale) | failed (build/client failure)
-  job:        queued -> running -> awaiting_client -> active
-              queued|running|awaiting_client -> superseded ; running|awaiting_client -> failed
+  generation: planning -> selecting -> (rejected | superseded | awaiting_client | active)
+              awaiting_client -> active -> (completed | superseded)
+              planning|selecting -> failed (Director error, invalid recipe, restart INTERRUPTED)
+              awaiting_client -> superseded (stale) | failed (browser could not prepare the scene)
+  scene:      awaiting_client -> active | failed | superseded   (the recipe itself never changes)
 
 Judge tools (demo tools only):
-* Interventions may change only INTERVENTION_FACTS (`dragon.can_hear`): it is a pure capability with
-  no derived navigation state. The change is committed as labelled observed evidence. The pending
-  generation's stored candidates are revalidated: an unaffected winner is kept; an invalidated
-  winner is replaced by the other eligible candidate (new selection reason, old job superseded); if
-  none remain the generation is superseded and one fresh generation (trigger `intervention`) runs.
-  Interventions never touch an active/completed encounter (409 ENCOUNTER_ALREADY_ACTIVE -> replays).
+* Interventions may change only INTERVENTION_FACTS (`dragon.can_hear`). The change is committed as
+  labelled observed evidence. The pending generation's stored candidates are revalidated: an
+  unaffected winner is kept; an invalidated winner is replaced by the other eligible candidate (new
+  selection reason, old scene superseded); if none remain the generation is superseded and one fresh
+  generation (trigger `intervention`) runs. Interventions never touch an active/completed encounter.
 * Replays create a NEW session (label `replay_of:<session>/<generation>`, new branch) from the stored
   pre-selection snapshot with the fact change applied, then re-run validation/selection on the
-  stored candidates (re-targeted to the new branch). A Director call happens only if none is
-  feasible. The original session is never written.
+  stored candidates (re-targeted to the new branch, with fresh scene identities). A Director call
+  happens only if none is feasible. The original session is never written.
 """
 from __future__ import annotations
 
@@ -66,12 +72,10 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
-from app import assets, darwin, rules
-from app.builder_queue import BuilderQueue, Outcome, QueuedBuild
+from app import darwin, rules, scenes
 from app.contracts import (
-    BuildFailure, BuildLimits, BuildProgress, BuildRequest, BuildResult, CandidatePlan, ClientAssetResult,
-    CommandReceipt, CommandRejection, Evidence, GenerationRecord, GenerationTrigger, InterventionRequest, JobError,
-    JobRecord, ReplayRequest,
+    CONTRACT_VERSION, CandidatePlan, CommandReceipt, CommandRejection, Evidence, GenerationRecord, GenerationTrigger,
+    InterventionRequest, ReplayRequest, SceneClientResult, SceneRecord,
 )
 from app.director import DirectorError, SupersededSummary, build_context, propose_candidates
 from app.navigation import cell_of
@@ -81,16 +85,15 @@ from app.store import CommandIdReused, EventDraft, SessionNotFound, body_sha256,
 
 logger = logging.getLogger(__name__)
 
-PENDING_STATUSES = ('planning', 'selecting', 'building', 'awaiting_client')
-CHECKED_STATUSES = ('selecting', 'building', 'awaiting_client')  # pending with a stored selection
-OPEN_JOB_STATUSES = ('queued', 'running', 'awaiting_client')
+PENDING_STATUSES = ('planning', 'selecting', 'awaiting_client')
+CHECKED_STATUSES = ('selecting', 'awaiting_client')  # pending with a stored selection
 INTERVENTION_FACTS: tuple[str, ...] = ('dragon.can_hear',)
 TRIGGER_MILESTONES: frozenset[str] = frozenset({
     rules.MS_ROUTE_SIDE_ENTERED, rules.MS_SEAL_COLLECTED,
     *(rules.ms_region_entered(r.region_id) for r in SCENARIO.navigation.regions if r.requires_bridge),
 })
 OUTCOME_EVENT_TYPES = frozenset({
-    'selection.completed', 'generation.rejected', 'asset.ready', 'scene.activated', 'generation.superseded',
+    'selection.completed', 'generation.rejected', 'scene.prepared', 'scene.failed', 'scene.activated', 'generation.superseded',
     'objective.completed', 'system.error',
 })
 MAX_TRIGGER_ITEMS = 32
@@ -127,8 +130,9 @@ def rec(record: GenerationRecord, **update: Any) -> GenerationRecord:
     return GenerationRecord.model_validate({**record.model_dump(), **update})
 
 
-def job_copy(job: JobRecord, **update: Any) -> JobRecord:
-    return JobRecord.model_validate({**job.model_dump(), **update})
+def scene_copy(scene: SceneRecord, **update: Any) -> SceneRecord:
+    """Same immutable recipe, new status/error_code."""
+    return SceneRecord.model_validate({**scene.model_dump(), **update})
 
 
 def selected(record: GenerationRecord) -> CandidatePlan | None:
@@ -169,14 +173,9 @@ def dialogue_id(candidate_id: str, index: int) -> str:
     return f'dlg_{candidate_id}_{index + 1}'
 
 
-def ev_job(job: JobRecord) -> EventDraft:
-    return EventDraft('job.updated', {'job_id': job.job_id, 'status': job.status, 'stage': job.stage},
-                      generation_id=job.generation_id, job_id=job.job_id)
-
-
-def ev_gen(kind: str, gen: str, job: str | None = None, /, **payload: Any) -> EventDraft:
-    """An event whose envelope names generation `gen` (and job `job`); keyword arguments are the payload."""
-    return EventDraft(kind, payload, generation_id=gen, job_id=job)
+def ev_gen(kind: str, gen: str, scene: str | None = None, /, **payload: Any) -> EventDraft:
+    """An event whose envelope names generation `gen` (and scene `scene`); keyword arguments are the payload."""
+    return EventDraft(kind, payload, generation_id=gen, scene_id=scene)
 
 
 def gen_write(record: GenerationRecord, drafts: list[EventDraft], extra_event_ids: tuple[int, ...] = ()):
@@ -189,9 +188,9 @@ def gen_write(record: GenerationRecord, drafts: list[EventDraft], extra_event_id
     return write
 
 
-def receipt(command_id: str, status: str, state: WorldState, *, job_id: str | None = None,
+def receipt(command_id: str, status: str, state: WorldState, *, scene_id: str | None = None,
             rejection: CommandRejection | None = None, revision: int | None = None) -> CommandReceipt:
-    return CommandReceipt(command_id=command_id, status=status, job_id=job_id,
+    return CommandReceipt(command_id=command_id, status=status, scene_id=scene_id,
                           revision=state.revision if revision is None else revision, movement_seq=state.movement_seq,
                           movement=state.movement, rejection=rejection)
 
@@ -199,32 +198,22 @@ def receipt(command_id: str, status: str, state: WorldState, *, job_id: str | No
 # ---------------------------------------------------------------------------- engine
 
 class Engine:
-    def __init__(self, runtime, *, director, builder, settings, autorun: bool = True, builder_configured: bool = True):
+    def __init__(self, runtime, *, director, settings, autorun: bool = True):
         self.rt = runtime
         self.director = director
         self.settings = settings
         self.autorun = autorun
-        self.builder_configured = builder_configured
         self._work: deque[Callable[[], Awaitable[Any]]] = deque()
         self._tasks: set[asyncio.Task] = set()
         self._scheduled: set[str] = set()
         self._running: set[str] = set()
         self._forced: dict[str, GenerationTrigger] = {}
-        self.queue = BuilderQueue(builder, hooks=self, clock=runtime.clock, spawn=self._spawn)
 
     # ------------------------------------------------------------------ plumbing
 
     @property
     def store(self):
         return self.rt.store
-
-    @property
-    def builder_status(self) -> str:
-        return self.queue.worker_state if self.builder_configured else 'not_configured'
-
-    def limits(self) -> BuildLimits:
-        s = self.settings
-        return BuildLimits(max_objects=s.build_max_objects, max_triangles=s.build_max_triangles, max_bytes=s.build_max_bytes)
 
     def _spawn(self, factory: Callable[[], Awaitable[Any]]) -> None:
         if not self.autorun:
@@ -242,15 +231,12 @@ class Engine:
             logger.exception('engine.background_failed')
 
     async def drain(self) -> None:
-        """Run all scheduled engine and build work until nothing can progress (deterministic in tests).
-        A build blocked on an unknown worker, or still running past its deadline, does not count."""
+        """Run all scheduled engine work until nothing can progress (deterministic in tests)."""
         for _ in range(10_000):
             if self._work:
                 await self._guard(self._work.popleft())
             elif self._tasks:
                 await asyncio.gather(*list(self._tasks), return_exceptions=True)
-            elif self.queue.has_work():
-                await self.queue.pump()
             else:
                 return
         raise RuntimeError('engine.drain did not converge')
@@ -265,9 +251,10 @@ class Engine:
     # ------------------------------------------------------------------ lifecycle
 
     async def start(self) -> None:
-        """Recovery: generations interrupted mid-flight (planning/selecting/building) are failed with
-        INTERRUPTED, never silently completed. awaiting_client generations keep their manifest.
-        The build worker starts idle; nothing is restarted automatically."""
+        """Recovery: generations interrupted mid-flight (planning/selecting) are failed with
+        INTERRUPTED, never silently completed. awaiting_client generations keep their committed scene
+        recipe (a browser can still prepare it and report readiness) and active scenes stay
+        retrievable; no Director call is made for either."""
         for session_id in self.store.session_ids():
             await self._locked(session_id, lambda state, now, sid=session_id: self._recover(sid, state, now), catch_up=False)
 
@@ -277,12 +264,11 @@ class Engine:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._work.clear()
-        await self.queue.stop()
 
     def _recover(self, sid: str, state: WorldState, now: datetime):
         infos = []
         for record in self.store.list_generations(sid):
-            if record.status not in ('planning', 'selecting', 'building'):
+            if record.status not in ('planning', 'selecting'):
                 continue
             drafts = [ev_gen('system.error', record.generation_id, code='INTERRUPTED',
                              message=f'The server restarted while generation {record.generation_id} was {record.status}; '
@@ -381,7 +367,8 @@ class Engine:
 
         try:
             outcome = await propose_candidates(self.director, ctx, source_revision=source_state.revision,
-                                               branch_id=source_state.branch_id, id_factory=self.rt.ids, validate=validate)
+                                               branch_id=source_state.branch_id, id_factory=self.rt.ids, validate=validate,
+                                               total_timeout_s=self.settings.director_total_timeout_s)
         except DirectorError as error:
             code, message = error.code, error.message
             await self._locked(sid, lambda state, now: self._fail(sid, gen_id, code, message, state, now))
@@ -418,15 +405,15 @@ class Engine:
         self._forced.pop(sid, None)
         gen_id = self.rt.ids('gen')
         record = GenerationRecord(
-            contract_version=2, generation_id=gen_id, parent_generation_id=state.active_generation_id, branch_id=state.branch_id,
-            trigger=trigger, source_revision=state.revision, pre_selection_revision=None,
+            contract_version=CONTRACT_VERSION, generation_id=gen_id, parent_generation_id=state.active_generation_id,
+            branch_id=state.branch_id, trigger=trigger, source_revision=state.revision, pre_selection_revision=None,
             source_event_ids=self._source_events(sid, trigger), inherited_facts=dict(state.facts),
             evidence_ids=[e.evidence_id for e in state.evidence if not e.superseded], candidates=[], validation=[],
-            selection=None, status='planning', superseded_reason=None, outcome_event_ids=[])
+            selection=None, status='planning', superseded_reason=None, outcome_event_ids=[], scene_id=None)
         info = self._commit(sid, state, None, [ev_gen('generation.started', gen_id, generation_id=gen_id)], now, generations=[record])
         ctx = build_context(state, trigger=trigger, recent_outcomes=self.store.recent_events(sid, ('outcome.committed',), 20),
                             superseded_summaries=self._superseded_summaries(gens))
-        sel_ctx = darwin.make_context(state, asset_limits=self.limits())
+        sel_ctx = darwin.make_context(state)
         logger.info('generation.started session=%s generation=%s trigger=%s', sid, gen_id, trigger.kind)
         return (gen_id, state, ctx, sel_ctx), [info]
 
@@ -465,19 +452,20 @@ class Engine:
         return None, infos
 
     def _proceed(self, sid: str, gen_id: str, now: datetime) -> list:
-        """After a selection: supersede if already obsolete, else activate a prepared plan or queue its one build."""
+        """After a selection: supersede if already obsolete, else activate a prepared-reuse plan directly
+        or persist its immutable scene recipe for the browser (awaiting_client)."""
         state = self.store.load_state(sid)
         record = self.store.get_generation(sid, gen_id)
         plan = selected(record)
-        reason = darwin.supersession_reason(plan, state, darwin.make_context(state, asset_limits=self.limits()))
+        reason = darwin.supersession_reason(plan, state, darwin.make_context(state))
         if reason is not None:
             return [self._supersede(sid, state, now, record, self._explain(record, state, reason))]
-        if plan.asset_spec is None:
+        if plan.scene_spec is None:
             info, stale = self._activate(sid, record, plan, now)
             if info is not None:
                 return [info]
             return [self._supersede(sid, self.store.load_state(sid), now, record, stale)]
-        return [self._create_job(sid, state, now, record, plan)]
+        return [self._prepare(sid, state, now, record, plan)]
 
     def _explain(self, record: GenerationRecord, state: WorldState, reason: str) -> str:
         changed = [f'{key} {_fmt(record.inherited_facts.get(key))}->{_fmt(value)}'
@@ -485,29 +473,29 @@ class Engine:
         prefix = f'Facts changed since source revision {record.source_revision}: {", ".join(changed)}. ' if changed else ''
         return clip(prefix + reason)
 
-    # ------------------------------------------------------------------ jobs
+    # ------------------------------------------------------------------ scenes
 
-    def _new_job(self, record: GenerationRecord, plan: CandidatePlan, now: datetime, job_id: str | None = None) -> tuple[JobRecord, BuildRequest]:
-        job_id = job_id or self.rt.ids('job')
-        request = BuildRequest(contract_version=2, job_id=job_id, branch_id=record.branch_id, generation_id=record.generation_id,
-                               candidate_id=plan.candidate_id, source_revision=record.source_revision, asset_id=self.rt.ids('asset'),
-                               spec=plan.asset_spec, limits=self.limits(), deadline_seconds=self.settings.build_deadline_s)
-        job = JobRecord(job_id=job_id, generation_id=record.generation_id, candidate_id=plan.candidate_id, status='queued', stage='queued',
-                        started_at=None, updated_at=now, manifest=None, error=None, worker_state=self.queue.worker_state)
-        return job, request
+    def _prepare(self, sid: str, state: WorldState, now: datetime, record: GenerationRecord, plan: CandidatePlan, *,
+                 scene_id: str | None = None, lead: list[EventDraft] = (), extra_scenes: list[SceneRecord] = (), **kw):
+        """Persist the selected plan's immutable recipe (awaiting_client), the generation's scene_id and
+        `scene.prepared` in ONE commit. A recipe the trusted templates cannot render fails the generation."""
+        gen_id = record.generation_id
+        scene_id = scene_id or self.rt.ids('scene')
+        try:
+            recipe = scenes.prepare_scene(plan, generation_id=gen_id, scene_id=scene_id)
+        except scenes.SceneRejected as error:
+            drafts = [*lead, ev_gen('system.error', gen_id, code=error.code, message=clip(error.message))]
+            logger.warning('scene.rejected session=%s generation=%s code=%s', sid, gen_id, error.code)
+            return self._commit(sid, state, None, drafts, now, scenes=list(extra_scenes),
+                                generations=[gen_write(rec(record, status='failed', scene_id=None), drafts)], **kw)
+        scene = SceneRecord(recipe=recipe, status='awaiting_client', error_code=None)
+        drafts = [*lead, ev_gen('scene.prepared', gen_id, scene_id, generation_id=gen_id, scene_id=scene_id)]
+        logger.info('scene.prepared session=%s scene=%s generation=%s template=%s', sid, scene_id, gen_id, recipe.spec.template)
+        return self._commit(sid, state, None, drafts, now, scenes=[*extra_scenes, scene],
+                            generations=[gen_write(rec(record, status='awaiting_client', scene_id=scene_id), drafts)], **kw)
 
-    def _create_job(self, sid: str, state: WorldState, now: datetime, record: GenerationRecord, plan: CandidatePlan, *,
-                    job_id: str | None = None, lead: list[EventDraft] = (), extra_jobs: list[JobRecord] = (), **kw):
-        job, request = self._new_job(record, plan, now, job_id)
-        drafts = [*lead, ev_job(job)]
-        info = self._commit(sid, state, None, drafts, now, jobs=[*extra_jobs, job],
-                            generations=[gen_write(rec(record, status='building'), drafts)], **kw)
-        self.queue.enqueue(QueuedBuild(sid, job.job_id, request))
-        logger.info('job.queued session=%s job=%s generation=%s', sid, job.job_id, record.generation_id)
-        return info
-
-    def _open_jobs(self, sid: str, generation_id: str) -> list[JobRecord]:
-        return [j for j in self.store.list_jobs(sid, OPEN_JOB_STATUSES) if j.generation_id == generation_id]
+    def _open_scenes(self, sid: str, generation_id: str) -> list[SceneRecord]:
+        return [s for s in self.store.list_scenes(sid, ('awaiting_client',)) if s.recipe.generation_id == generation_id]
 
     # ------------------------------------------------------------------ dialogue
 
@@ -545,68 +533,57 @@ class Engine:
 
     def _supersede(self, sid: str, state: WorldState, now: datetime, record: GenerationRecord, reason: str, *,
                    lead: list[EventDraft] = (), **kw):
-        """Mark a generation superseded with a concrete reason, retire its open jobs and cancel its
-        undelivered dialogue. Event-only: committed world content is never touched."""
+        """Mark a generation superseded with a concrete reason, retire its awaiting_client scene (late
+        readiness can never activate it) and cancel its undelivered dialogue. Event-only: committed
+        world content and active scenes are never touched."""
         reason = clip(reason)
         status = self._dialogue_status(sid, record)
-        drafts = [*lead, ev_gen('generation.superseded', record.generation_id, generation_id=record.generation_id, reason=reason)]
-        jobs = []
-        for job in self._open_jobs(sid, record.generation_id):
-            job = job_copy(job, status='superseded', updated_at=now)
-            jobs.append(job)
-            drafts.append(ev_job(job))
+        drafts = [*lead, ev_gen('generation.superseded', record.generation_id, record.scene_id,
+                                generation_id=record.generation_id, reason=reason)]
+        retired = [scene_copy(scene, status='superseded') for scene in self._open_scenes(sid, record.generation_id)]
         drafts += self._cancel_lines(record, selected(record), status)
         logger.info('generation.superseded session=%s generation=%s', sid, record.generation_id)
-        return self._commit(sid, state, None, drafts, now, jobs=jobs,
+        return self._commit(sid, state, None, drafts, now, scenes=retired,
                             generations=[gen_write(rec(record, status='superseded', superseded_reason=reason), drafts)],
                             kv=[(f'dialogue:{record.generation_id}', status)], **kw)
 
-    def _activate(self, sid: str, record: GenerationRecord, plan: CandidatePlan, now: datetime, *, job: JobRecord | None = None,
+    def _activate(self, sid: str, record: GenerationRecord, plan: CandidatePlan, now: datetime, *, scene: SceneRecord | None = None,
                   lead: list[EventDraft] = (), command=None, body_hash: str | None = None,
-                  receipt_fn: Callable[[WorldState], CommandReceipt] | None = None):
-        """Revalidate against the latest state, then commit entities, navigation, objective, job/generation
-        status, scene.activated, world.changed and ready dialogue in ONE commit. Returns (info, None) or
-        (None, stale_reason) without committing anything."""
+                  receipt_fn: Callable[[WorldState], CommandReceipt] | None = None, scene_results=()):
+        """Revalidate against the latest state, then commit entities, navigation, objective, scene/generation
+        status, scene.activated, world.changed and ready dialogue in ONE commit (rules.activate_continuation
+        owns the single revision advance). Returns (info, None) or (None, stale_reason) without committing."""
         state = self.store.load_state(sid)
         if record.branch_id != state.branch_id:
             return None, f'Generation {record.generation_id} belongs to branch {record.branch_id}, but the world is on {state.branch_id}.'
-        failed = [ch for ch in darwin.check_still_valid(plan, state, darwin.make_context(state, asset_limits=self.limits())) if not ch.passed]
+        failed = [ch for ch in darwin.check_still_valid(plan, state, darwin.make_context(state)) if not ch.passed]
         if failed:
             return None, self._explain(record, state, f'{plan.candidate_id} is obsolete: ' + ' '.join(ch.detail for ch in failed))
-        asset_id = job.manifest.asset_id if job is not None and job.manifest is not None else None
-        if asset_id is not None:
-            entities = [e.model_copy(update={'asset_id': asset_id}) if plan.asset_spec and e.template == plan.asset_spec.kind else e
-                        for e in plan.entities]
-            plan = plan.model_copy(update={'entities': entities})
         result = rules.activate_continuation(state, plan, now)
         if not result.accepted:
             return None, f'Activation of {plan.candidate_id} was refused by the rules: {result.rejection.message}'
         new_state = WorldState.model_validate({**result.state.model_dump(), 'active_generation_id': record.generation_id})
         gen_id = record.generation_id
         drafts = list(lead)
-        generations, jobs = [], []
+        generations, scene_writes = [], []
         for other in self.store.list_generations(sid):
             if other.status == 'active' and other.generation_id != gen_id:
                 reason = clip(f'Replaced by {gen_id}, activated at revision {new_state.revision}.')
                 other_drafts = [ev_gen('generation.superseded', other.generation_id, generation_id=other.generation_id, reason=reason)]
                 drafts += other_drafts
                 generations.append(gen_write(rec(other, status='superseded', superseded_reason=reason), other_drafts))
-        job_id = None
-        if job is not None:
-            job = job_copy(job, status='active', stage='complete', updated_at=now, worker_state=self.queue.worker_state
-                           if self.queue.worker_state != 'busy' else job.worker_state)
-            jobs.append(job)
-            drafts.append(ev_job(job))
-            job_id = job.job_id
-        drafts.append(ev_gen('scene.activated', gen_id, job_id, generation_id=gen_id, asset_id=asset_id))
-        drafts = rule_event_drafts(result, None, drafts, generation_id=gen_id, job_id=job_id)
+        scene_id = scene.recipe.scene_id if scene is not None else None
+        if scene is not None:
+            scene_writes.append(scene_copy(scene, status='active'))
+        drafts.append(ev_gen('scene.activated', gen_id, scene_id, generation_id=gen_id, scene_id=scene_id))
+        drafts = rule_event_drafts(result, None, drafts, generation_id=gen_id, scene_id=scene_id)
         status = self._dialogue_status(sid, record)
         drafts += self._ready_lines(record, plan, new_state, status)
         generations.append(gen_write(rec(record, status='active'), drafts))
-        info = self._commit(sid, state, new_state, drafts, now, jobs=jobs, generations=generations,
-                            kv=[(f'dialogue:{gen_id}', status)], command=command, body_hash=body_hash,
-                            receipt=receipt_fn(new_state) if receipt_fn else None)
-        logger.info('scene.activated session=%s generation=%s asset=%s revision=%d', sid, gen_id, asset_id, new_state.revision)
+        info = self._commit(sid, state, new_state, drafts, now, scenes=scene_writes, generations=generations,
+                            scene_results=list(scene_results), kv=[(f'dialogue:{gen_id}', status)], command=command,
+                            body_hash=body_hash, receipt=receipt_fn(new_state) if receipt_fn else None)
+        logger.info('scene.activated session=%s generation=%s scene=%s revision=%d', sid, gen_id, scene_id, new_state.revision)
         return info, None
 
     def _reconcile(self, sid: str, info, state: WorldState, now: datetime):
@@ -614,7 +591,7 @@ class Engine:
         resolve an active continuation whose objective was completed."""
         infos = []
         gens = self.store.list_generations(sid)
-        ctx = darwin.make_context(state, asset_limits=self.limits())
+        ctx = darwin.make_context(state)
         for record in gens:
             if record.status in CHECKED_STATUSES and record.selection is not None:
                 reason = darwin.supersession_reason(selected(record), state, ctx)
@@ -649,102 +626,13 @@ class Engine:
                                           kv=[(f'dialogue:{record.generation_id}', status)]))
         return None, infos
 
-    # ------------------------------------------------------------------ build queue hooks
+    # ------------------------------------------------------------------ scene readiness
 
-    async def job_starting(self, item: QueuedBuild) -> bool:
-        def fn(state: WorldState, now: datetime):
-            job = self.store.get_job(item.session_id, item.job_id)
-            record = self.store.get_generation(item.session_id, job.generation_id) if job else None
-            if job is None or job.status != 'queued' or record is None or record.status != 'building':
-                return False, []
-            self.settings.job_dir(item.job_id).mkdir(parents=True, exist_ok=True)
-            job = job_copy(job, status='running', started_at=now, updated_at=now, worker_state='busy')
-            return True, [self._commit(item.session_id, state, None, [ev_job(job)], now, jobs=[job])]
-        return await self._locked(item.session_id, fn)
-
-    async def job_progress(self, item: QueuedBuild, progress: BuildProgress) -> None:
-        def fn(state: WorldState, now: datetime):
-            job = self.store.get_job(item.session_id, item.job_id)
-            if job is None or job.status != 'running':
-                return None, []
-            job = job_copy(job, stage=progress.stage, updated_at=now)
-            return None, [self._commit(item.session_id, state, None, [ev_job(job)], now, jobs=[job])]
-        await self._locked(item.session_id, fn)
-
-    def _late(self, sid: str, state: WorldState, now: datetime, job: JobRecord, note: str, worker_state: str):
-        message = f'Late: the builder {note} at {now.isoformat()} after this job was {job.status}; it was discarded and never activated.'
-        if job.status == 'failed' and job.error is not None:
-            error = JobError(code=job.error.code, message=clip(f'{job.error.message} {message}'))
-        else:
-            error = JobError(code='LATE_RESULT', message=clip(message))
-        job = job_copy(job, error=error, updated_at=now, worker_state=worker_state)
-        logger.warning('job.late_result session=%s job=%s status=%s', sid, job.job_id, job.status)
-        return self._commit(sid, state, None, [ev_job(job)], now, jobs=[job])
-
-    async def job_succeeded(self, item: QueuedBuild, result: BuildResult) -> None:
-        sid = item.session_id
-
-        def fn(state: WorldState, now: datetime):
-            job = self.store.get_job(sid, item.job_id)
-            record = self.store.get_generation(sid, job.generation_id)
-            plan = selected(record)
-            if job.status != 'running' or record.status != 'building' or plan is None or plan.candidate_id != job.candidate_id:
-                return None, [self._late(sid, state, now, job, 'returned a result', self.queue.worker_state)]
-            try:
-                data = assets.validate_result(result, item.request, plan, job_dir=self.settings.job_dir(item.job_id))
-                published = assets.publish(data, item.request.asset_id, self.settings.asset_dir)
-                assets.register(self.store, published, session_id=sid, created_at=now)
-                manifest = assets.build_manifest(result, item.request, plan, published)
-            except assets.AssetRejected as error:
-                return None, [self._job_failure(sid, state, now, job, record, error.code, error.message, self.queue.worker_state)]
-            except Exception as error:  # noqa: BLE001 - untrusted output must fail the job, never the worker
-                logger.exception('asset.publish_failed session=%s job=%s', sid, item.job_id)
-                return None, [self._job_failure(sid, state, now, job, record, 'ASSET_PUBLISH_FAILED',
-                                                f'The built asset could not be published ({type(error).__name__}).', self.queue.worker_state)]
-            job = job_copy(job, status='awaiting_client', stage='loading', updated_at=now, manifest=manifest,
-                           worker_state=self.queue.worker_state)
-            drafts = [ev_job(job), ev_gen('asset.ready', record.generation_id, job.job_id, job_id=job.job_id, manifest=manifest.model_dump(mode='json'))]
-            logger.info('asset.ready session=%s job=%s asset=%s', sid, job.job_id, manifest.asset_id)
-            return None, [self._commit(sid, state, None, drafts, now, jobs=[job],
-                                       generations=[gen_write(rec(record, status='awaiting_client'), drafts)])]
-        await self._locked(sid, fn)
-
-    def _job_failure(self, sid: str, state: WorldState, now: datetime, job: JobRecord, record: GenerationRecord | None,
-                     code: str, message: str, worker_state: str):
-        job = job_copy(job, status='failed', updated_at=now, error=JobError(code=code, message=clip(message)), worker_state=worker_state)
-        drafts = [ev_job(job), ev_gen('system.error', job.generation_id, job.job_id, code=code, message=clip(message))]
-        generations = []
-        if record is not None and record.status in ('building', 'awaiting_client') and selected(record) is not None \
-                and selected(record).candidate_id == job.candidate_id:
-            generations.append(gen_write(rec(record, status='failed'), drafts))
-        logger.warning('job.failed session=%s job=%s code=%s', sid, job.job_id, code)
-        return self._commit(sid, state, None, drafts, now, jobs=[job], generations=generations)
-
-    async def job_failed(self, item: QueuedBuild, failure: BuildFailure) -> None:
-        sid = item.session_id
-
-        def fn(state: WorldState, now: datetime):
-            job = self.store.get_job(sid, item.job_id)
-            if job.status != 'running':
-                return None, [self._late(sid, state, now, job, f'failed with {failure.code}', failure.worker_state)]
-            record = self.store.get_generation(sid, job.generation_id)
-            return None, [self._job_failure(sid, state, now, job, record, failure.code, failure.message, failure.worker_state)]
-        await self._locked(sid, fn)
-
-    async def job_late(self, item: QueuedBuild, outcome: Outcome) -> None:
-        kind, value = outcome
-        note = 'returned a result' if kind == 'ok' else f'failed with {value.code}'
-        worker = 'unknown' if kind == 'error' and value.worker_state == 'unknown' else 'idle'
-
-        def fn(state: WorldState, now: datetime):
-            job = self.store.get_job(item.session_id, item.job_id)
-            return None, [self._late(item.session_id, state, now, job, note, worker)]
-        await self._locked(item.session_id, fn)
-
-    # ------------------------------------------------------------------ client readiness
-
-    async def client_result(self, sid: str, job_id: str, body: ClientAssetResult) -> CommandReceipt:
-        body_hash = body_sha256({'job_id': job_id, **body.model_dump(mode='json')})
+    async def client_result(self, sid: str, scene_id: str, body: SceneClientResult) -> CommandReceipt:
+        """Browser readiness for a prepared scene. Idempotent by command_id (receipt lookup first).
+        `ready` activates only after the identity and legality recheck under the session lock; `failed`
+        records scene.failed and leaves the world unchanged; late/superseded readiness never activates."""
+        body_hash = body_sha256({'scene_id': scene_id, **body.model_dump(mode='json')})
 
         def fn(state: WorldState, now: datetime):
             prior = self.store.get_receipt(sid, body.command_id)
@@ -752,51 +640,55 @@ class Engine:
                 if prior[0] != body_hash:
                     raise EngineError(409, 'COMMAND_ID_REUSED', 'This command ID was already used with a different body.')
                 return prior[1].model_copy(update={'status': 'duplicate'}), []
-            job = self.store.get_job(sid, job_id)
-            if job is None:
-                raise EngineError(404, 'JOB_NOT_FOUND', 'Unknown job ID.')
-            if job.manifest is not None and body.asset_id != job.manifest.asset_id:
-                raise EngineError(409, 'ASSET_MISMATCH', f'Job {job_id} published asset {job.manifest.asset_id}, not {body.asset_id}.')
-            if job.status in ('queued', 'running'):
-                raise EngineError(409, 'JOB_NOT_READY', 'The asset is not ready; wait for asset.ready.', retryable=True)
-            record = self.store.get_generation(sid, job.generation_id)
-            record_cmd = dict(command=body, body_hash=body_hash)
-            if job.status == 'active':  # a second load acknowledgement: harmless, no second activation
-                ack = receipt(body.command_id, 'duplicate', state, job_id=job_id)
+            scene = self.store.get_scene(sid, scene_id)
+            if scene is None:
+                raise EngineError(404, 'SCENE_NOT_FOUND', 'Unknown scene ID.')
+            recipe = scene.recipe
+            if body.generation_id != recipe.generation_id:
+                raise EngineError(409, 'SCENE_GENERATION_MISMATCH',
+                                  f'Scene {scene_id} belongs to generation {recipe.generation_id}, not {body.generation_id}.')
+            record = self.store.get_generation(sid, recipe.generation_id)
+            evidence = [(scene_id, body.client_id, body.command_id, body.status, body.error_code)]
+            record_cmd = dict(command=body, body_hash=body_hash, scene_results=evidence)
+            if scene.status == 'active':  # already authorized: a refreshed/second browser needs no new activation
+                ack = receipt(body.command_id, 'duplicate', state, scene_id=scene_id)
                 return ack, [self._commit(sid, state, None, [], now, receipt=ack, **record_cmd)]
-            if job.status in ('failed', 'superseded') or job.manifest is None:
+            if scene.status in ('failed', 'superseded'):
                 why = record.superseded_reason if record is not None and record.superseded_reason else (
-                    job.error.message if job.error else f'The job is {job.status}.')
-                rejection = CommandRejection(code='UNAVAILABLE', message=clip(f'Job {job_id} is {job.status}; its asset will never activate. {why}'))
-                ack = receipt(body.command_id, 'rejected', state, job_id=job_id, rejection=rejection)
+                    f'The browser reported {scene.error_code}.' if scene.error_code else f'The scene is {scene.status}.')
+                rejection = CommandRejection(code='UNAVAILABLE', message=clip(f'Scene {scene_id} is {scene.status}; it will never activate. {why}'))
+                ack = receipt(body.command_id, 'rejected', state, scene_id=scene_id, rejection=rejection)
                 return ack, [self._commit(sid, state, None, [rejected(body.command_id, rejection)], now, receipt=ack, **record_cmd)]
             # awaiting_client
-            if body.status == 'failed':
-                message = clip(f'Client {body.client_id} could not load asset {body.asset_id} ({body.error_code}); the current scene is unchanged.')
-                failed_job = job_copy(job, status='failed', updated_at=now, error=JobError(code='CLIENT_LOAD_FAILED', message=message))
-                drafts = [committed(body.command_id), ev_job(failed_job),
-                          ev_gen('system.error', job.generation_id, job_id, code='CLIENT_LOAD_FAILED', message=message)]
-                generations = []
-                if record is not None and record.status == 'awaiting_client':
-                    generations.append(gen_write(rec(record, status='failed'), drafts))
-                ack = receipt(body.command_id, 'accepted', state, job_id=job_id)
-                return ack, [self._commit(sid, state, None, drafts, now, jobs=[failed_job], generations=generations, receipt=ack, **record_cmd)]
             plan = selected(record) if record is not None else None
+            current = (record is not None and record.status == 'awaiting_client' and record.scene_id == scene_id
+                       and plan is not None and plan.candidate_id == recipe.candidate_id and plan.branch_id == recipe.branch_id)
+            if body.status == 'failed':
+                code = body.error_code
+                failed_scene = scene_copy(scene, status='failed', error_code=code)
+                drafts = [committed(body.command_id),
+                          ev_gen('scene.failed', recipe.generation_id, scene_id, generation_id=recipe.generation_id, scene_id=scene_id, code=code)]
+                generations = [gen_write(rec(record, status='failed'), drafts)] if current else []
+                ack = receipt(body.command_id, 'accepted', state, scene_id=scene_id)
+                logger.info('scene.failed session=%s scene=%s code=%s', sid, scene_id, code)
+                return ack, [self._commit(sid, state, None, drafts, now, scenes=[failed_scene], generations=generations,
+                                          receipt=ack, **record_cmd)]
             stale = None
-            if record is None or record.status != 'awaiting_client' or plan is None or plan.candidate_id != job.candidate_id:
-                stale = f'Generation {job.generation_id} is {record.status if record else "missing"}.'
+            if not current:
+                stale = f'Generation {recipe.generation_id} is {record.status if record else "missing"} and no longer owns scene {scene_id}.'
             else:
-                info, stale = self._activate(sid, record, plan, now, job=job, lead=[committed(body.command_id)], command=body,
-                                             body_hash=body_hash,
-                                             receipt_fn=lambda s: receipt(body.command_id, 'accepted', s, job_id=job_id))
+                info, stale = self._activate(sid, record, plan, now, scene=scene, lead=[committed(body.command_id)], command=body,
+                                             body_hash=body_hash, scene_results=evidence,
+                                             receipt_fn=lambda s: receipt(body.command_id, 'accepted', s, scene_id=scene_id))
                 if info is not None:
                     return info.receipt, [info]
-            rejection = CommandRejection(code='UNAVAILABLE', message=clip(f'Stale asset not activated: {stale}'))
-            ack = receipt(body.command_id, 'rejected', state, job_id=job_id, rejection=rejection)
+            rejection = CommandRejection(code='UNAVAILABLE', message=clip(f'Stale scene not activated: {stale}'))
+            ack = receipt(body.command_id, 'rejected', state, scene_id=scene_id, rejection=rejection)
             lead = [rejected(body.command_id, rejection)]
-            if record is not None and record.status in PENDING_STATUSES:
+            if record is not None and record.status in PENDING_STATUSES and record.scene_id == scene_id:
                 return ack, [self._supersede(sid, state, now, record, stale, lead=lead, receipt=ack, **record_cmd)]
-            return ack, [self._commit(sid, state, None, lead, now, receipt=ack, **record_cmd)]
+            return ack, [self._commit(sid, state, None, lead, now, scenes=[scene_copy(scene, status='superseded')],
+                                      receipt=ack, **record_cmd)]
         return await self._locked(sid, fn)
 
     # ------------------------------------------------------------------ judge tools
@@ -848,21 +740,21 @@ class Engine:
                           target: GenerationRecord):
         key, value = body.fact_key, body.value
         label = f'Judge intervention (demo tool, not a player action): {key} set to {_fmt(value)}.'
-        open_jobs = self._open_jobs(sid, target.generation_id)
-        current_job = open_jobs[-1].job_id if open_jobs else None
+        open_scenes = self._open_scenes(sid, target.generation_id)
+        current_scene = open_scenes[-1].recipe.scene_id if open_scenes else None
         if state.facts.get(key) == value:  # nothing changes: record the request, keep everything
-            ack = receipt(body.command_id, 'accepted', state, job_id=current_job)
+            ack = receipt(body.command_id, 'accepted', state, scene_id=current_scene)
             return ack, [self._commit(sid, state, None, [committed(body.command_id)], now, command=body, body_hash=body_hash, receipt=ack)]
         preview = self._apply_fact(state, key, value, label)(1)
-        ctx = darwin.make_context(preview, asset_limits=self.limits())
+        ctx = darwin.make_context(preview)
         plan = selected(target)
         still = [ch for ch in darwin.check_still_valid(plan, preview, ctx) if not ch.passed]
         validation = darwin.validate_all(target.candidates, preview, ctx)
         choice = darwin.select(target.candidates, validation, ctx) if still else None
         new_plan = next((c for c in target.candidates if choice and c.candidate_id == choice.selected_candidate_id), None)
-        new_job_id = self.rt.ids('job') if new_plan is not None and new_plan.asset_spec is not None else None
-        job_for_receipt = current_job if not still else new_job_id
-        ack = receipt(body.command_id, 'accepted', state, job_id=job_for_receipt, revision=state.revision + 1)
+        new_scene_id = self.rt.ids('scene') if new_plan is not None and new_plan.scene_spec is not None else None
+        scene_for_receipt = current_scene if not still else new_scene_id
+        ack = receipt(body.command_id, 'accepted', state, scene_id=scene_for_receipt, revision=state.revision + 1)
         drafts = [committed(body.command_id), EventDraft('world.changed', {'revision': state.revision + 1}, command_id=body.command_id)]
         infos = [self._commit(sid, state, self._apply_fact(state, key, value, label), drafts, now, reason='intervention',
                               command=body, body_hash=body_hash, receipt=ack)]
@@ -877,22 +769,19 @@ class Engine:
             self._forced[sid] = GenerationTrigger(kind='intervention', milestone_ids=[], source_event_ids=[event_id])
             infos.append(self._supersede(sid, state, now, target, f'{why} No stored candidate remains eligible; a fresh generation follows.'))
             return ack, infos
-        # Reselect the other eligible candidate; the obsolete job (if any) is superseded, never activated.
+        # Reselect the other eligible candidate; the obsolete scene (if any) is superseded, never activated.
         choice = choice.model_copy(update={'reason': clip(f'Reselected: {why} {choice.reason}')})
         status = self._dialogue_status(sid, target)
         lead = [ev_gen('selection.completed', target.generation_id, selected_candidate_id=new_plan.candidate_id)]
-        old_jobs = []
-        for job in open_jobs:
-            job = job_copy(job, status='superseded', updated_at=now)
-            old_jobs.append(job)
-            lead.append(ev_job(job))
+        old_scenes = [scene_copy(scene, status='superseded') for scene in open_scenes]
         lead += self._cancel_lines(target, plan, status)
-        record = rec(target, validation=validation, selection=choice, pre_selection_revision=state.revision, status='selecting')
-        if new_plan.asset_spec is not None:
-            infos.append(self._create_job(sid, state, now, record, new_plan, job_id=new_job_id, lead=lead, extra_jobs=old_jobs,
-                                          kv=[(f'dialogue:{target.generation_id}', status)]))
+        record = rec(target, validation=validation, selection=choice, pre_selection_revision=state.revision, status='selecting',
+                     scene_id=None)
+        if new_plan.scene_spec is not None:
+            infos.append(self._prepare(sid, state, now, record, new_plan, scene_id=new_scene_id, lead=lead, extra_scenes=old_scenes,
+                                       kv=[(f'dialogue:{target.generation_id}', status)]))
             return ack, infos
-        infos.append(self._commit(sid, state, None, lead, now, jobs=old_jobs, generations=[gen_write(record, lead)],
+        infos.append(self._commit(sid, state, None, lead, now, scenes=old_scenes, generations=[gen_write(record, lead)],
                                   kv=[(f'dialogue:{target.generation_id}', status)]))
         infos += self._proceed(sid, target.generation_id, now)
         return ack, infos
@@ -943,16 +832,16 @@ class Engine:
         state = self.store.load_state(sid)
         cands = [c.model_copy(update={'branch_id': state.branch_id, 'source_revision': state.revision}) for c in original.candidates]
         trigger = GenerationTrigger(kind='replay', milestone_ids=[], source_event_ids=[event_id])
-        ctx = darwin.make_context(state, asset_limits=self.limits())
+        ctx = darwin.make_context(state)
         validation = darwin.validate_all(cands, state, ctx)
         choice = darwin.select(cands, validation, ctx)
         gen_id = self.rt.ids('gen')
         record = GenerationRecord(
-            contract_version=2, generation_id=gen_id, parent_generation_id=None, branch_id=state.branch_id, trigger=trigger,
+            contract_version=CONTRACT_VERSION, generation_id=gen_id, parent_generation_id=None, branch_id=state.branch_id, trigger=trigger,
             source_revision=state.revision, pre_selection_revision=state.revision if choice else None, source_event_ids=[event_id],
             inherited_facts=dict(state.facts), evidence_ids=[e.evidence_id for e in state.evidence if not e.superseded],
             candidates=cands, validation=validation, selection=choice, status='selecting' if choice else 'rejected',
-            superseded_reason=None, outcome_event_ids=[])
+            superseded_reason=None, outcome_event_ids=[], scene_id=None)
         drafts = [ev_gen('generation.started', gen_id, generation_id=gen_id), ev_gen('candidates.proposed', gen_id, generation_id=gen_id)]
         if choice is not None:
             drafts.append(ev_gen('selection.completed', gen_id, selected_candidate_id=choice.selected_candidate_id))

@@ -1,7 +1,8 @@
-"""Version 2 wire contracts (DRAFT, pending Member 1 review).
+"""Version 3 wire contracts: trusted Three.js scene recipes replace build jobs and GLB assets.
 
 Game legality remains the authoritative rules' responsibility: these models validate shape,
-types and bounds only. See contracts/README.md, "v2 proposal — pending Member 1 review".
+types and bounds only. See contracts/README.md ("Contract v3"). v2 payloads (asset_spec, jobs,
+manifests, build_units, contract_version 2) are rejected, never reinterpreted.
 """
 import math
 from datetime import datetime, timezone
@@ -9,7 +10,8 @@ from typing import Annotated, Literal, Union
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
 
-CONTRACT_VERSION = 2
+CONTRACT_VERSION = 3
+MAX_RECIPE_BYTES = 65536  # serialized SceneRecipe JSON bound (64 KiB)
 MAX_SAFE_INT = 2**53 - 1  # JavaScript Number.MAX_SAFE_INTEGER
 ID_PATTERN = r"^[A-Za-z0-9_-]+$"
 Id = Annotated[str, Field(min_length=1, max_length=100, pattern=ID_PATTERN)]
@@ -41,10 +43,14 @@ FACT_TYPES: dict[str, type] = {
 }
 MechanicTag = Literal['sound_distraction', 'bridge_crossing', 'switch_door', 'item_retrieval']
 IntentTag = Literal['retrieve_seal', 'no_harm', 'escape']
-GenerationStatus = Literal['planning', 'selecting', 'building', 'awaiting_client', 'active', 'completed', 'rejected', 'failed', 'superseded']
-JobStatus = Literal['queued', 'running', 'awaiting_client', 'active', 'failed', 'superseded']
-BuildStage = Literal['queued', 'modeling', 'exporting', 'checking', 'loading', 'complete']
-WorkerState = Literal['idle', 'busy', 'unknown', 'unavailable']
+GenerationStatus = Literal['planning', 'selecting', 'awaiting_client', 'active', 'completed', 'rejected', 'failed', 'superseded']
+SceneStatus = Literal['awaiting_client', 'active', 'failed', 'superseded']
+SceneTemplate = Literal['bridge', 'bell']
+# Bounded, allowlisted reasons a browser may report for a failed scene preparation.
+SceneClientErrorCode = Literal[
+    'UNSUPPORTED_TEMPLATE', 'UNSUPPORTED_TEMPLATE_VERSION', 'INVALID_RECIPE', 'BUDGET_EXCEEDED',
+    'WEBGL_UNAVAILABLE', 'WEBGL_CONTEXT_LOST', 'RENDER_FAILED',
+]
 OutcomeKind = Literal[
     'gate_opened', 'gate_closed', 'dragon_distracted', 'dragon_alerted', 'dragon_calmed',
     'seal_collected', 'route_side_entered', 'region_entered', 'objective_completed',
@@ -226,7 +232,6 @@ class Entity(Contract):
     position: Vec3
     yaw: Number
     status: Literal['prepared', 'pending', 'active', 'carried']
-    asset_id: Id | None
     interactions: Annotated[list[Interaction], Field(max_length=16)]
 
 
@@ -389,16 +394,18 @@ class DirectionMovement(Contract):
 Movement = Annotated[Union[RouteMovement, DirectionMovement], Field(discriminator='mode')]
 
 
-class AssetSpec(Contract):
-    kind: Literal['bridge', 'bell']
+class SceneSpec(Contract):
+    """Bounded input for one trusted, versioned Three.js template (metres, Y-up, bridge span along X,
+    unit scale). Position, yaw and entity ID come from the candidate's validated entity; materials
+    come from the authored palette. No URLs, colours, code or mesh data are accepted."""
+    template: SceneTemplate
+    template_version: Literal[1]
     dimensions_m: Dimensions
-    color_hex: Annotated[str, Field(pattern=r'^#[0-9A-Fa-f]{6}$')]
-    style: Literal['low_poly']
     detail: Literal['none', 'railings']
 
     @model_validator(mode='after')
     def supported_detail(self):
-        if self.kind == 'bell' and self.detail != 'none':
+        if self.template == 'bell' and self.detail != 'none':
             raise ValueError('Bell supports detail=none only.')
         return self
 
@@ -420,7 +427,7 @@ class CandidatePlan(Contract):
     entities: Annotated[list[Entity], Field(max_length=4)]
     interactions: Annotated[list[Interaction], Field(max_length=10)]
     navigation_patch: NavigationPatch
-    asset_spec: AssetSpec | None
+    scene_spec: SceneSpec | None  # null: prepared-world-only continuation (no new geometry)
     dialogue: Annotated[list[Dialogue], Field(max_length=4)]
     intent_matches: list[IntentTag]
 
@@ -441,7 +448,7 @@ class SelectionRanking(Contract):
     candidate_id: Id
     goal_match: Count
     preference_match: Count
-    build_units: Count
+    preparation_units: Count  # deterministic complexity estimate (prepared 0, bell 1, bridge 2), not measured time
 
 
 class SelectionResult(Contract):
@@ -474,7 +481,7 @@ class GenerationTrigger(Contract):
 
 
 class GenerationRecord(Contract):
-    contract_version: Literal[2]
+    contract_version: Literal[3]
     generation_id: Id
     parent_generation_id: Id | None
     branch_id: Id
@@ -490,6 +497,7 @@ class GenerationRecord(Contract):
     status: GenerationStatus
     superseded_reason: Text | None
     outcome_event_ids: list[Count]
+    scene_id: Id | None  # the prepared scene recipe for the selected candidate, if any
 
     @model_validator(mode='after')
     def candidate_references(self):
@@ -515,117 +523,48 @@ class GenerationRecord(Contract):
             raise ValueError('pre_selection_revision cannot precede source_revision.')
         if self.selection and self.pre_selection_revision is None:
             raise ValueError('A selected generation must record pre_selection_revision.')
+        if self.scene_id is not None and self.selection is None:
+            raise ValueError('A scene requires a selected candidate.')
+        if self.status == 'awaiting_client' and self.scene_id is None:
+            raise ValueError('awaiting_client requires a prepared scene_id.')
         return self
 
 
-class BuildLimits(Contract):
-    max_objects: Annotated[int, Field(strict=True, ge=1, le=30)]
-    max_triangles: Annotated[int, Field(strict=True, ge=1, le=20000)]
-    max_bytes: Annotated[int, Field(strict=True, ge=1, le=10485760)]
-
-
-class BuildRequest(Contract):
-    contract_version: Literal[2]
-    job_id: Id
+class SceneRecipe(Contract):
+    """Immutable, server-generated recipe for one selected candidate's new content. Every value is
+    copied from a validated candidate; the renderer dispatches on (spec.template, spec.template_version)."""
+    scene_id: Id
+    generation_id: Id
+    candidate_id: Id
     branch_id: Id
-    generation_id: Id
-    candidate_id: Id
     source_revision: Count
-    asset_id: Id
-    spec: AssetSpec
-    limits: BuildLimits
-    deadline_seconds: Annotated[int, Field(strict=True, ge=1, le=30)]
-
-
-class Bounds(Contract):
-    min: Vec3
-    max: Vec3
+    entity_id: Id
+    spec: SceneSpec
 
     @model_validator(mode='after')
-    def ordered_bounds(self):
-        if any(low >= high for low, high in zip(self.min, self.max)):
-            raise ValueError('Bounds require positive extent on every axis.')
+    def bounded_size(self):
+        if len(self.model_dump_json().encode()) > MAX_RECIPE_BYTES:
+            raise ValueError(f'Serialized scene recipe exceeds {MAX_RECIPE_BYTES} bytes.')
         return self
 
 
-class Anchors(Contract):
-    entry: Vec3
-    exit: Vec3
-
-
-class BuildResult(Contract):
-    job_id: Id
-    asset_id: Id
-    local_path: Annotated[str, Field(min_length=1)]
-    byte_size: Annotated[int, Field(strict=True, gt=0)]
-    triangle_count: Count
-    bounds_m: Bounds
-    anchors: Anchors
-    warnings: list[Text]
-
-
-class BuildProgress(Contract):
-    stage: Literal['modeling', 'exporting', 'checking']
-    message: Text
-
-
-class BuildFailure(Contract):
-    code: Id
-    message: Text
-    worker_state: Literal['idle', 'unknown']
-
-
-class Transform(Contract):
-    position: Vec3
-    yaw: Number
-    scale: Literal[1]
-
-
-class CollisionBox(Contract):
-    center: Vec3
-    size: tuple[PositiveNumber, PositiveNumber, PositiveNumber]
-
-
-class AssetManifest(Contract):
-    contract_version: Literal[2]
-    asset_id: Id
-    job_id: Id
-    generation_id: Id
-    candidate_id: Id
-    url: Annotated[str, Field(pattern=r'^/assets/[A-Za-z0-9_-]+\.glb$')]
-    sha256: Annotated[str, Field(pattern=r'^[0-9a-f]{64}$')]
-    byte_size: Annotated[int, Field(strict=True, gt=0, le=10485760)]
-    triangle_count: Annotated[int, Field(strict=True, ge=0, le=20000)]
-    bounds_m: Bounds
-    transform: Transform
-    anchors: Anchors
-    collision: Annotated[list[CollisionBox], Field(max_length=16)]
-    walkable_region_ids: Annotated[list[Id], Field(max_length=8)]
+class SceneRecord(Contract):
+    """A stored recipe and its mutable preparation status. The recipe never changes once stored."""
+    recipe: SceneRecipe
+    status: SceneStatus
+    error_code: Id | None
 
     @model_validator(mode='after')
-    def asset_url_matches(self):
-        if self.url != f'/assets/{self.asset_id}.glb':
-            raise ValueError('Asset URL must match its immutable asset ID.')
-        unique(self.walkable_region_ids, 'Walkable region IDs')
+    def status_and_error(self):
+        if (self.status == 'failed') != (self.error_code is not None):
+            raise ValueError('failed requires error_code; other statuses require null.')
         return self
 
 
-class JobError(Contract):
-    code: Id
-    message: Text
-
-
-class JobRecord(Contract):
-    job_id: Id
+class SceneSummary(Contract):
+    scene_id: Id
     generation_id: Id
-    candidate_id: Id
-    status: JobStatus
-    stage: BuildStage
-    started_at: UtcDatetime | None
-    updated_at: UtcDatetime
-    manifest: AssetManifest | None
-    error: JobError | None
-    worker_state: WorkerState
+    status: SceneStatus
 
 
 class GenerationSummary(Contract):
@@ -639,7 +578,7 @@ class WorldSnapshot(Contract):
     """`revision` counts committed world changes; motion does not bump it. `movement_seq` counts
     changes to the movement plan. `last_input_seq` is the highest accepted input sequence, so a
     reloaded client can continue above it. `simulated_at` is the server time the state was integrated to."""
-    contract_version: Literal[2]
+    contract_version: Literal[3]
     session_id: Id
     branch_id: Id
     scenario_id: Id
@@ -654,7 +593,7 @@ class WorldSnapshot(Contract):
     facts: Facts
     evidence: list[Evidence]
     active_objective: Objective | None
-    jobs: list[JobRecord]
+    scene_summaries: Annotated[list[SceneSummary], Field(max_length=64)]  # active content and pending preparations
     generation_summaries: list[GenerationSummary]
     navigation: Navigation
     movement: Movement | None
@@ -672,8 +611,8 @@ class WorldSnapshot(Contract):
 
 class HealthResponse(Contract):
     status: Literal['ok', 'degraded', 'mock']
-    contract_version: Literal[2]
-    builder_status: WorkerState | Literal['not_configured']
+    contract_version: Literal[3]
+    renderer: Literal['threejs']  # scenes are rendered by trusted frontend templates; no builder dependency
     demo_tools_enabled: StrictBool
     director_status: Literal['configured', 'not_configured']  # static configuration only; not proof of reachability
 
@@ -771,7 +710,7 @@ class CommandReceipt(Contract):
     (null = standing still) at `movement_seq`. A `duplicate` replays the original receipt's data."""
     command_id: Id
     status: Literal['accepted', 'duplicate', 'rejected']
-    job_id: Id | None
+    scene_id: Id | None
     revision: Count
     movement_seq: Count
     movement: Movement | None
@@ -786,17 +725,19 @@ class CommandReceipt(Contract):
         return self
 
 
-class ClientAssetResult(Contract):
+class SceneClientResult(Contract):
+    """Browser readiness for one prepared scene. `ready` is rendering evidence only: activation still
+    requires the server's identity and legality recheck. Idempotent by command_id."""
     command_id: Id
     client_id: Id
-    asset_id: Id
-    status: Literal['loaded', 'failed']
-    error_code: Id | None
+    generation_id: Id
+    status: Literal['ready', 'failed']
+    error_code: SceneClientErrorCode | None
 
     @model_validator(mode='after')
     def status_and_error(self):
-        if (self.status == 'loaded') != (self.error_code is None):
-            raise ValueError('loaded requires null error_code; failed requires an error code.')
+        if (self.status == 'ready') != (self.error_code is None):
+            raise ValueError('ready requires null error_code; failed requires an allowlisted error code.')
         return self
 
 
@@ -858,19 +799,17 @@ class GenerationReasonPayload(GenerationPayload):
     reason: Text
 
 
-class JobUpdatedPayload(Contract):
-    job_id: Id
-    status: JobStatus
-    stage: BuildStage
+class ScenePreparedPayload(GenerationPayload):
+    scene_id: Id
 
 
-class AssetReadyPayload(Contract):
-    job_id: Id
-    manifest: AssetManifest
+class SceneFailedPayload(GenerationPayload):
+    scene_id: Id
+    code: Id
 
 
 class SceneActivatedPayload(GenerationPayload):
-    asset_id: Id | None
+    scene_id: Id | None  # null: prepared reuse (no new geometry, no browser readiness)
 
 
 class ObjectiveCompletedPayload(Contract):
@@ -894,6 +833,11 @@ class WorldChangedPayload(Contract):
     revision: Count
 
 
+class SystemErrorPayload(Contract):
+    code: Id
+    message: Text
+
+
 class Outcome(Contract):
     """A committed gameplay consequence. `entity_id` is the affected entity (e.g. gate_1, seal_1,
     player_1 for region changes); `region_id` is set for region/route outcomes."""
@@ -904,7 +848,7 @@ class Outcome(Contract):
 
 
 class EventBase(Contract):
-    contract_version: Literal[2]
+    contract_version: Literal[3]
     event_id: EventId
     session_id: Id
     branch_id: Id
@@ -912,7 +856,7 @@ class EventBase(Contract):
     timestamp: UtcDatetime
     command_id: Id | None
     generation_id: Id | None
-    job_id: Id | None
+    scene_id: Id | None
 
 
 class CommandCommittedEvent(EventBase):
@@ -945,14 +889,14 @@ class GenerationRejectedEvent(EventBase):
     payload: GenerationReasonPayload
 
 
-class JobUpdatedEvent(EventBase):
-    type: Literal['job.updated']
-    payload: JobUpdatedPayload
+class ScenePreparedEvent(EventBase):
+    type: Literal['scene.prepared']
+    payload: ScenePreparedPayload
 
 
-class AssetReadyEvent(EventBase):
-    type: Literal['asset.ready']
-    payload: AssetReadyPayload
+class SceneFailedEvent(EventBase):
+    type: Literal['scene.failed']
+    payload: SceneFailedPayload
 
 
 class SceneActivatedEvent(EventBase):
@@ -987,7 +931,7 @@ class WorldChangedEvent(EventBase):
 
 class SystemErrorEvent(EventBase):
     type: Literal['system.error']
-    payload: JobError
+    payload: SystemErrorPayload
 
 
 class OutcomeCommittedEvent(EventBase):
@@ -1002,7 +946,7 @@ class MilestoneRecordedEvent(EventBase):
 
 EngineEvent = Annotated[Union[
     CommandCommittedEvent, CommandRejectedEvent, GenerationStartedEvent, CandidatesProposedEvent,
-    SelectionCompletedEvent, GenerationRejectedEvent, JobUpdatedEvent, AssetReadyEvent,
+    SelectionCompletedEvent, GenerationRejectedEvent, ScenePreparedEvent, SceneFailedEvent,
     SceneActivatedEvent, ObjectiveCompletedEvent, GenerationSupersededEvent, DialogueReadyEvent,
     DialogueCancelledEvent, WorldChangedEvent, SystemErrorEvent, OutcomeCommittedEvent, MilestoneRecordedEvent,
 ], Field(discriminator='type')]
@@ -1019,8 +963,6 @@ class FixtureBundle(Contract):
     label: Literal['MOCK']
     snapshot: WorldSnapshot
     generations: Annotated[list[GenerationRecord], Field(min_length=1, max_length=16)]
-    build_request: BuildRequest
-    manifest: AssetManifest
-    job: JobRecord
+    scenes: Annotated[list[SceneRecord], Field(max_length=16)]
     events: list[EngineEvent]
     phases: Annotated[list[FixturePhase], Field(min_length=1, max_length=16)]

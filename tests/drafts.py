@@ -23,8 +23,8 @@ def bridge_far(*preconditions, dialogue=(), title='[test] Bridge the gap to the 
             'entities': [{'entity_id': SOCKET.entity_id, 'template': 'bridge', 'position': list(SOCKET.position), 'yaw': 0.0}],
             'interactions': [],
             'navigation_patch': {'activate_region_ids': list(SOCKET.activates_region_ids), 'barrier_updates': []},
-            'asset_spec': {'kind': 'bridge', 'dimensions_m': [SOCKET.span_m, 0.4, SOCKET.deck_width_m], 'color_hex': '#8B643E',
-                           'style': 'low_poly', 'detail': 'railings'},
+            'scene_spec': {'template': 'bridge', 'template_version': 1, 'dimensions_m': [SOCKET.span_m, 0.4, SOCKET.deck_width_m],
+                           'detail': 'railings'},
             'dialogue': list(dialogue), 'intent_matches': []}
 
 
@@ -38,19 +38,19 @@ def prepared_bell():
     return {'title': '[test] Ring the old bell to lure the dragon', 'grounded_in_event_ids': [], 'objective': RETRIEVE,
             'mechanic_tags': ['sound_distraction', 'item_retrieval'],
             'preconditions': [pre('dragon.can_hear', True), pre('dragon.alive', True)],
-            'entities': [], 'interactions': [RING, PICKUP], 'navigation_patch': NO_PATCH, 'asset_spec': None,
+            'entities': [], 'interactions': [RING, PICKUP], 'navigation_patch': NO_PATCH, 'scene_spec': None,
             'dialogue': [], 'intent_matches': []}
 
 
 def built_bell(position=(2.5, 0.0, 2.5)):
-    """A generated bell (1 build unit) that serves a sound distraction."""
+    """A new bell scene (1 preparation unit) that serves a sound distraction."""
     ring = {'interaction_id': 'ring_bell_2', 'entity_id': 'bell_2', 'type': 'ring', 'parameters': {'target_entity_id': 'dragon_1'}}
     return {'title': '[test] Hang a new bell by the gate', 'grounded_in_event_ids': [], 'objective': RETRIEVE,
             'mechanic_tags': ['sound_distraction', 'item_retrieval'],
             'preconditions': [pre('dragon.can_hear', True), pre('dragon.alive', True)],
             'entities': [{'entity_id': 'bell_2', 'template': 'bell', 'position': list(position), 'yaw': 0.0}],
             'interactions': [ring, PICKUP], 'navigation_patch': NO_PATCH,
-            'asset_spec': {'kind': 'bell', 'dimensions_m': [1.0, 2.0, 1.0], 'color_hex': '#D9AF53', 'style': 'low_poly', 'detail': 'none'},
+            'scene_spec': {'template': 'bell', 'template_version': 1, 'dimensions_m': [1.0, 2.0, 1.0], 'detail': 'none'},
             'dialogue': [], 'intent_matches': []}
 
 

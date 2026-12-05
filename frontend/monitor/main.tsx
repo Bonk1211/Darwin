@@ -43,7 +43,7 @@ function MonitorApp() {
       <summary>Session settings</summary>
       <div className="session-body"><p className="session-line">
         <span>{snapshot?.session_id ?? sessionId}</span>
-        <span>{snapshot ? `Revision ${snapshot.revision} · contract v2` : error ? 'Session unavailable' : 'Connecting to session…'}</span>
+        <span>{snapshot ? `Revision ${snapshot.revision} · contract v${snapshot.contract_version}` : error ? 'Session unavailable' : 'Connecting to session…'}</span>
       </p>
     <form className="goal-strip" method="get">
       <label htmlFor="monitor-session">Game session ID</label>

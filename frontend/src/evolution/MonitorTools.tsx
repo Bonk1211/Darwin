@@ -2,6 +2,7 @@ import { EntityInspector } from './EntityInspector';
 import { useRuntime } from '../shared/runtime';
 import { JudgeControls } from './JudgeControls';
 import { Captions } from './Narration';
+import { SceneStatusPanel } from './SceneStatusPanel';
 
 export function MonitorTools() {
   const { snapshot, generation, events, connection, historyUnavailable, selectedGenerationId, selectGeneration } = useRuntime();
@@ -10,7 +11,7 @@ export function MonitorTools() {
   const originalUrl = new URL(window.location.href);
   originalUrl.searchParams.delete('original');
   if (original) originalUrl.searchParams.set('session', original);
-  return <section className="monitor-tools" aria-label="Generation history and build status">
+  return <section className="monitor-tools" aria-label="Generation history and scene status">
     <p role="status">Connection: {connection}. {connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : 'The world continues independently of this dashboard.'}</p>
     {original && <p className="notice">Replay session · <a href={originalUrl.href}>Return to original session</a></p>}
     <label htmlFor="generation-select">Inspect generation</label>{' '}
@@ -18,18 +19,7 @@ export function MonitorTools() {
       <option value="">Follow latest</option>
       {snapshot?.generation_summaries.map(g => <option key={g.generation_id} value={g.generation_id}>{g.generation_id} · {g.status}</option>)}
     </select>
-    <h3>Build and activation</h3>
-    {generation && <p>{generation.parent_generation_id ?? 'Prepared world'} → {generation.generation_id} · {generation.status}</p>}
-    <p>{generation && snapshot?.active_generation_id === generation.generation_id ? 'This generation is the active scene.' : 'The inspected generation is not the active scene.'}</p>
-    {!snapshot?.jobs.some(j => j.generation_id === generation?.generation_id) && <p className="muted">No build job recorded for this generation.</p>}
-    {snapshot?.jobs.filter(j => j.generation_id === generation?.generation_id).map(job => <article className="candidate" key={job.job_id}>
-      <h4>{job.stage} · {job.status}</h4><p>Job {job.job_id} · worker {job.worker_state}</p>
-      <p>Started: {job.started_at ?? 'Not started'}<br />Last update: {job.updated_at}</p>
-      {job.started_at && <p>Recorded elapsed: {Math.max(0, (Date.parse(job.updated_at) - Date.parse(job.started_at)) / 1000)} seconds</p>}
-      {job.status === 'awaiting_client' && <p>Export ready; awaiting client loading and backend activation. Not yet playable.</p>}
-      {job.status === 'superseded' && <p>Obsolete output must not activate.</p>}
-      {job.error && <p className="error">{job.error.code}: {job.error.message}</p>}
-    </article>)}
+    <SceneStatusPanel />
     <details><summary>Source and outcome references</summary>
       <p>Trigger: {generation?.trigger.kind ?? 'Not recorded'} · milestones: {generation?.trigger.milestone_ids.join(', ') || 'None'}</p>
       <p>Pre-selection revision: {generation?.pre_selection_revision ?? 'Unavailable'}</p>
@@ -40,7 +30,12 @@ export function MonitorTools() {
     <details><summary>Committed generation outcomes</summary>
       {generation?.outcome_event_ids.length ? generation.outcome_event_ids.map(id => {
         const event = scoped.find(e => e.event_id === id);
-        return <p key={id}>Event #{id}: {event?.type === 'objective.completed' ? 'Completed ' + event.payload.objective_id : event?.type === 'outcome.committed' ? event.payload.detail : event?.type ?? 'Details unavailable in retained history'}</p>;
+        return <p key={id}>Event #{id}: {event?.type === 'objective.completed' ? 'Completed ' + event.payload.objective_id
+          : event?.type === 'outcome.committed' ? event.payload.detail
+          : event?.type === 'system.error' ? `${event.payload.code}: ${event.payload.message}`
+          : event?.type === 'generation.rejected' ? event.payload.reason
+          : event?.type === 'scene.failed' ? `Scene preparation failed: ${event.payload.code}`
+          : event?.type ?? 'Details unavailable in retained history'}</p>;
       }) : <p>No outcome references recorded.</p>}
     </details>
     <EntityInspector />

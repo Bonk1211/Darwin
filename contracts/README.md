@@ -1,12 +1,50 @@
-# Shared contracts v2 (draft)
+# Shared contracts v3
 
 Member 2 owns `backend/app/contracts.py`, the canonical Pydantic models. This folder contains their exported [JSON Schema](schema.json), matching [TypeScript types](types.ts), and [MOCK fixture](fixtures/demo.json). HTTP routes are described in [OpenAPI](openapi.json) and the [integration guide](../implementation/SHARED_CONTRACT_AND_INTEGRATION.md). The authored scenario these contracts serve is `ruin_v1` from [Member 1's local scenario plan](../docs/superpowers/plans/2026-12-05-member-1-local-playable-scenario.md); the backend mirror lives in `backend/app/scenario.py` and `backend/app/navigation.py`.
 
 From the repository root, run `make contracts` after changing models (it validates the fixture and rewrites `schema.json` and `openapi.json`), then update `types.ts` and every affected consumer in the same change. `make check-contracts` and `uv --directory backend run --locked pytest ../tests` detect drift. TypeScript is maintained by hand; a test checks its public names and enum members against Python.
 
-## v2 proposal — pending Member 1 review
+## Contract v3 — trusted Three.js scene recipes (current)
 
-**Status: DRAFT owned by Member 2.** Contract v2 replaces the flat cell grid and destination-only movement with elevation-aware surfaces, interruptible movement and reach-checked interaction that mirror `ruin_v1`. Nothing here is agreed until Member 1 reviews it; numbers marked *proposed* come from Member 1's plan and remain unmeasured. `contract_version` is `2` in snapshots, generations, build requests, manifests, events, health and the frontend guard (`api.ts`). The HTTP prefix stays `/api/v1`.
+`contract_version` is `3` in snapshots, generations, events, health and the frontend guard (`api.ts`, `CONTRACT_VERSION`). The HTTP prefix stays `/api/v1`. v3 replaces the Blender/GLB build pipeline with versioned frontend templates driven by small, validated recipes ([design](../docs/superpowers/specs/2026-12-05-supabase-backend-design.md), "Exact new scene boundary"). Storage is still SQLite in this phase; Supabase Postgres is a later phase and does not change these shapes.
+
+**Contract v2 is superseded.** v2 payloads are rejected (HTTP 422 `INVALID_REQUEST`, "Request does not match contract v3", or a client-side contract-version error), never reinterpreted: `contract_version: 2`, `asset_spec`, `Entity.asset_id`, `build_units`, `WorldSnapshot.jobs`, `CommandReceipt.job_id`/envelope `job_id`, `ClientAssetResult`, `job.updated`/`asset.ready`, `HealthResponse.builder_status` and generation status `building`. Older SQLite databases (schema 1) are refused at startup; use a new `DARWIN_DB_PATH`.
+
+### Removed from the public contract
+
+`AssetSpec`, `BuildLimits`, `BuildRequest`, `BuildResult`, `BuildProgress`, `BuildFailure`, `AssetManifest` (with `Bounds`, `Anchors`, `Transform`, `CollisionBox`), `JobRecord`, `JobError`, `JobStatus`, `BuildStage`, `WorkerState`, `ClientAssetResult`; routes `GET /sessions/{s}/jobs/{j}`, `POST /sessions/{s}/jobs/{j}/client-result`, `GET /assets/{id}.glb`, `GET /assets/{id}.mp3`; events `job.updated`, `asset.ready`. `backend/builder/**` remains on disk but nothing imports it.
+
+### Scene shapes
+
+- `SceneSpec {template:"bridge"|"bell", template_version:1, dimensions_m:[x,y,z], detail:"none"|"railings"}`. Dimensions are finite metres within 0.1–12 (Y-up, bridge span along X, unit scale); `railings` is bridge-only. No URLs, colours, materials, code, shaders or meshes: geometry and the authored palette live in the frontend template. Position, yaw and entity come from the candidate's single new entity.
+- `CandidatePlan.scene_spec: SceneSpec | null` replaces `asset_spec`. `null` means prepared-world reuse (no new entity, no recipe, no browser acknowledgment).
+- `SceneRecipe {scene_id, generation_id, candidate_id, branch_id, source_revision, entity_id, spec}`: server-generated, immutable, serialized JSON ≤ 65536 bytes. Renderer dispatch accepts `template_version` 1 only.
+- `SceneRecord {recipe, status:"awaiting_client"|"active"|"failed"|"superseded", error_code}`: `error_code` is set exactly when `failed`. Only status/error_code ever change; the store refuses (and a SQLite trigger aborts) any recipe change.
+- `SceneSummary {scene_id, generation_id, status}`. `WorldSnapshot.scene_summaries` (≤ 64; awaiting/active first, then newest terminal) replaces `jobs`.
+- `GenerationRecord.scene_id: Id | null` (requires a selection; required while `awaiting_client`). `GenerationStatus` drops `building`: lifecycle `planning → selecting → awaiting_client → active → completed`; prepared reuse goes `selecting → active` directly.
+- `SelectionRanking.preparation_units` replaces `build_units`: deterministic complexity estimate (prepared 0, bell 1, bridge 2), not measured time; ranking order is unchanged (goal match, then preference match, then fewer units, then proposal order).
+- `SceneClientResult {command_id, client_id, generation_id, status:"ready"|"failed", error_code}`: `ready` requires `error_code: null`; `failed` requires one of `UNSUPPORTED_TEMPLATE`, `UNSUPPORTED_TEMPLATE_VERSION`, `INVALID_RECIPE`, `BUDGET_EXCEEDED`, `WEBGL_UNAVAILABLE`, `WEBGL_CONTEXT_LOST`, `RENDER_FAILED`.
+- `CommandReceipt.scene_id` and the event envelope's `scene_id` replace `job_id`.
+- `HealthResponse {status, contract_version:3, renderer:"threejs", demo_tools_enabled, director_status}`.
+
+### Routes
+
+| Route | Body | Result |
+|---|---|---|
+| `GET /sessions/{s}/scenes/{scene_id}` | — | `200 SceneRecord`, `404 SCENE_NOT_FOUND`. Refresh/restart-safe; never calls the Director. |
+| `POST /sessions/{s}/scenes/{scene_id}/client-result` | `SceneClientResult` | `202 CommandReceipt`. Idempotent by `command_id` (same body → original receipt as `duplicate`; different body → `409 COMMAND_ID_REUSED`). `404 SCENE_NOT_FOUND`; `409 SCENE_GENERATION_MISMATCH` when `generation_id` is not the recipe's. |
+
+Readiness semantics: `ready` for an `awaiting_client` scene rechecks, under the session lock, that the generation still owns this scene (identity, branch, not superseded) and `check_still_valid` on the latest state, then runs `rules.activate_continuation` and commits entities, navigation, objective, scene/generation status and `scene.activated` atomically (one revision). A stale `ready` is `rejected` (`UNAVAILABLE`) and supersedes the work; it never activates. `failed` marks the scene failed, emits `scene.failed`, fails the current generation and leaves the world unchanged. Readiness for an already-active scene (second tab, refresh) is a `duplicate` with no events; readiness for a failed/superseded scene is `rejected`. The latest readiness per `(scene, client)` is stored as evidence.
+
+### Events
+
+- `scene.prepared {generation_id, scene_id}` — the recipe is persisted (status `awaiting_client`); nothing is playable yet.
+- `scene.failed {generation_id, scene_id, code}` — browser preparation failed; the world is unchanged.
+- `scene.activated {generation_id, scene_id|null}` — the backend committed the continuation (`null`: prepared reuse).
+
+## Carried over from v2 (still current)
+
+The sections below were introduced by contract v2 (elevation-aware surfaces, interruptible movement, reach-checked interaction mirroring `ruin_v1`) and are unchanged in v3 except where noted.
 
 ### Positions and the player
 
@@ -49,7 +87,7 @@ Input commands share `{command_id, input_seq}`; `input_seq` is a strictly increa
 
 World commands keep v1's `{command_id, expected_revision}`: `set_goal {text}`, `say {entity_id, text}`. Interventions keep `expected_revision`.
 
-`CommandReceipt` = `{command_id, status:"accepted"|"duplicate"|"rejected", job_id, revision, movement_seq, movement, rejection:{code, message}|null}`. Rejection codes: `STALE_INPUT`, `INVALID_TARGET`, `UNREACHABLE`, `OUT_OF_REACH`, `OBSTRUCTED`, `UNAVAILABLE`, `GATE_OCCUPIED`. `rejected` requires a rejection, `accepted` forbids one, and a `duplicate` replays the original receipt's data. Schema-invalid requests remain HTTP 422 errors; same command ID with a different body remains 409.
+`CommandReceipt` = `{command_id, status:"accepted"|"duplicate"|"rejected", scene_id, revision, movement_seq, movement, rejection:{code, message}|null}`. Rejection codes: `STALE_INPUT`, `INVALID_TARGET`, `UNREACHABLE`, `OUT_OF_REACH`, `OBSTRUCTED`, `UNAVAILABLE`, `GATE_OCCUPIED`. `rejected` requires a rejection, `accepted` forbids one, and a `duplicate` replays the original receipt's data. Schema-invalid requests remain HTTP 422 errors; same command ID with a different body remains 409.
 
 ### Facts
 
@@ -68,15 +106,11 @@ Input commands that only change motion produce receipts, not events; the fixture
 
 `GenerationRecord` gains `trigger {kind:"session_start"|"milestone"|"goal"|"intervention"|"replay", milestone_ids, source_event_ids}` (milestone triggers reference the `milestone.recorded` events), `pre_selection_revision` (the revision selection evaluated; required once a selection exists; replays start from it) and `superseded_reason` (present exactly when `status = "superseded"`). `parent_generation_id` is the previous generation on the branch. `source_event_ids` remain the outcome events the Director saw.
 
-`CandidatePlan.navigation_patch` is now `NavigationPatch {activate_region_ids, barrier_updates:[{barrier_id, open}]}`; only reserved regions can be activated. `AssetManifest.walkable_cells` becomes `walkable_region_ids`.
+`CandidatePlan.navigation_patch` is `NavigationPatch {activate_region_ids, barrier_updates:[{barrier_id, open}]}`; only reserved regions can be activated.
 
-Reserved bridge socket `bridge_1`: entry [13,2,12.5], exit [16,2,12.5], 3 m span along +X, deck `bridge_deck`, landing `far_landing`, arrival cell [18,12]. A bridge entity uses ID `bridge_1` at position [14.5,2,12.5]; manifest anchors are local and `transform.position + anchor` must equal the socket anchors.
+Reserved bridge socket `bridge_1`: entry [13,2,12.5], exit [16,2,12.5], 3 m span along +X, 3 m deck width, deck `bridge_deck`, landing `far_landing`, arrival cell [18,12]. A bridge entity uses ID `bridge_1` at position [14.5,2,12.5] with yaw 0 (span along X); its `scene_spec.dimensions_m` must be `[3, ≤1, 3]` and its patch must activate exactly `bridge_deck` and `far_landing`. `prepare_scene` and Darwin's `SCENE_SPEC_FIT` check both enforce this.
 
-### Builder boundary
-
-`BuildRequest.contract_version` is `2`; its fields and `BuildResult`, `BuildProgress`, `BuildFailure` are otherwise unchanged, so `backend/builder/adapter.py` needs no change.
-
-### Points Member 1 must review
+### Points raised for Member 1 review (v2)
 
 1. Far landing modelled as a reserved (inactive) region; see above.
 2. Square-grid clearance details: disc radius against non-walkable cells, footprints and closed barriers; keyboard sliding; sweeps stop at the last whole substep (so a wall stop may be up to 0.05 m short of the exact radius limit).
@@ -88,24 +122,24 @@ Reserved bridge socket `bridge_1`: entry [13,2,12.5], exit [16,2,12.5], 3 m span
 
 ## Frozen details (carried over from v1)
 
-- JSON arrays represent cells `[x,z]`, points `[x,z]` and vectors `[x,y,z]`. Coordinates are metres, glTF Y-up, bridge length along X. Rotation is yaw in radians (presentation only), manifest scale is exactly `1`.
+- JSON arrays represent cells `[x,z]`, points `[x,z]` and vectors `[x,y,z]`. Coordinates are metres, Y-up, bridge length along X. Rotation is yaw in radians (presentation only); templates render at unit scale.
 - IDs use ASCII letters, digits, `_`, or `-`; no paths. Timestamps include UTC (`Z` or `+00:00`). Nullable fields are explicitly present. All numbers must be finite.
 - Predicates discriminate on `type` and carry `parameters`: `at_cell {entity_id,cell}`, `owns_item {owner_id,item_id}`, `interaction_activated {interaction_id}`.
 - Interaction parameters are `pickup {item_id}`, `place {item_id,destination_cell}`, `ring {target_entity_id}`, `toggle {target_entity_id}`, `inspect {}`. These name supported mechanics; the backend still validates reachability, ownership, target capability and effects.
 - `GenerationSummary` is `{generation_id,parent_generation_id,status,selected_candidate_id}`. A normal generation has exactly two candidates; planning and terminal records may contain fewer. Candidate IDs and source branch/revision must agree.
-- Asset kinds are `bridge` and `bell`; details are `none` and bridge-only `railings`. Manifest `bounds_m`/`anchors` are local; `transform` positions the asset; `collision` is world space.
-- Build progress is `{stage:"modeling"|"exporting"|"checking",message}`. The internal `BuildResult.local_path` never belongs in public responses. Its [internal fixture](fixtures/build-result.internal.json) must not be imported into the frontend.
-- `HealthResponse` = `{status, contract_version, builder_status, demo_tools_enabled, director_status}`. The live backend reports `status="ok"`; `"mock"` is reserved for fixture transport. `builder_status="not_configured"` until a builder is wired. `director_status` (`configured|not_configured`, added in v2 Phase 3) is static configuration only, not proof the model is reachable. Display mode is frontend-only and absent from wire contracts.
+- Scene templates are `bridge` and `bell` (version 1); details are `none` and bridge-only `railings`.
+- `HealthResponse` = `{status, contract_version, renderer, demo_tools_enabled, director_status}`. The live backend reports `status="ok"`; `"mock"` is reserved for fixture transport. `renderer` is always `"threejs"`. `director_status` (`configured|not_configured`) is static configuration only, not proof the model is reachable. Display mode is frontend-only and absent from wire contracts.
+- `DialogueReadyPayload.audio_url` stays nullable (`/assets/{id}.mp3` pattern); the engine always sends `null` and no audio route is served in this phase.
 
 ## Fixture meaning
 
-`fixtures/demo.json` is labelled **MOCK** and tells the PRD discovery story in four labelled `phases` (events 1–30):
+`fixtures/demo.json` is labelled **MOCK** and tells the PRD discovery story in four labelled `phases` (events 1–27):
 
-1. **initial_proposals** — at session start, `gen_initial` proposes `cand_bell` (ring the prepared bell) and `cand_bridge_seal` (bridge socket). The bridge fails a hard check (it adds no approach to the seal); the bell is selected and activated without a build.
+1. **initial_proposals** — at session start, `gen_initial` proposes `cand_bell` (ring the prepared bell) and `cand_bridge_seal` (bridge socket). The bridge fails a hard check (it adds no approach to the seal); the bell is selected and activated as a prepared reuse (no recipe).
 2. **player_discovery** — with no goal text, the player opens `gate_1`, enters the side ramp (`route_side_entered`), crosses the side landing and terrace, and collects `seal_1` with the dragon alive, able to hear and undistracted. Outcomes, `objective.completed` and milestones are recorded (revision 5).
 3. **supersession** — `gen_initial` is superseded with a concrete reason: the retrieval objective was completed by another route.
-4. **fresh_continuation** — `gen_continuation` (parent `gen_initial`, triggered by four milestones) proposes `cand_far_bridge` (reach the far landing over the reserved socket) and `cand_bell_descent`. The bell descent fails a hard check (its objective is already reachable); the bridge is selected and job `job_bridge_1` is built and awaits the client. Its regions stay inactive in the snapshot until activation.
+4. **fresh_continuation** — `gen_continuation` (parent `gen_initial`, triggered by four milestones) proposes `cand_far_bridge` (reach the far landing over the reserved socket) and `cand_bell_descent`. The bell descent fails a hard check (its objective is already reachable); the bridge is selected and its immutable recipe `scene_bridge_1` is prepared (`scene.prepared`, event 27) and awaits browser readiness. Its regions stay inactive in the snapshot until activation. `fixtures` also carries the `scenes` list (one `SceneRecord`).
 
-Checksums, sizes, triangle counts, timestamps and validation results are illustrative, **not measured builds**; check codes such as `PLAN_ADDS_ROUTE` and `OBJECTIVE_ALREADY_REACHABLE` illustrate Darwin's hard checks before Phase 2C defines them. No GLB exists at the manifest URL. Do not auto-load or acknowledge this fixture asset or portray its progress as live. Browser/public fixture data includes no filesystem paths.
+Timestamps and validation results are illustrative; check codes such as `PLAN_ADDS_ROUTE` and `OBJECTIVE_ALREADY_REACHABLE` illustrate Darwin's hard checks. Do not acknowledge this fixture scene or portray it as live. `frontend/tests/fixtures/evolution-cycle.json` holds three frames of the same story: awaiting_client, failed (`scene.failed`, `RENDER_FAILED`, world unchanged) and active (`scene.activated`).
 
 Schema validation checks structure and bounded values. It does not establish game legality, selection scoring, actual geometry, idempotency or transactional activation; each owner implements and tests those at their boundary.

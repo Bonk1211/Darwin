@@ -32,6 +32,21 @@ test('event parser rejects wrong version, wrong session and malformed envelope',
   assert.throws(() => parseEngineEvent(JSON.stringify(event), 'other_session'));
 });
 
+test('event parser accepts v3 scene events and rejects contract v2 job/asset events', () => {
+  const prepared = fixture.events.find(e => e.type === 'scene.prepared')!;
+  assert.equal(prepared.scene_id, fixture.scenes[0].recipe.scene_id);
+  assert.deepEqual(parseEngineEvent(JSON.stringify(prepared), prepared.session_id), prepared);
+  const failed = { ...prepared, type: 'scene.failed', payload: { ...prepared.payload, code: 'RENDER_FAILED' } };
+  assert.equal(parseEngineEvent(JSON.stringify(failed), prepared.session_id).type, 'scene.failed');
+  for (const bad of [{ ...prepared, contract_version: 2 }, { ...prepared, type: 'job.updated' }, { ...prepared, type: 'asset.ready' },
+    { ...prepared, scene_id: 7 }]) {
+    assert.throws(() => parseEngineEvent(JSON.stringify(bad), prepared.session_id));
+  }
+  assert.equal(fixture.snapshot.contract_version, 3);
+  assert.deepEqual(fixture.snapshot.scene_summaries.map(s => s.status), ['awaiting_client']);
+  assert.equal('jobs' in fixture.snapshot, false);
+});
+
 
 test('local view preferences do not change monitor data-source selection', () => {
   assert.equal(parseViewMode('inspect'), 'inspect');
