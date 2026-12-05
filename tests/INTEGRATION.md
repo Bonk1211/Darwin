@@ -23,7 +23,7 @@ Known non-failing toolchain warnings: Three.js bundle size, React Three Fiber's 
 | Judge separation | 2 + 4 | Disabled backend gate rejects direct intervention/replay calls in every display mode. | Scaffold unit check only; full UI pending |
 | Causal challenge | 2 + 4 | Change hearing in saved pre-selection replay; dependent candidate fails, unaffected candidate can remain; original history unchanged. | Pending |
 | Failure recovery | All | Disconnect Blender/API; keep current scene visible, show honest errors, reject unknown-worker overlap and unconfirmed movement. | Local reset, reload, emulated visibility loss and graphics/storage recovery exercised. Live API and Blender disconnect recovery pending. |
-| Input/accessibility | 1 + 4 | Keyboard mode controls, narrow stacking, typing cannot move player; captions available in all views and audio never replays on mode switch. | Local keyboard focus, typing isolation, narrow stacking and CSS zoom verified. Native 200% zoom and live audio pending. |
+| Input/accessibility | 1 + 4 | Keyboard mode controls, narrow stacking, typing cannot move player; captions available in all views and audio never replays on mode switch. | Local keyboard controls, narrow stacking and CSS zoom verified. The local goal strip has no editable field. Goal typing during live gameplay, native 200% zoom and live audio remain pending. |
 | Rehearsal | All | Five fresh trials: first meaningful response, export/load/activation time, FPS, failures and fallback labels. | Pending |
 
 Before merging: `make test`. After schema changes: regenerate with `make contracts`, update all callers/types/fixtures, then run checks again. A mocked or recorded outcome must stay labelled.
