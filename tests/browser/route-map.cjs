@@ -50,7 +50,9 @@ async function run() {
     assert.equal(await comparison.locator('[data-route="expected"]').count(), 1);
     assert.equal(await comparison.locator('.route-entry').count(), 8);
     assert.equal(await comparison.locator('.route-map-pin').count(), 5);
-    assert.equal(await comparison.getByRole('group', { name: 'Route color legend', exact: true }).getAttribute('transform'), 'translate(452 464)');
+    await comparison.getByRole('group', { name: 'Route color legend', exact: true }).waitFor();
+    const regionTransform = await comparison.locator('[data-region="courtyard"]').getAttribute('transform');
+    assert.match(regionTransform, /rotate\(45\)/, 'Floor geometry should use the same overhead heading as the routes');
     await comparison.getByText('Green · Player route', { exact: true }).waitFor();
     await comparison.getByText('Yellow · Expected route', { exact: true }).waitFor();
     const map = await comparison.locator('.route-map-column').boundingBox();

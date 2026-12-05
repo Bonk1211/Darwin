@@ -3,10 +3,23 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { FixtureBundle } from '../../contracts/types';
 import { comparePreparedRoute } from '../src/evolution/evidence.ts';
-import { buildRouteMap } from '../src/evolution/routeMapData.ts';
+import { buildRouteMap, projectRoutePoint, routeMapTileSize } from '../src/evolution/routeMapData.ts';
+import { keyDirection } from '../src/game/input.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8')) as FixtureBundle;
 const comparison = (events = fixture.events, records = fixture.generations) => comparePreparedRoute(fixture.snapshot, records, events)!;
+
+test('the overhead map uses the playable camera directions', () => {
+  const [originX, originY] = projectRoutePoint([0, 0]);
+  const step = (code: string) => {
+    const [x, y] = projectRoutePoint(keyDirection(new Set([code])));
+    return [Math.round(x - originX), Math.round(y - originY)];
+  };
+  assert.deepEqual(step('KeyW'), [0, -routeMapTileSize]);
+  assert.deepEqual(step('KeyD'), [routeMapTileSize, 0]);
+  assert.deepEqual(step('KeyS'), [0, routeMapTileSize]);
+  assert.deepEqual(step('KeyA'), [-routeMapTileSize, 0]);
+});
 
 test('map uses the earlier selected bell plan and locates committed milestones on the ruin', () => {
   const map = buildRouteMap(comparison());

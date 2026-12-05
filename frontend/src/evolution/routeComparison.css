@@ -15,8 +15,7 @@
 .route-map-region { font: 600 14px 'Montserrat Variable', sans-serif; letter-spacing: 0; fill: #d3dcc2; paint-order: stroke; stroke: #354c3e; stroke-width: 3px; stroke-linejoin: round; }
 .route-map-object { font: 500 14px 'Montserrat Variable', sans-serif; fill: #f0e5c7; paint-order: stroke; stroke: #354c3e; stroke-width: 3px; stroke-linejoin: round; }
 .route-map-footnote { fill: #a6b9a8; font: 11px 'Montserrat Variable', sans-serif; }
-.route-map-callouts { font: 600 12px 'Montserrat Variable', sans-serif; paint-order: stroke; stroke: #192f2c; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-.route-map-callouts .route-map-callout-note { font-size: 12px; font-weight: 400; fill: #c5cdbb; }
+.route-map-note-label { font: 400 12px 'Montserrat Variable', sans-serif; fill: #c5cdbb; paint-order: stroke; stroke: #192f2c; stroke-width: 3px; }
 .route-map-pin { cursor: pointer; outline: none; }
 .route-map-pin-halo { fill: transparent; stroke: transparent; stroke-width: 2px; }
 .route-map-pin[aria-pressed="true"] .route-map-pin-halo, .route-map-pin:hover .route-map-pin-halo, .route-map-pin:focus-visible .route-map-pin-halo { stroke: #e4f7d3; fill: #b6dfaa33; }

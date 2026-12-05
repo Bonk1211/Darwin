@@ -1,9 +1,21 @@
+import { cameraOffset } from '../game/camera.ts';
 import { SCENARIO } from '../game/local/scenario.ts';
 import type { comparePreparedRoute } from './evidence.ts';
 
 export type RouteComparisonResult = NonNullable<ReturnType<typeof comparePreparedRoute>>;
 export type MapPoint = readonly [number, number];
 export interface RouteMilestone { eventId: number; point: MapPoint; detail: string }
+
+const heading = Math.atan2(cameraOffset[0], cameraOffset[2]);
+const sin = Math.sin(heading);
+const cos = Math.cos(heading);
+export const routeMapTileSize = 21;
+export const routeMapRotation = heading * 180 / Math.PI;
+
+/** Overhead projection with the gameplay camera's horizontal heading. SVG y increases down. */
+export function projectRoutePoint([x, z]: MapPoint): MapPoint {
+  return [300 + (cos * x - sin * z) * routeMapTileSize, 35 + (sin * x + cos * z) * routeMapTileSize];
+}
 
 const landmark = (id: string): MapPoint | undefined => {
   const entity = SCENARIO.entities.find(item => item.id === id);
