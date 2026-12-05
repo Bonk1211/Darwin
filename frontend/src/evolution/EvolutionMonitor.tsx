@@ -7,6 +7,7 @@ import { MonitorTools, RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence, generationFailure } from './evidence';
+import { SessionEventLog } from './SessionEventLog';
 import { RouteComparison } from './RouteComparison';
 import { MonitorPresentation, type MonitorView } from './MonitorPresentation';
 import { MonitorSceneProvider } from './monitorScenes';
@@ -113,12 +114,7 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
       <RouteComparison />
       <section className="monitor-step monitor-world-events" aria-labelledby="monitor-world">
         <h3 id="monitor-world">World event</h3>
-        {consequences.length > 0 ? <ul className="monitor-evidence">{consequences.map((event) => <li key={event.event_id}>
-          <span>{event.type === 'world.changed'
-            ? `World updated to revision ${event.payload.revision}`
-            : event.type === 'outcome.committed' ? event.payload.detail : `Objective completed: ${event.payload.objective_id}`}</span>
-          <small className="monitor-reference">Event #{event.event_id}</small>
-        </li>)}</ul> : <p className="muted">No linked world event.</p>}
+        {consequences.length > 0 ? <SessionEventLog events={consequences} label="World event log" /> : <p className="muted">No linked world event.</p>}
         {factKeys.length > 0 && <>
           <h4>{generation ? `State used for planning · revision ${generation.source_revision}` : `Current state · revision ${snapshot?.revision}`}</h4>
           <dl className="monitor-facts">{factKeys.map((key) => {
@@ -190,8 +186,7 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
       })}</div>
     </details>}
     {events.length > 0 && <details data-disclosure-key="events"><summary>Event trail ({events.length})</summary>
-      <ol className="event-list">{events.map((event) =>
-        <li key={event.event_id}><code>#{event.event_id}</code> {event.type}</li>)}</ol>
+      <SessionEventLog events={events} label="Session event trail" />
     </details>}
     </div>
   </section>;
