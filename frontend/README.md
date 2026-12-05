@@ -44,6 +44,8 @@ Import `useRuntime()` from `src/shared/runtime.tsx`:
 
 The live game sends sequenced movement and interaction commands to FastAPI, displays committed world state and prepares versioned bridge and bell scenes. The backend owns persistence and generation. See the [project README](../README.md) for backend configuration.
 
+During generation, decorative bricks orbit near the player while planning is pending. Prepared scene pieces then fly into place when the server activates them. The effect never changes readiness reports or navigation; the supporting base appears immediately on activation. Reduced motion skips the flight, and restored active scenes stay assembled. The local scripted bridge uses the same effect and exposes **Replay build animation** after construction for visual rehearsal.
+
 ## Generation history and judge controls
 
 The read-only monitor can follow the latest generation or pin one per session. It shows recorded route decisions, proposals, persisted scene records, outcome references and gaps in retained event history. Scene details are loaded through the scene endpoint, including a generation’s referenced scene when it is absent from the bounded snapshot summaries. Failed scene reasons come from persisted records; failed/rejected generation reasons come from linked retained events. Missing data is explicit. Prepared-world reuse is shown only when the selected candidate has `scene_spec: null`.

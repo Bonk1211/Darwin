@@ -9,6 +9,7 @@ import { SCENARIO, type Region } from './local/scenario';
 import type { Action, EntityId, LocalState, Vec3 } from './local/types';
 import { Part, SceneArtProvider, useSceneArt, type Material } from './SceneArt';
 import { RuinEnvironment } from './RuinEnvironment';
+import { FlyingAssembly } from './FlyingBricks';
 const { palette, rules } = SCENARIO;
 
 function FollowCamera({ position, reducedMotion }: { position: Vec3; reducedMotion: React.RefObject<boolean> }) {
@@ -34,7 +35,9 @@ function FollowCamera({ position, reducedMotion }: { position: Vec3; reducedMoti
   return null;
 }
 
-function Surface({ region, onClick, showArt = true }: { region: Region; showArt?: boolean; onClick: (event: ThreeEvent<MouseEvent>) => void }) {
+function Surface({ region, onClick, showArt = true, active = true, replay = 0 }: {
+  region: Region; showArt?: boolean; active?: boolean; replay?: number; onClick: (event: ThreeEvent<MouseEvent>) => void;
+}) {
   const { id, x, z, gradeZ, heightAtZ0, requiresBridge } = region;
   const width = x[1] - x[0];
   const depth = z[1] - z[0];
@@ -49,12 +52,7 @@ function Surface({ region, onClick, showArt = true }: { region: Region; showArt?
   const tileZ = depth / rows;
   const stone: Material[] = ['stone', 'stone', 'chalk', 'stone', 'sandstone'];
 
-  return <group name={id}>
-    <mesh position={[centerX, middleY, centerZ]} rotation={[-Math.PI / 2 - slope, 0, 0]} onClick={onClick}>
-      <planeGeometry args={[width, depth * Math.hypot(1, gradeZ)]} />
-      <meshBasicMaterial visible={false} />
-    </mesh>
-    {showArt && <>
+  const art = <>
     <Part tint={requiresBridge ? 'wood' : 'grout'} at={[centerX, middleY - .11, centerZ]}
       size={[width, .22, depth * Math.hypot(1, gradeZ)]} turn={[-slope, 0, 0]} />
     {requiresBridge && [z[0] - .1, z[1] + .1].map(railZ => <group key={railZ}>
@@ -73,7 +71,13 @@ function Surface({ region, onClick, showArt = true }: { region: Region; showArt?
         size={[tileX - .012, thickness, tileZ * (stairs ? 1 : Math.hypot(1, gradeZ)) - .012]}
         turn={stairs ? undefined : [-slope, 0, 0]} shadow={false} />;
     })}
-    </>}
+    </>;
+  return <group name={id}>
+    {active && <mesh position={[centerX, middleY, centerZ]} rotation={[-Math.PI / 2 - slope, 0, 0]} onClick={onClick}>
+      <planeGeometry args={[width, depth * Math.hypot(1, gradeZ)]} />
+      <meshBasicMaterial visible={false} />
+    </mesh>}
+    {showArt && (requiresBridge ? <FlyingAssembly key={replay} active={active} replay={replay > 0}>{art}</FlyingAssembly> : art)}
   </group>;
 }
 
@@ -236,8 +240,9 @@ interface ScenarioSceneProps {
   snapshot?: WorldSnapshot;
   onLiveUse?: (entityId: string) => void;
   children?: ReactNode;
+  buildReplay?: number;
 }
-function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, children }: ScenarioSceneProps) {
+function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, children, buildReplay = 0 }: ScenarioSceneProps) {
   const art = useSceneArt();
   const reducedMotion = useRef(false);
   useEffect(() => {
@@ -267,8 +272,9 @@ function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, ch
     </group>
     {(snapshot ? snapshot.navigation.regions.filter(region => region.active).map(region => ({
       id: region.region_id, x: region.x, z: region.z, heightAtZ0: region.height_at_z0, gradeZ: region.grade_z, requiresBridge: region.requires_bridge,
-    })) : SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge === 'active'))
-      .map(region => <Surface key={region.id} region={region} onClick={pickGround} showArt={!snapshot || !region.requiresBridge} />)}
+    })) : SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge !== 'absent'))
+      .map(region => <Surface key={`${state.runId}:${region.id}`} region={region} onClick={pickGround}
+        active={!region.requiresBridge || state.bridge === 'active'} replay={buildReplay} showArt={!snapshot || !region.requiresBridge} />)}
     {(snapshot ? snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried'
       && ['dragon_1', 'bell_1', 'gate_1', 'seal_1'].includes(entity.entity_id)).map(entity => ({ id: entity.entity_id as EntityId, position: entity.position })) : SCENARIO.entities).map(({ id, position }) => {
       const gate = id === 'gate_1';
