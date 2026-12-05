@@ -4,7 +4,7 @@ import { useDisclosurePreferences } from './preferences';
 import { MonitorTools, RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
-import { collectEvolutionEvidence } from './evidence';
+import { collectEvolutionEvidence, generationFailure } from './evidence';
 import { RouteComparison } from './RouteComparison';
 
 const factLabels: Record<FactKey, string> = {
@@ -52,6 +52,7 @@ export function EvolutionMonitor() {
   if (dataMode === 'local') return local ? <LocalMonitor runtime={local} /> : null;
   const generation = currentGeneration?.branch_id === snapshot?.branch_id ? currentGeneration : null;
   const { observations, statedGoals, commands, consequences } = collectEvolutionEvidence(snapshot, generation, events);
+  const failure = generationFailure(snapshot, generation, events);
   const selection = generation?.selection;
   const selectedCandidate = generation?.candidates.find((candidate) => candidate.candidate_id === selection?.selected_candidate_id);
   const facts = generation?.inherited_facts ?? snapshot?.facts ?? {};
@@ -119,6 +120,7 @@ export function EvolutionMonitor() {
           {generation.generation_id} · {generation.status.replaceAll('_', ' ')}
         </p>}
         {generation?.status === 'superseded' && <p className="notice">This generation is obsolete. Its selected plan is historical and must not activate.</p>}
+        {failure && <p className="error" role="alert">{failure.message}{failure.eventId !== null && <small className="monitor-reference">Recorded event #{failure.eventId}</small>}</p>}
         {selection ? <>
           <h4>{selectedCandidate?.title ?? selection.selected_candidate_id}</h4>
           {selectedCandidate && <p>{selectedCandidate.objective.description}</p>}

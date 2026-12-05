@@ -63,3 +63,16 @@ export function comparePreparedRoute(snapshot: WorldSnapshot | null, records: Ge
     })) ?? [],
   };
 }
+
+export function generationFailure(snapshot: WorldSnapshot | null, generation: GenerationRecord | null, events: EngineEvent[]) {
+  if (!snapshot || !generation || generation.branch_id !== snapshot.branch_id ||
+      !['failed', 'rejected'].includes(generation.status)) return null;
+  const event = events.filter(item => item.session_id === snapshot.session_id && item.branch_id === snapshot.branch_id &&
+    item.generation_id === generation.generation_id && item.revision <= snapshot.revision &&
+    generation.outcome_event_ids.includes(item.event_id) &&
+    ['system.error', 'generation.rejected', 'scene.failed'].includes(item.type)).at(-1);
+  if (event?.type === 'system.error') return { eventId: event.event_id, message: `${event.payload.code}: ${event.payload.message}` };
+  if (event?.type === 'generation.rejected') return { eventId: event.event_id, message: event.payload.reason };
+  if (event?.type === 'scene.failed') return { eventId: event.event_id, message: `Scene preparation failed: ${event.payload.code}` };
+  return { eventId: null, message: 'The recorded failure reason is unavailable in retained event history.' };
+}

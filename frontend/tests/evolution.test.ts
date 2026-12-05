@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { EngineEvent, Evidence, FixtureBundle } from '../../contracts/types';
-import { collectEvolutionEvidence, comparePreparedRoute } from '../src/evolution/evidence.ts';
+import { collectEvolutionEvidence, comparePreparedRoute, generationFailure } from '../src/evolution/evidence.ts';
 
 const fixture = JSON.parse(
   readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8'),
@@ -93,4 +93,17 @@ test('route comparison needs observed action and matching prior history; facts a
   const later = fixture.events.find(event => event.type === 'candidates.proposed' && event.generation_id === 'gen_continuation')!;
   const missingLatest: EngineEvent = { ...later, event_id: 8, revision: 1, generation_id: 'gen_unavailable' };
   assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, [...fixture.events, missingLatest])?.record, undefined);
+});
+
+test('generation failure survives replay and never borrows another generation or branch error', () => {
+  const failed = { ...generation, status: 'failed' as const, outcome_event_ids: [901] };
+  const error: EngineEvent = { ...events[0], event_id: 901, generation_id: failed.generation_id,
+    type: 'system.error', payload: { code: 'DIRECTOR_UNAVAILABLE', message: 'Director is not configured.' } };
+  assert.deepEqual(generationFailure(snapshot, failed, [error]), { eventId: 901, message: 'DIRECTOR_UNAVAILABLE: Director is not configured.' });
+  for (const unrelated of [{ ...error, generation_id: 'other_generation' }, { ...error, branch_id: 'other_branch' },
+    { ...error, session_id: 'other_session' }, { ...error, event_id: 902 }, { ...error, revision: snapshot.revision + 1 }]) {
+    assert.equal(generationFailure(snapshot, failed, [unrelated])?.eventId, null);
+  }
+  assert.equal(generationFailure(snapshot, generation, [error]), null);
+  assert.match(generationFailure(snapshot, failed, [])!.message, /unavailable/);
 });
