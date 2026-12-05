@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { Command, CommandReceipt, EngineEvent, GenerationRecord, HealthResponse, SceneClientResult, SceneErrorCode, WorldSnapshot } from '../../../contracts/types';
 import { decodeLocalState, encodeLocalState, LOCAL_STATE_KEY } from '../game/local/persistence';
 import { api, ApiError, connectEvents } from './api';
-import { createInputSequencer, sceneResultCommand, type InputIntent } from './liveCommands';
+import { createInputQueue, createInputSequencer, sceneResultCommand, type InputIntent } from './liveCommands';
 import { createLocalRunId, createLocalRuntime, type LocalRuntime } from './localRuntime';
 import { acceptSnapshot, appendEvent, parseViewMode, resolveDataMode, VIEW_MODE_KEY, type DataMode, type ViewMode } from './state';
 
@@ -27,7 +27,7 @@ interface Runtime {
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   sendCommand: (command: Command) => Promise<CommandReceipt>;
-  sendInput: (intent: InputIntent) => Promise<CommandReceipt>;
+  sendInput: (intent: InputIntent) => Promise<CommandReceipt | null>;
   reportScene: (sceneId: string, generationId: string, status: 'ready' | 'failed', errorCode: SceneErrorCode | null) => Promise<CommandReceipt>;
 }
 
@@ -68,9 +68,12 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
   children: ReactNode; dataMode: DataMode; sessionId?: string;
 }) {
   const sequence = useRef(createInputSequencer());
+  const inputQueue = useRef(createInputQueue());
+  const serverInputSeq = useRef(0);
   const sceneResults = useRef(new Map<string, SceneClientResult>());
   const [local, setLocal] = useState<LocalRuntime | null>(null);
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null);
+  if (snapshot) serverInputSeq.current = Math.max(serverInputSeq.current, snapshot.last_input_seq);
   const [generation, setGeneration] = useState<GenerationRecord | null>(null);
   const [events, setEvents] = useState<EngineEvent[]>([]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -248,7 +251,9 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       if (event.event_id <= historyThrough) return;
       // Latest identity comes from the snapshot, not a late historical event.
       if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'scene.prepared', 'scene.failed', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
-      if (event.type === 'system.error' || event.type === 'command.rejected') setError(event.payload.message);
+      // The initiating game shows stale-input receipts inline. Keep them in history
+      // without pinning an old movement rejection on every connected screen.
+      if (event.type === 'system.error' || event.type === 'command.rejected' && event.payload.code !== 'STALE_INPUT') setError(event.payload.message);
     }
     function onOffline() {
       if (signal.aborted) return;
@@ -353,6 +358,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       // Receipt acknowledgement is not a full world state; fetch server truth after every action.
       try {
         const next = await api.snapshot(snapshot.session_id);
+        serverInputSeq.current = Math.max(serverInputSeq.current, next.last_input_seq);
         setSnapshot(current => acceptSnapshot(current, next));
       } catch {
         setError('The action was acknowledged, but the latest world state could not be refreshed. Reconnecting…');
@@ -373,7 +379,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
 
   async function sendInput(intent: InputIntent) {
     if (!snapshot || dataMode !== 'live') throw new ApiError(503, 'NO_SESSION', 'Live session is unavailable.');
-    return sendCommand(sequence.current(intent, snapshot.last_input_seq));
+    return inputQueue.current(intent, () => sendCommand(sequence.current(intent, serverInputSeq.current)));
   }
 
   async function reportScene(sceneId: string, generationId: string, status: 'ready' | 'failed', errorCode: SceneErrorCode | null) {

@@ -114,7 +114,9 @@ export function LivePlayableWorld() {
   const send = useCallback((intent: InputIntent) => {
     moving.current = intent.type === 'move_to' || intent.type === 'move_input' || intent.type === 'interact' && intent.payload.approach;
     void latest.current.sendInput(intent).then(receipt => {
-      if (receipt.status === 'rejected') setNotice(receipt.rejection?.message ?? 'The server rejected this action.');
+      if (!receipt) return;
+      if (receipt.status === 'rejected') setNotice(receipt.rejection?.code === 'STALE_INPUT'
+        ? 'A newer input was already applied. Try your action again.' : receipt.rejection?.message ?? 'The server rejected this action.');
       else if (intent.type === 'interact') setNotice('Approaching and using the selected object.');
     }).catch(error => setNotice(error instanceof Error ? error.message : 'Command could not be confirmed.'));
   }, []);

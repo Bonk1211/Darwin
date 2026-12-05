@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInputSequencer, sceneResultCommand } from '../src/shared/liveCommands.ts';
+import { createInputQueue, createInputSequencer, sceneResultCommand } from '../src/shared/liveCommands.ts';
 import { api } from '../src/shared/api.ts';
 
 test('live sequence resumes above server input and remains ordered across concurrent input and stale snapshots', () => {
@@ -8,6 +8,41 @@ test('live sequence resumes above server input and remains ordered across concur
   assert.equal(next({ type: 'stop', payload: {} }, 17, 'cmd_1').input_seq, 18);
   assert.equal(next({ type: 'stop', payload: {} }, 10, 'cmd_2').input_seq, 19);
   assert.equal(next({ type: 'stop', payload: {} }, 30, 'cmd_3').input_seq, 31);
+});
+
+test('a delayed input cannot be overtaken and releasing the key drops unsent heartbeats', async () => {
+  const enqueue = createInputQueue();
+  const next = createInputSequencer();
+  const direction = { type: 'move_input', payload: { direction: [1, 0] } } as const;
+  const sent: number[] = [];
+  let release!: () => void;
+  const ack = new Promise<void>(resolve => { release = resolve; });
+  const move = () => enqueue({ type: direction.type, payload: { direction: [...direction.payload.direction] } }, async () => {
+    sent.push(next({ type: 'move_input', payload: { direction: [1, 0] } }, 108).input_seq);
+    await ack;
+    return 'moved';
+  });
+  const first = move();
+  const old = move();
+  const last = move();
+  const stop = enqueue({ type: 'stop', payload: {} }, async () => {
+    sent.push(next({ type: 'stop', payload: {} }, 108).input_seq);
+    return 'stopped';
+  });
+  assert.deepEqual(sent, [109]);
+  assert.deepEqual(await Promise.all([old, last]), [null, null]);
+  release();
+  assert.deepEqual(await Promise.all([first, stop]), ['moved', 'stopped']);
+  assert.deepEqual(sent, [109, 110]);
+});
+
+test('an input transport failure does not strand later actions', async () => {
+  const enqueue = createInputQueue();
+  const stop = { type: 'stop' as const, payload: {} };
+  const failed = enqueue(stop, async () => { throw new Error('offline'); });
+  const later = enqueue(stop, async () => 'ack');
+  await assert.rejects(failed, /offline/);
+  assert.equal(await later, 'ack');
 });
 
 test('uncertain scene callback and browser reload reuse identical callback identity and body', () => {

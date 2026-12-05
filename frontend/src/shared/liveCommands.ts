@@ -10,6 +10,32 @@ export function createInputSequencer() {
   };
 }
 
+// Input numbers are allocated at dispatch. A later POST must never overtake an
+// earlier one, including while the transport is retrying that same command ID.
+export function createInputQueue() {
+  let running = false;
+  type Job = { intent: InputIntent; run: () => Promise<void>; skip: () => void };
+  const pending: Job[] = [];
+  async function drain() {
+    if (running) return;
+    running = true;
+    try {
+      while (pending.length) await pending.shift()!.run();
+    } finally { running = false; }
+  }
+  return function enqueue<T>(intent: InputIntent, dispatch: () => Promise<T>): Promise<T | null> {
+    return new Promise((resolve, reject) => {
+      // Only the newest unsent keyboard direction matters. A stop or interaction
+      // also supersedes it, but explicit actions retain their relative order.
+      if (pending.at(-1)?.intent.type === 'move_input') pending.pop()!.skip();
+      pending.push({ intent, skip: () => resolve(null), run: async () => {
+        try { resolve(await dispatch()); } catch (cause) { reject(cause); }
+      } });
+      void drain();
+    });
+  };
+}
+
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 export function sceneResultCommand(storage: StorageLike, sessionId: string, sceneId: string, generationId: string,
   status: 'ready' | 'failed', errorCode: SceneErrorCode | null, newId: () => string = () => crypto.randomUUID()): SceneClientResult {
