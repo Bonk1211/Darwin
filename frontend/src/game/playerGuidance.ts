@@ -36,6 +36,8 @@ function entityTarget(entity: Entity, interaction: Interaction): GuidanceTarget 
 }
 
 export function actionLabel(entity: Entity, interaction: Interaction, world: WorldSnapshot): string {
+  if (interaction.type === 'release') return 'Use seal';
+  if (interaction.type === 'inspect' && entity.template === 'dragon' && world.player.inventory.includes('seal_1') && !world.facts['dragon.freed']) return 'Inspect dragon with seal';
   if (interaction.type === 'ring' && entity.template === 'bell' && entity.entity_id !== 'bell_1') return 'Ring new bell';
   if (interaction.type === 'toggle' && entity.template === 'gate') return world.facts['gate.open'] ? 'Close gate' : 'Open gate';
   return `${interaction.type} ${entity.template}`;
@@ -80,6 +82,7 @@ function retrievalGuidance(world: WorldSnapshot, itemId: string): PlayerGuidance
 export function playerGuidance(world: WorldSnapshot, alreadyAlerted: boolean): PlayerGuidance {
   const planning = world.generation_summaries.some(g => ['planning', 'selecting', 'awaiting_client'].includes(g.status));
   const hasSeal = world.player.inventory.includes('seal_1');
+  if (world.facts['dragon.freed'] && !world.active_objective) return { text: 'The binding is broken. The dragon is free and the stairs are open.' };
   if (planning && (world.facts['dragon.alert'] || alreadyAlerted) && guardCanReact(world)) {
     return { text: 'The dragon spotted you. Darwin is preparing your next move.' };
   }
@@ -102,6 +105,7 @@ export function playerGuidance(world: WorldSnapshot, alreadyAlerted: boolean): P
     const entity = world.entities.find(e => usable(e) && e.interactions.some(i => i.interaction_id === p.parameters.interaction_id));
     const interaction = entity?.interactions.find(i => i.interaction_id === p.parameters.interaction_id);
     if (!entity || !interaction) continue;
+    if (interaction.type === 'release') return { text: 'The seal fits the glowing shackle. Use it to free the dragon.', target: entityTarget(entity, interaction) };
     const text = interaction.type === 'ring' ? (entity.entity_id === 'bell_1'
       ? 'Ring the marked courtyard bell to draw the dragon away.' : 'A new bell appeared. Ring the marked bell to draw the dragon away.')
       : `${actionLabel(entity, interaction, world)} at the gold marker.`;

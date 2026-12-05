@@ -11,18 +11,18 @@ export type Range = [number, number];
 /** World-space [dx, dz]; each component in [-1, 1]. */
 export type Direction = [number, number];
 export type FactKey =
-  | 'dragon.alive' | 'dragon.can_hear' | 'dragon.distracted' | 'dragon.alert' | 'gate.open'
+  | 'dragon.freed' | 'dragon.alive' | 'dragon.can_hear' | 'dragon.distracted' | 'dragon.alert' | 'gate.open'
   | 'seal.owner' | 'route.side_entered' | 'bridge.active' | 'player.region';
 export type Facts = Partial<{
-  'dragon.alive': boolean; 'dragon.can_hear': boolean; 'dragon.distracted': boolean; 'dragon.alert': boolean;
+  'dragon.freed': boolean; 'dragon.alive': boolean; 'dragon.can_hear': boolean; 'dragon.distracted': boolean; 'dragon.alert': boolean;
   'gate.open': boolean; 'seal.owner': Id; 'route.side_entered': boolean; 'bridge.active': boolean; 'player.region': Id;
 }>;
 export type FactValue = boolean | string;
-export type MechanicTag = 'sound_distraction' | 'bridge_crossing' | 'switch_door' | 'item_retrieval';
+export type MechanicTag = 'sound_distraction' | 'bridge_crossing' | 'switch_door' | 'item_retrieval' | 'guardian_rescue';
 export type IntentTag = 'retrieve_seal' | 'no_harm' | 'escape';
 export type GenerationStatus = 'planning' | 'selecting' | 'awaiting_client' | 'active' | 'completed' | 'rejected' | 'failed' | 'superseded';
 export type SceneStatus = 'awaiting_client' | 'active' | 'failed' | 'superseded';
-export type SceneTemplate = 'bridge' | 'bell';
+export type SceneTemplate = 'bridge' | 'bell' | 'shackle';
 /** Bounded, allowlisted reasons a browser may report for a failed scene preparation. */
 export type SceneErrorCode =
   | 'UNSUPPORTED_TEMPLATE' | 'UNSUPPORTED_VERSION' | 'UNSUPPORTED_TEMPLATE_VERSION' | 'INVALID_RECIPE' | 'BUDGET_EXCEEDED'
@@ -30,10 +30,10 @@ export type SceneErrorCode =
 export type OutcomeKind =
   | 'gate_opened' | 'gate_closed' | 'dragon_distracted' | 'dragon_alerted' | 'dragon_calmed'
   | 'seal_collected' | 'route_side_entered' | 'region_entered' | 'objective_completed'
-  | 'bridge_activated' | 'entity_inspected';
+  | 'bridge_activated' | 'entity_inspected' | 'guardian_freed' | 'guardian_inspected_with_seal';
 export type MilestoneKind =
   | 'gate_opened' | 'dragon_distracted' | 'dragon_alerted' | 'seal_collected' | 'route_side_entered'
-  | 'region_entered' | 'objective_completed' | 'bridge_activated';
+  | 'region_entered' | 'objective_completed' | 'bridge_activated' | 'guardian_inspected_with_seal';
 export type RejectionCode = 'STALE_INPUT' | 'INVALID_TARGET' | 'UNREACHABLE' | 'OUT_OF_REACH' | 'OBSTRUCTED' | 'UNAVAILABLE' | 'GATE_OCCUPIED';
 export type TriggerKind = 'session_start' | 'milestone' | 'goal' | 'intervention' | 'replay';
 export type Predicate =
@@ -46,6 +46,7 @@ type InteractionBase = { interaction_id: Id; entity_id: Id };
 export type Interaction = InteractionBase & (
   | { type: 'pickup'; parameters: { item_id: Id } }
   | { type: 'place'; parameters: { item_id: Id; destination_cell: Cell } }
+  | { type: 'release'; parameters: { target_entity_id: Id } }
   | { type: 'ring'; parameters: { target_entity_id: Id } }
   | { type: 'toggle'; parameters: { target_entity_id: Id } }
   | { type: 'inspect'; parameters: Record<string, never> }
@@ -53,7 +54,7 @@ export type Interaction = InteractionBase & (
 export interface InteractionRef { entity_id: Id; interaction_id: Id }
 /** World entity; the player is reported in WorldSnapshot.player, not here. `carried` entities are not rendered. */
 export interface Entity {
-  entity_id: Id; template: 'player' | 'dragon' | 'seal' | 'tunnel' | 'terrain' | 'npc' | 'bridge' | 'bell' | 'gate' | 'switch';
+  entity_id: Id; template: 'player' | 'dragon' | 'seal' | 'tunnel' | 'terrain' | 'npc' | 'bridge' | 'bell' | 'gate' | 'switch' | 'shackle';
   position: Vec3; yaw: number; status: 'prepared' | 'pending' | 'active' | 'carried'; interactions: Interaction[];
 }
 /** Authoritative position at WorldSnapshot.simulated_at; cell = [floor(x), floor(z)]. */

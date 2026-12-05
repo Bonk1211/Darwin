@@ -127,6 +127,18 @@ function Adventurer({ position, tick, reducedMotion }: { position: Vec3; tick: n
   </group>;
 }
 
+function ActorPosition({ id, position, reducedMotion, children }: {
+  id: EntityId; position: Readonly<Vec3>; reducedMotion: React.RefObject<boolean>; children: ReactNode;
+}) {
+  const group = useRef<Group>(null);
+  const start = useRef(position);
+  const target = useRef(new Vector3());
+  useFrame((_, dt) => {
+    if (group.current) group.current.position.lerp(target.current.set(...position), reducedMotion.current ? 1 : 1 - Math.exp(-4 * dt));
+  });
+  return <group ref={group} name={id} position={start.current}>{children}</group>;
+}
+
 function Dragon({ mood, reducedMotion, bellPosition }: { mood: LocalState['dragon']; reducedMotion: React.RefObject<boolean>; bellPosition?: Vec3 }) {
   const head = useRef<Group>(null);
   const wings = useRef<Group>(null);
@@ -287,7 +299,7 @@ function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, ch
       const gate = id === 'gate_1';
       const dragon = id === 'dragon_1';
       const seal = id === 'seal_1';
-      return <group key={id} name={id} position={position}>
+      return <ActorPosition key={id} id={id} position={position} reducedMotion={reducedMotion}>
         {gate ? <Gate open={state.gateOpen} /> : dragon ? <Dragon mood={state.dragon} reducedMotion={reducedMotion}
           bellPosition={ringingBell} />
           : seal ? <Seal owned={state.sealOwned} /> : <Bell />}
@@ -297,7 +309,7 @@ function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, ch
           onClick={(event) => { event.stopPropagation(); if (onLiveUse) onLiveUse(id); else onUse(id, primaryAction[id]); }}>
           <meshBasicMaterial visible={false} />
         </mesh>}
-      </group>;
+      </ActorPosition>;
     })}
     {children}
     <Adventurer key={state.runId} position={state.player.position} tick={state.tick} reducedMotion={reducedMotion} />

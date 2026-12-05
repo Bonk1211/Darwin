@@ -491,7 +491,8 @@
               "sound_distraction",
               "bridge_crossing",
               "switch_door",
-              "item_retrieval"
+              "item_retrieval",
+              "guardian_rescue"
             ],
             "type": "string"
           },
@@ -523,6 +524,7 @@
                 "inspect": "#/$defs/InspectInteraction",
                 "pickup": "#/$defs/PickupInteraction",
                 "place": "#/$defs/PlaceInteraction",
+                "release": "#/$defs/ReleaseInteraction",
                 "ring": "#/$defs/RingInteraction",
                 "toggle": "#/$defs/ToggleInteraction"
               },
@@ -537,6 +539,9 @@
               },
               {
                 "$ref": "#/$defs/RingInteraction"
+              },
+              {
+                "$ref": "#/$defs/ReleaseInteraction"
               },
               {
                 "$ref": "#/$defs/ToggleInteraction"
@@ -1599,7 +1604,8 @@
             "bridge",
             "bell",
             "gate",
-            "switch"
+            "switch",
+            "shackle"
           ],
           "title": "Template",
           "type": "string"
@@ -1642,6 +1648,7 @@
                 "inspect": "#/$defs/InspectInteraction",
                 "pickup": "#/$defs/PickupInteraction",
                 "place": "#/$defs/PlaceInteraction",
+                "release": "#/$defs/ReleaseInteraction",
                 "ring": "#/$defs/RingInteraction",
                 "toggle": "#/$defs/ToggleInteraction"
               },
@@ -1656,6 +1663,9 @@
               },
               {
                 "$ref": "#/$defs/RingInteraction"
+              },
+              {
+                "$ref": "#/$defs/ReleaseInteraction"
               },
               {
                 "$ref": "#/$defs/ToggleInteraction"
@@ -2163,6 +2173,7 @@
           },
           "propertyNames": {
             "enum": [
+              "dragon.freed",
               "dragon.alive",
               "dragon.can_hear",
               "dragon.distracted",
@@ -3088,6 +3099,7 @@
         },
         "fact_key": {
           "enum": [
+            "dragon.freed",
             "dragon.alive",
             "dragon.can_hear",
             "dragon.distracted",
@@ -3142,7 +3154,8 @@
             "route_side_entered",
             "region_entered",
             "objective_completed",
-            "bridge_activated"
+            "bridge_activated",
+            "guardian_inspected_with_seal"
           ],
           "title": "Kind",
           "type": "string"
@@ -3809,7 +3822,9 @@
             "region_entered",
             "objective_completed",
             "bridge_activated",
-            "entity_inspected"
+            "entity_inspected",
+            "guardian_inspected_with_seal",
+            "guardian_freed"
           ],
           "title": "Kind",
           "type": "string"
@@ -4197,6 +4212,7 @@
       "properties": {
         "fact_key": {
           "enum": [
+            "dragon.freed",
             "dragon.alive",
             "dragon.can_hear",
             "dragon.distracted",
@@ -4315,6 +4331,41 @@
       "title": "Region",
       "type": "object"
     },
+    "ReleaseInteraction": {
+      "additionalProperties": false,
+      "properties": {
+        "interaction_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Interaction Id",
+          "type": "string"
+        },
+        "entity_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "release",
+          "title": "Type",
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/RingParameters"
+        }
+      },
+      "required": [
+        "interaction_id",
+        "entity_id",
+        "type",
+        "parameters"
+      ],
+      "title": "ReleaseInteraction",
+      "type": "object"
+    },
     "ReplayRequest": {
       "additionalProperties": false,
       "properties": {
@@ -4334,6 +4385,7 @@
         },
         "fact_key": {
           "enum": [
+            "dragon.freed",
             "dragon.alive",
             "dragon.can_hear",
             "dragon.distracted",
@@ -5288,7 +5340,8 @@
         "template": {
           "enum": [
             "bridge",
-            "bell"
+            "bell",
+            "shackle"
           ],
           "title": "Template",
           "type": "string"
@@ -6163,6 +6216,7 @@
           },
           "propertyNames": {
             "enum": [
+              "dragon.freed",
               "dragon.alive",
               "dragon.can_hear",
               "dragon.distracted",
@@ -6424,6 +6478,7 @@
           "inspect": "#/$defs/InspectInteraction",
           "pickup": "#/$defs/PickupInteraction",
           "place": "#/$defs/PlaceInteraction",
+          "release": "#/$defs/ReleaseInteraction",
           "ring": "#/$defs/RingInteraction",
           "toggle": "#/$defs/ToggleInteraction"
         },
@@ -6438,6 +6493,9 @@
         },
         {
           "$ref": "#/$defs/RingInteraction"
+        },
+        {
+          "$ref": "#/$defs/ReleaseInteraction"
         },
         {
           "$ref": "#/$defs/ToggleInteraction"

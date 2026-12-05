@@ -33,8 +33,9 @@ CHECKED_STATUSES = ('selecting', 'awaiting_client')  # pending with a stored sel
 OPEN_SCENE_STATUSES = ('awaiting_client',)
 INTERVENTION_FACTS: tuple[str, ...] = ('dragon.can_hear',)
 TRIGGER_MILESTONES: frozenset[str] = frozenset({
-    rules.MS_GATE_OPENED, rules.MS_DRAGON_ALERTED, rules.MS_DRAGON_DISTRACTED, rules.MS_ROUTE_SIDE_ENTERED, rules.MS_SEAL_COLLECTED,
+    rules.INSPECT_WITH_SEAL, rules.MS_GATE_OPENED, rules.MS_DRAGON_ALERTED, rules.MS_DRAGON_DISTRACTED, rules.MS_ROUTE_SIDE_ENTERED, rules.MS_SEAL_COLLECTED,
 })
+RESCUE_REASON = 'The player returned to inspect the dragon with the royal seal.'
 GUARD_ENCOUNTER_REASON = 'The dragon spotted the player on the guarded main stairs, creating an opportunity to distract it.'
 OUTCOME_EVENT_TYPES = frozenset({
     'selection.completed', 'generation.rejected', 'scene.prepared', 'scene.failed', 'scene.activated', 'generation.superseded',
@@ -328,7 +329,8 @@ class Engine:
         elif meaningful:
             bypass = any(m.milestone_id == rules.MS_SEAL_COLLECTED for m in meaningful) and rules.seal_bypassed_guard(state)
             alert = any(m.milestone_id == rules.MS_DRAGON_ALERTED for m in meaningful)
-            if self._live_active(state, gens) and not (bypass or alert):
+            rescue = any(m.milestone_id == rules.INSPECT_WITH_SEAL for m in meaningful)
+            if state.facts.get('dragon.freed') or (self._live_active(state, gens) and not (bypass or alert or rescue)):
                 return None
             kind, extra = 'milestone', []
         elif not gens:
@@ -370,6 +372,9 @@ class Engine:
             nonlocal validation_attempt
             validation_attempt += 1
             checks = darwin.validate_all(cands, source_state, sel_ctx)
+            if sel_ctx.rescue and not any(v.eligible and darwin.is_rescue(c) for c, v in zip(cands, checks)):
+                return [*darwin.semantic_reasons(cands, source_state, sel_ctx),
+                        'Include a valid guardian_shackle scene with the sole release_guardian action and completion predicate.']
             if sel_ctx.guard_encounter and not any(v.eligible and darwin.guard_bell_objective(c)
                                                    for c, v in zip(cands, checks)):
                 errors = darwin.semantic_reasons(cands, source_state, sel_ctx)
@@ -456,13 +461,14 @@ class Engine:
         trigger = await self._request(sid, state, gens)
         if trigger is None:
             return None, []
-        seal_bypass = (trigger.kind == 'milestone' and rules.MS_SEAL_COLLECTED in trigger.milestone_ids
+        seal_bypass = (rules.INSPECT_WITH_SEAL not in trigger.milestone_ids and trigger.kind == 'milestone' and rules.MS_SEAL_COLLECTED in trigger.milestone_ids
                        and rules.seal_bypassed_guard(state))
         infos = []
         guard_encounter = guard_trigger(trigger)
-        if seal_bypass or guard_encounter:
+        rescue = rules.INSPECT_WITH_SEAL in trigger.milestone_ids
+        if seal_bypass or guard_encounter or rescue:
             for prior in gens:
-                reason = GUARD_ENCOUNTER_REASON if guard_encounter else seal_bypass_reason(prior, state)
+                reason = RESCUE_REASON if rescue else GUARD_ENCOUNTER_REASON if guard_encounter else seal_bypass_reason(prior, state)
                 if prior.status == 'active' and reason:
                     infos.append(await self._supersede(sid, state, now, prior, reason))
                     state = infos[-1].state
@@ -480,7 +486,7 @@ class Engine:
                                   generations=[record], kv=[(f'presel:{gen_id}', state)])
         ctx = build_context(state, trigger=trigger, recent_outcomes=await self.store.recent_events(sid, ('outcome.committed',), 20),
                             superseded_summaries=self._superseded_summaries(gens), seal_bypass=seal_bypass)
-        sel_ctx = darwin.make_context(state, scene_limits=self.limits(), seal_bypass=seal_bypass, guard_encounter=guard_encounter)
+        sel_ctx = darwin.make_context(state, scene_limits=self.limits(), seal_bypass=seal_bypass, guard_encounter=guard_encounter, rescue=rescue)
         logger.info('generation.started session=%s generation=%s trigger=%s', sid, gen_id, trigger.kind)
         return (gen_id, state, ctx, sel_ctx), [*infos, info]
 
@@ -777,6 +783,9 @@ class Engine:
     # ------------------------------------------------------------------ supersession and activation
 
     async def _route_change_reason(self, sid: str, record: GenerationRecord, state: WorldState) -> str | None:
+        if (rules.INSPECT_WITH_SEAL in state.recorded_milestone_ids and rules.INSPECT_WITH_SEAL not in record.trigger.milestone_ids
+                and any(m.milestone_id == rules.INSPECT_WITH_SEAL for m in await self.store.list_milestones(sid, unclaimed=True))):
+            return RESCUE_REASON
         if reason := seal_bypass_reason(record, state):
             return reason
         if guard_trigger(record.trigger):

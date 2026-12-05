@@ -5,9 +5,10 @@ import type { Entity, SceneErrorCode, SceneRecord } from '../../../contracts/typ
 import { compileSceneGeometry, createSceneGeometry, disposeSceneGeometry, ScenePreparationError } from './sceneRecipes';
 import { FlyingAssembly } from './FlyingBricks';
 
-export function GeneratedScene({ record, entity, onResult }: {
+export function GeneratedScene({ record, entity, onResult, released = false }: {
   record: SceneRecord;
   entity: Entity;
+  released?: boolean;
   onResult: (sceneId: string, status: 'ready' | 'failed', errorCode: SceneErrorCode | null) => void;
 }) {
   const { gl, camera, scene } = useThree();
@@ -31,7 +32,10 @@ export function GeneratedScene({ record, entity, onResult }: {
     return () => { ready.current = false; if (owned) disposeSceneGeometry(owned); };
     // A recipe is immutable for its scene ID. Status changes reuse the same owned geometry.
   }, [sceneId, gl, camera, scene]);
-  useFrame(() => {
+  useFrame((_, delta) => {
+    if (group && entity.template === 'shackle' && released) {
+      group.rotation.z = Math.min(Math.PI / 2, group.rotation.z + delta * 4);
+    }
     if (!ready.current || !group) return;
     ready.current = false;
     if (status.current === 'awaiting_client') callback.current(sceneId,

@@ -20,6 +20,7 @@ import sideRoute from './portraits/side-route.webp';
 import { MonitorAgentProvider } from './monitorAgents';
 
 const factCards: Record<FactKey, { label: string; portrait: string }> = {
+  'dragon.freed': { label: 'Guardian freed', portrait: dragon },
   'dragon.alive': { label: 'Dragon alive', portrait: dragon },
   'dragon.can_hear': { label: 'Dragon can hear', portrait: dragon },
   'dragon.distracted': { label: 'Dragon distracted', portrait: dragon },

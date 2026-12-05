@@ -28,16 +28,37 @@ class ModelClient:
         await self._sdk.close()
 
     async def decide(self, payload: dict, *, deadline: float) -> dict:
+        loop = asyncio.get_running_loop()
         try:
             async with asyncio.timeout_at(deadline):
-                response = await self._http.post('https://openrouter.ai/api/alpha/decisions',
-                    headers={'Authorization': f'Bearer {self._key}'}, json=payload)
-                response.raise_for_status()
-                return response.json()
+                for attempt in (1, 2):
+                    delay = 0.2
+                    try:
+                        response = await self._http.post('https://openrouter.ai/api/alpha/decisions',
+                            headers={'Authorization': f'Bearer {self._key}'}, json=payload)
+                        response.raise_for_status()
+                        return response.json()
+                    except httpx2.HTTPStatusError as error:
+                        status = error.response.status_code
+                        message = f'OpenRouter Decisions returned HTTP {status}.'
+                        retryable = status in (429, 500, 502, 503, 504)
+                        retry_after = error.response.headers.get('retry-after')
+                        if retry_after is not None:
+                            # OpenRouter specifies delay seconds. Never retry early on an unrecognized header.
+                            if retry_after.isascii() and retry_after.isdecimal() and len(retry_after) < 10:
+                                delay = float(retry_after)
+                            else:
+                                retryable = False
+                    except httpx2.RequestError as error:
+                        message = f'OpenRouter Decisions transport failed ({type(error).__name__}).'
+                        retryable = isinstance(error, (httpx2.ConnectError, httpx2.ConnectTimeout))
+                    except ValueError:
+                        raise DirectorError('ROUTING_INVALID', 'OpenRouter Decisions returned invalid JSON.') from None
+                    if not retryable or attempt == 2 or loop.time() + delay >= deadline:
+                        raise DirectorError('DIRECTOR_UNAVAILABLE', f'{message} Attempts: {attempt}.') from None
+                    await asyncio.sleep(delay)
         except TimeoutError:
             raise DirectorError('DIRECTOR_TIMEOUT', 'OpenRouter Decisions exceeded its routing deadline.') from None
-        except (httpx2.HTTPError, ValueError):
-            raise DirectorError('DIRECTOR_UNAVAILABLE', 'OpenRouter Decisions request failed.') from None
 
     async def generate(self, model: str, instructions: str, payload: dict, output_type: type[BaseModel], *, deadline: float) -> ModelResponse:
         import json

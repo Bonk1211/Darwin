@@ -178,3 +178,28 @@ async def test_worker_incomplete_response_reports_the_cause(reason, code):
         assert client._sdk.responses.parse.await_count == 1
     finally:
         await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('status', 'headers', 'attempts'), [
+    (503, {'Retry-After': '0'}, 2), (429, {'Retry-After': '90'}, 1), (401, {}, 1),
+])
+async def test_decisions_recovers_within_budget_and_preserves_safe_failure(status, headers, attempts):
+    calls = []
+    def handle(request):
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx2.Response(status, headers=headers, json={'error': 'private provider detail'})
+        return httpx2.Response(200, json=answer())
+    client = ModelClient('secret', transport=httpx2.MockTransport(handle))
+    try:
+        decision = client.decide({}, deadline=asyncio.get_running_loop().time() + 3)
+        if attempts == 2:
+            assert await decision == answer()
+        else:
+            with pytest.raises(DirectorError) as exc:
+                await decision
+            assert exc.value.message == f'OpenRouter Decisions returned HTTP {status}. Attempts: 1.'
+        assert len(calls) == attempts
+    finally:
+        await client.close()

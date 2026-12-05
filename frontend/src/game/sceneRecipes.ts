@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, type BufferGeometry, type Camera, type Scene, type WebGLRenderer } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, TorusGeometry, Mesh, MeshStandardMaterial, type BufferGeometry, type Camera, type Scene, type WebGLRenderer } from 'three';
 import type { SceneErrorCode, SceneRecipe } from '../../../contracts/types.ts';
 import { SCENARIO } from './local/scenario.ts';
 
@@ -38,11 +38,11 @@ export function validateSceneRecipe(value: unknown): SceneRecipe {
   if (!Number.isSafeInteger(value.source_revision) || (value.source_revision as number) < 0) invalid('Invalid source revision.');
   const spec = value.spec;
   if (!exactKeys(spec, ['template', 'template_version', 'dimensions_m', 'detail'])) return invalid('Invalid template fields.');
-  if (spec.template !== 'bridge' && spec.template !== 'bell') throw new ScenePreparationError('UNSUPPORTED_TEMPLATE', 'Unknown scene template.');
+  if (spec.template !== 'bridge' && spec.template !== 'bell' && spec.template !== 'shackle') throw new ScenePreparationError('UNSUPPORTED_TEMPLATE', 'Unknown scene template.');
   if (spec.template_version !== 1) throw new ScenePreparationError('UNSUPPORTED_VERSION', 'Unknown template version.');
   if (!Array.isArray(spec.dimensions_m) || spec.dimensions_m.length !== 3
     || !spec.dimensions_m.every(value => typeof value === 'number' && Number.isFinite(value) && value >= .1 && value <= 12)) invalid('Invalid dimensions.');
-  if (spec.detail !== 'none' && spec.detail !== 'railings' || spec.template === 'bell' && spec.detail === 'railings') invalid('Invalid template detail.');
+  if (spec.detail !== 'none' && spec.detail !== 'railings' || spec.template !== 'bridge' && spec.detail === 'railings') invalid('Invalid template detail.');
   if (new TextEncoder().encode(JSON.stringify(value)).length > 65536) throw new ScenePreparationError('BUDGET_EXCEEDED', 'Scene recipe exceeds 64 KiB.');
   return structuredClone(value) as unknown as SceneRecipe;
 }
@@ -95,6 +95,18 @@ export function createSceneGeometry(input: SceneRecipe): Group {
       for (const offset of [-.46, 0, .46]) box([x * .035, y * .75, z * .055], [offset * x, y * .375, side * z * .47]);
     }
     metal.dispose();
+  } else if (recipe.spec.template === 'shackle') {
+    wood.color.set('#414b50');
+    metal.color.set('#ffcf65');
+    metal.emissive.set('#ffb640');
+    metal.emissiveIntensity = .65;
+    box([x, .15 * y, z], [0, .075 * y, 0]);
+    for (let i = 0; i < 5; i++) {
+      add(new TorusGeometry(.21, .065, 8, 20), [i * .07, (.25 + i * .085) * y, -i * .23], i === 4 ? metal : wood);
+      group.children.at(-1)!.rotation.y = i % 2 ? Math.PI / 2 : Math.PI / 6;
+    }
+    add(new CylinderGeometry(.17, .17, .12, 6), [.26, .6 * y, -.85], metal);
+    group.children.at(-1)!.rotation.x = Math.PI / 2;
   } else {
     box([x, y * .1, z], [0, y * .05, 0]);
     for (const side of [-1, 1]) box([x * .12, y * .85, z * .2], [side * x * .39, y * .525, 0]);

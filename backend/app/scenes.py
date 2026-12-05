@@ -69,6 +69,10 @@ def prepare_scene(candidate: CandidatePlan, generation_id: str, scene_id: str) -
         problems = darwin.bridge_fit_problems(entity, candidate)
         if problems:
             raise SceneRejected('SCENE_SOCKET_MISMATCH', '; '.join(problems) + '.')
+    elif spec.template == 'shackle':
+        if (not darwin.is_rescue(candidate) or entity.position != darwin.SHACKLE_POSITION
+                or tuple(spec.dimensions_m) != (1, 1.2, 1) or entity.yaw != 0):
+            raise SceneRejected('SCENE_SOCKET_MISMATCH', 'Shackle must match the guardian binding and its terrace anchor.')
     else:
         problems = darwin.bell_dimension_problems(spec.dimensions_m)
         if problems:
@@ -76,6 +80,8 @@ def prepare_scene(candidate: CandidatePlan, generation_id: str, scene_id: str) -
         if any(s.entity_id == entity.entity_id for s in SCENARIO.sockets):
             raise SceneRejected('SCENE_SOCKET_MISMATCH', f'{entity.entity_id} is a reserved bridge socket, not a bell.')
     objects, triangles = (15, 180) if spec.template == 'bridge' else (5, 120)
+    if spec.template == 'shackle':
+        objects, triangles = 7, 1700
     limits = SceneLimits()
     if objects > limits.max_objects or triangles > limits.max_triangles:
         raise SceneRejected('SCENE_BUDGET_EXCEEDED', 'Scene exceeds the trusted template budget.')
