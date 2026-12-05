@@ -97,7 +97,6 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
         <div><dt>Recent events</dt><dd>{events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id).length}</dd></div>
       </dl>}
     </div>
-    {selectedGenerationId && <p className="notice">Pinned generation {selectedGenerationId} {standalone && view !== 'Overview' && <button onClick={() => selectGeneration(null)}>Follow latest</button>}</p>}
     <div hidden={standalone && view !== 'Overview'}>
     <EvolutionTree inspectProposal={(id, candidate) => {
       if (!snapshot) return;

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useRuntime } from '../shared/runtime';
 import { GenerationPicker } from './MonitorTools';
 import { SessionEventLog } from './SessionEventLog';
@@ -22,10 +22,11 @@ function readView(options: readonly MonitorView[]): MonitorView {
 export function MonitorPresentation({ standalone, children }: { standalone: boolean;
   children: (view: MonitorView, changeView: (view: MonitorView) => void) => ReactNode }) {
   const runtime = useRuntime();
-  const { snapshot, selectedGenerationId, connection, scriptedDirector, dataMode, viewMode } = runtime;
+  const { snapshot, selectedGenerationId, selectGeneration, connection, scriptedDirector, dataMode, viewMode } = runtime;
   const options = standalone ? views : views.slice(0, 2);
   const [view, setView] = useState(() => readView(options));
   const panel = useId();
+  const controls = useRef<HTMLDivElement>(null);
   const root = useDisclosurePreferences(snapshot?.session_id);
   const scenes = useMonitorScenes();
   const state = deriveIslandState({ ...runtime, local: dataMode === 'local',
@@ -48,7 +49,16 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
           document.getElementById(panel + index)?.focus();
         }}>{name}</button>)}
     </div>
-      {dataMode !== 'local' && <div className="island-generation"><GenerationPicker /></div>}
+      {dataMode !== 'local' && <div className="island-generation" ref={controls}>
+        {selectedGenerationId && <div className="generation-pin">
+          <span>Pinned generation <code>{selectedGenerationId}</code></span>
+          <button type="button" onClick={() => {
+            selectGeneration(null);
+            controls.current?.querySelector('select')?.focus();
+          }}>Follow latest</button>
+        </div>}
+        <div className="generation-picker"><GenerationPicker /></div>
+      </div>}
     </div>
     {(!standalone || scriptedDirector) && <div className="island-context">
       {!standalone && <span role="status">{dataMode === 'local' ? 'No Game Master connected.' : connection}</span>}

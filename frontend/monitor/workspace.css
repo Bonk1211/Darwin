@@ -43,7 +43,13 @@
   & .view-bar { justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--inset); margin-bottom: 20px; flex-wrap: wrap; }
   & .view-bar .island-generation {
     margin-inline-start: auto; max-width: 100%; min-width: 0; padding: 4px 0;
-    flex-wrap: nowrap; justify-content: flex-end; gap: 8px;
+    flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px;
+  }
+  & :is(.generation-pin, .generation-picker) {
+    display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%;
+  }
+  & .generation-pin span { overflow-wrap: anywhere; }
+  & .generation-pin button { flex: none; padding: 6px 10px; font-size: 12px;
   }
   & .island-generation label { margin: 0; white-space: nowrap; }
   & .island-generation select { width: 22ch; min-width: 0; font-size: 13px; }

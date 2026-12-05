@@ -31,7 +31,6 @@ export function EvolutionTree({ inspectProposal }: Props) {
   return <section className="lineage" aria-labelledby="lineage-title">
     <header><h2 id="lineage-title">Evolution tree</h2><div className="lineage-actions">
       <button aria-pressed={list} onClick={() => setList(!list)}>List view</button>
-      <button disabled={!selectedGenerationId} onClick={() => selectGeneration(null)}>Follow latest</button>
     </div></header>
     <div className={'lineage-viewport' + (list ? ' lineage-list' : '')} tabIndex={0} role="region" aria-label="Storyline lineage">
       <div className="lineage-plot" style={{ width: x(maxDepth) + 228, height: y(rows - 1) + 46 }}>

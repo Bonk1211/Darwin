@@ -80,7 +80,10 @@ async function run() {
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     assert.equal(await page.locator('#generation-select').inputValue(), 'gen_initial');
     await page.getByRole('tab', { name: 'Agent Island', exact: true }).click();
-    await page.locator('#generation-select').selectOption('');
+    await page.locator('.view-bar').getByText('Pinned generation gen_initial', { exact: true }).waitFor();
+    await page.locator('.view-bar').getByRole('button', { name: 'Follow latest', exact: true }).click();
+    assert.equal(await page.locator('#generation-select').inputValue(), '');
+    assert.equal(await page.locator('.generation-pin').count(), 0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.island-map-label').first().waitFor();
