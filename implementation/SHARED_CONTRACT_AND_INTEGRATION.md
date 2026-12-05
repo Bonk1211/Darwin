@@ -1,11 +1,18 @@
 # Darwin Engine — Shared contract and integration guide
 
+> **Current Three.js-only direction — 5 December 2026:** The [two-dev handoff](../docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md) and [Supabase/Three.js design](../docs/superpowers/specs/2026-12-05-supabase-backend-design.md) supersede the build/export/asset-Storage pipeline and old ownership assignments below. Use trusted Three.js templates and persisted scene recipes, with server-authoritative activation. These older implementation details describe the former design; current code still needs the coordinated v3 migration. Gameplay/story requirements remain unless explicitly replaced.
+
+
 Contract version: `1`. Status: typed contracts and a runnable MOCK scaffold now exist; live engine behaviour below remains the implementation target. Product scope lives in the [latest PRD](../MVP_PRD_Offscript.md). Member 2 owns this contract; all members must agree before changing a field or enum. See the [project startup guide](../README.md) and [concrete schema details](../contracts/README.md).
 
 ## Planned scenario-first contract revision
 
 The [authored scenario plan](../docs/authored-scenario-and-generation-guardrails.md) supersedes the earlier flat, locked-travel product direction. Member 1 can prototype against a labelled local simulator while Member 2 builds deterministic endpoints. Agree elevation, interruption, input ordering/expiry and approach-before-use semantics and fixtures early. Update Python/TypeScript models, schemas, callers and tests together before claiming live compatibility. The destination-only command and movement shapes documented below describe the current scaffold, not sufficient interfaces for the newly confirmed controls. No revised wire format is implied by this planning update.
 
+
+## Supabase persistence revision (5 December 2026)
+
+The [Supabase backend design](../docs/superpowers/specs/2026-12-05-supabase-backend-design.md) and [two-developer plans](../docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md) define the new internal persistence boundary. HTTP/SSE contracts remain the client API. FastAPI uses async Postgres transactions; the browser does not write Supabase tables or subscribe to a second event source. Asset manifests retain `/assets/{asset_id}.glb`, resolved by the backend to a verified private Storage object. Local Blender paths remain internal staging only. Upload verification precedes the database manifest/event commit because Storage and Postgres are not one transaction. This revision is planned; the current scaffold still serves MOCK data.
 
 ## 1. Shared rules
 
@@ -207,7 +214,7 @@ Target layout: `frontend/`, `backend/app/`, `backend/builder/`, `contracts/`, `t
 Target commands once implemented: `uv run uvicorn app.main:app --host 127.0.0.1 --port 8000` from backend; `npm run dev -- --host 127.0.0.1 --port 5173` from frontend. One worker; disable hot reload for demo. Pin working Blender/add-on/MCP versions. Blender GUI/add-on must be running if required by the pinned integration; do not assume headless compatibility.
 
 1. Fixture integration: shared models, two candidates, selection and sample manifest; visibly mocked.
-2. State integration: real commands, SQLite, SSE and game movement without AI.
+2. State integration: real commands, Supabase Postgres, SSE and game movement without AI.
 3. Director integration: player-discovered route → committed milestone/outcome → two fresh internal next-beat proposals → reproducible selection; no text required.
 4. Builder integration: selected spec → real GLB → client readiness → committed scene.
 5. Proof integration: real lifecycle replaces all fake progress; inspect inherited facts.

@@ -562,7 +562,9 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
         title='Darwin Engine API',
         version='2.0.0',
         description='Authoritative Darwin Engine backend (contract v2 draft): durable sessions, deterministic commands and SSE.',
-        responses={code: {'model': ErrorResponse} for code in (403, 404, 409, 422, 429, 503)},
+        # Python versions use different default reason phrases for HTTP 422.
+        responses={code: {'model': ErrorResponse} for code in (403, 404, 409, 429, 503)}
+        | {422: {'model': ErrorResponse, 'description': 'Request validation failed.'}},
         lifespan=lifespan,
     )
     app.state.settings = settings

@@ -13,12 +13,23 @@ Start FastAPI on port 8000 and set `VITE_DATA_MODE=live` for the game to use HTT
 
 `npm test` runs the shared frontend tests. `npm run build` type-checks both frontends and builds the game into `dist/` and the monitor into `monitor/dist/`. For a separate deployment, set the game's `VITE_MONITOR_URL` to the dashboard address and route `/api` on each origin to FastAPI. Keep credentials server-side.
 
+## Local playable scenario (no backend)
+
+Run `VITE_DATA_MODE=local npm run dev` with the backend stopped. Focus the game and use WASD/arrows, click ground to move, or click objects to approach and use them. E uses the nearby action; Escape cancels; Reset scenario starts a fresh run. See the [ruin rulebook](../docs/scenarios/ruin-v1.md) for the guarded, bell and gate routes and labelled scripted bridge.
+
+Local mode retains Play/Inspect/Demo layouts and an in-page facts monitor fed only by the local simulation. Inspect releases held keys and pending auto-use; the visible-tab clock continues. Tab hiding suspends local simulation. Local state stays in sessionStorage and is never uploaded as authoritative state.
+
+The standalone Evolution Monitor is for backend sessions: an explicit session ID forces HTTP mode even if `VITE_DATA_MODE=local`; without a session it shows the labelled MOCK preview. Local run IDs are not backend session IDs. Live/fixture game mode retains main's separate monitor link and does not render a second embedded dashboard.
+
+Both builds use contract v2 for backend data. Local scenario schema 1 remains internal. A live backend failure never falls back to local success. Keep credentials out of all `VITE_*` values.
+
 ## Shared handoff
 
 Import `useRuntime()` from `src/shared/runtime.tsx`:
 
 | Field | Use |
 | --- | --- |
+| `dataMode`, `local` | Explicit local-only simulation; never trusted backend facts. |
 | `snapshot`, `generation`, `events` | Same authoritative/fixture data for both screens. |
 | `connection`, `error`, `isMock`, `health` | Honest connection state and backend feature flags. |
 | `sendCommand(command)` | Submit an exact shared command; an accepted receipt is not a successful action. |
@@ -33,3 +44,11 @@ Import `useRuntime()` from `src/shared/runtime.tsx`:
 - **Member 4:** dashboard selection and job detail, judge controls gated by `health.demo_tools_enabled`, one shared captions/audio queue. Goal input lives in the game.
 - **Members 1 + 2:** replace fixture transport with real state and prove retry/reconnect semantics. The current backend deliberately rejects unimplemented mutations.
 - **Members 1 + 3:** test an asymmetric GLB in the browser; no real Blender round trip is claimed by this scaffold.
+
+## Member 4 monitor controls
+
+The monitor can follow latest or pin a generation; its selection is stored per session. It shows retired generations, actual job records, source/outcome references, and unavailable-history notices using the published contract v2. Judge tools require a live connected backend with `demo_tools_enabled`; the supplied MOCK backend intentionally cannot execute them. Completed/historical encounters use a separate replay link.
+
+The game owns Start Demo Audio, mute and narration. The monitor shows silent caption history. Audio is optional; failures preserve captions. The server-side adapter in `backend/app/narration.py` needs Member 2's approved text, provider and registry callbacks before live use. No credentials belong in frontend environment variables.
+
+Narration browser regression: `tests/browser/member4-narration.js` is a Playwright Page scenario (run with the browser tool's filename option). It requires the MOCK API on 8000 and a separate game server started with `VITE_DATA_MODE=live` on 5175. If the preview server is already running, Vite needs `--bypass-lock` for this test instance. All synthesis/audio and event delivery are controlled by the test; this is not a live generation demo. It verifies historical-audio suppression, caption alignment, serialization, cancellation, branch reset and mute, and closes its test page afterward.

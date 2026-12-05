@@ -8,22 +8,55 @@ Known non-failing toolchain warnings: Three.js bundle size, React Three Fiber's 
 
 | Gate | Owners | Procedure | Evidence / result |
 |---|---|---|---|
-| Authored scenario | 1 | Reset and replay guarded, distraction and discovered routes using both inputs, stairs/slopes and auto-use. Verify initial/final facts and fresh run identity; no AI needed. | Pending |
-| Simulator/API parity | 1 + 2 | Replay the same scenario actions against local simulation and deterministic endpoints; compare semantic outcomes, rejected actions and recovery. Local success never enters live state as trusted evidence. | Pending |
-| Art/guardrail handoff | 1 + 2 + 3 | Publish real browser reference, palette, traversal/clearance rules and placement limits; reject a generated asset/spec outside approved bounds. Numeric performance budgets require measurement. | Pending |
-| Scripted/live distinction | 1 + 4 | Scripted continuation is visibly labelled; live generation evidence requires actual model/build events. API outage never silently switches to local simulation. | Pending |
+| Authored scenario | 1 | Reset and replay guarded, distraction and discovered routes using both inputs, stairs/slopes and auto-use. Verify initial/final facts and fresh run identity; no AI needed. | Local replay and browser routes verified. [Rulebook](../docs/scenarios/ruin-v1.md) |
+| Simulator/API parity | 1 + 2 | Replay the same scenario actions against local simulation and deterministic endpoints; compare semantic outcomes, rejected actions and recovery. Local success never enters live state as trusted evidence. | Local recipes verified. Deterministic endpoint and cross-language parity pending. |
+| Art/guardrail handoff | 1 + 2 + 3 | Publish real browser reference, palette, traversal/clearance rules and placement limits; reject a generated asset/spec outside approved bounds. Numeric performance budgets require measurement. | Local palette, traversal limits, screenshots and prepared bridge documented. All three local route samples are within 33.3 ms p95. Generated asset validation pending. [Rulebook](../docs/scenarios/ruin-v1.md) |
+| Scripted/live distinction | 1 + 4 | Scripted continuation is visibly labelled; live generation evidence requires actual model/build events. API outage never silently switches to local simulation. | Scripted bridge verified in local mode. Real generation remains pending. |
 | Shared state | 1 + 2 + 4 | Create a real session; both views show the same revision/cursor. Refresh and reconnect without duplicate commands/events. | Pending |
 | First GLB | 1 + 3 | Export asymmetric marker; verify metres, Y-up, X-axis bridge span and entry/exit anchors in browser. | Pending |
 | Visual/readability target | 1 + 3 + 4 | Fixed angled camera, readable alternate-route cues and minimal game HUD; prepared/generated assets share scale/palette; dashboard remains legible. Verify in browser, not concept art. | Pending |
-| Player discovery | 1 + 2 + 4 | Ignore both proposals; use prepared alternate passage/gate, acquire seal without text input; source action/outcome events prove success. | Pending |
+| Player discovery | 1 + 2 + 4 | Ignore both proposals; use prepared alternate passage/gate, acquire seal without text input; source action/outcome events prove success. | Local gate bypass, passage discovery and one seal pickup verified without goal input. Live milestone derivation pending. |
 | Director + selection | 2 + 4 | Committed milestone triggers two fresh next-beat plans from resulting facts; stored checks/ranking reproduce winner; completed retrieval goal is not reissued. | Pending |
 | Supersession + deduplication | All | Complete objective during a pending build; late result cannot activate, owned seal persists, one new continuation is scheduled; retries/refresh/ordinary steps do not duplicate work. | Pending |
 | Activation | 1 + 2 + 3 | One selected build → manifest → browser load result → backend revalidation → playable route. Failed/superseded output never activates. | Pending |
 | Mode lifecycle | All | During real build switch Demo → Inspect → Play; verify one session, request, stream, export, acknowledgment effect and activation. | Pending |
 | Judge separation | 2 + 4 | Disabled backend gate rejects direct intervention/replay calls in every display mode. | Scaffold unit check only; full UI pending |
 | Causal challenge | 2 + 4 | Change hearing in saved pre-selection replay; dependent candidate fails, unaffected candidate can remain; original history unchanged. | Pending |
-| Failure recovery | All | Disconnect Blender/API; keep current scene visible, show honest errors, reject unknown-worker overlap and unconfirmed movement. | Pending |
-| Input/accessibility | 1 + 4 | Keyboard mode controls, narrow stacking, typing cannot move player; captions available in all views and audio never replays on mode switch. | Pending |
+| Failure recovery | All | Disconnect Blender/API; keep current scene visible, show honest errors, reject unknown-worker overlap and unconfirmed movement. | Local reset, reload, emulated visibility loss and graphics/storage recovery exercised. Live API and Blender disconnect recovery pending. |
+| Input/accessibility | 1 + 4 | Keyboard mode controls, narrow stacking, typing cannot move player; captions available in all views and audio never replays on mode switch. | Local keyboard controls, narrow stacking and CSS zoom verified. The local goal strip has no editable field. Goal typing during live gameplay, native 200% zoom and live audio remain pending. |
 | Rehearsal | All | Five fresh trials: first meaningful response, export/load/activation time, FPS, failures and fallback labels. | Pending |
 
 Before merging: `make test`. After schema changes: regenerate with `make contracts`, update all callers/types/fixtures, then run checks again. A mocked or recorded outcome must stay labelled.
+
+
+## PR #1 integration repair — 5 December 2026
+
+Merged main's v2 contracts, pure backend modules and standalone monitor into the local-play branch. Local mode keeps its local facts/layout controls; backend sessions use the separate monitor and contract v2. Explicit monitor sessions force HTTP even when the game environment selects local mode.
+
+Verification after merging main through 8e6faf9: 198 backend tests on Python 3.12, 100 frontend tests, both frontend builds, and schema/OpenAPI checks. The initial repair also passed its 193-test backend suite and export check on Python 3.14. HTTP 422 OpenAPI description is explicit to remove Python-version reason-phrase drift. Browser smoke on isolated ports verified local mode makes no API requests, switching Inspect/Demo retains the run and one canvas, and the standalone no-session monitor shows v2 MOCK evidence. With a session ID and backend unavailable it attempts HTTP and reports failure rather than starting local simulation. Full gameplay/performance routes were not rerun for this merge; prior captures and benchmarks above remain historical evidence.
+## Member 4 implementation checks (2026-12-05, Windows)
+
+- Frontend tests: 7 passed, including caption cancellation, generation supersession, branch/session isolation and future-revision filtering.
+- Production builds: game and standalone monitor passed; existing game bundle-size warning remains.
+- Browser fixture checks: generation selection survives refresh, MOCK judge controls are disabled, awaiting-client does not imply activation, and no horizontal overflow at 500px.
+- Simulated API checks (not live engine evidence): revision-conflict message displayed after intervention; replay action returned a separate URL with original-session reference. Browser automation initially raced disclosure restoration; the replay check was completed after opening the loaded section.
+- Python toolchain provisioned in the temporary directory; backend tests now execute. Adapter tests cover registered audio, caption-only fallback, supersession and rejection of non-contract audio URLs.
+- Full gameplay, retained-history recovery, real Blender activation, live judge mutation, provider-backed TTS and five rehearsals remain pending on owning members' implementations. No production schema was changed.
+
+For the confirmed standalone architecture, replace the old mode-lifecycle gate with: open/refresh the attached monitor during a build; verify the same backend session, one connection per app, no monitor-issued asset acknowledgment, no duplicate generation, and no monitor audio playback.
+
+Follow-up verification: real FastAPI MOCK HTTP/SSE attachment replayed all 8 fixture events, kept the pinned generation on reload, issued zero POSTs, and used one SSE stream per page load. Controlled browser narration tests verified serial playback, cancellation advancing the queue, and mute stopping playback. These are transport/component tests, not a generated gameplay rehearsal.
+
+Remote handoff audit (2026-12-05): inspected `origin/codex/member-one-local-scenario` at `f0ff8bf` and `origin/codex/member-2-backend` at `f190f6b` without merging. Member 1 has a local simulator and scenario evidence, but its shell differs from the confirmed standalone monitor. Member 2 has deterministic rules/Director/selection modules and a draft contract v2; its `main.py` still describes a read-only MOCK API and retains mutation stubs. Current Member 4 work stays on main's contract v1 per the strict-schema instruction. A coordinated approved contract/runtime integration is required before the real five-run demonstration; these branches do not currently supply that end-to-end service.
+
+Latest validation totals: 8 frontend tests and 34 backend tests pass. Three additional MOCK cycle frames in `frontend/tests/fixtures/evolution-cycle.json` validate as existing `FixtureBundle` values. Browser checks display building/failed/active distinctly, retain superseded-generation access, and never mark building or failed frames active. The backend schema/OpenAPI drift checks pass unchanged. These results supersede the earlier toolchain-unavailable note.
+
+## After main contract-v2 pull
+
+Main is now f190f6b. Member 4 fixtures and consumers were migrated to the exact pulled contract; no local schema/OpenAPI modifications were made. Frontend tests: 8 passed. Backend suite: 198 passed on Python 3.15, with baseline Python 3.11 verification following. Both production builds passed. JSON Schema drift check passed. OpenAPI matched under Python 3.11; Python 3.15 only renamed HTTP 422 descriptions, so the committed contract was preserved. Real v2 MOCK HTTP/SSE browser checks replayed 30 events, retained gen_initial selection after reload, recovered the persisted supersession reason, had no page errors, and no overflow at 500px. Expanded proposal and nested gameplay disclosures now restore after asynchronous record loading.
+
+The remote-branch v2 blocker above is superseded by this pull. Live HTTP mutations, asset publication and combined gameplay integration remain unfinished in the backend; real rehearsals and recording remain pending.
+
+Final contract-v2 verification for this pass: 198 backend tests pass on Python 3.11.18 as well as Python 3.15; all 8 frontend tests and both builds pass. A simulated lost replay response was retried with the same command ID and produced a labelled replay link retaining the original session. No local contract/schema changes were made.
+
+The committed browser narration regression now passes against the actual app tree rather than manually importing a second RuntimeProvider. The initial harness duplicated a hot-reloaded React context and was corrected before committing. It verifies audio received before Start is skipped, batched captions match the playing line, cancellation advances the queue, branch switches require a new Start, and mute stops playback.
