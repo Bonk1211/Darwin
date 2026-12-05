@@ -1,5 +1,6 @@
 """Luna makes tier choices; application code only validates their shape."""
 import math
+import asyncio
 from dataclasses import dataclass, field
 from typing import Literal
 from app.director import DirectorContext, DirectorError
@@ -37,13 +38,13 @@ class ModelRouter:
 
     async def route(self, ctx: DirectorContext, *, roles: tuple[Role,...], feedback: list[str], deadline: float) -> RoutingDecision:
         questions = {role: {'type':'choice', 'instructions':
-            f'Choose the model tier for the {role} task in this constrained game adaptation. Balance reliability with time to playable. Assess the actual context and any repair feedback.',
+            f'Choose the model tier for the {role} task in this constrained game adaptation. Balance reliability with time to playable. Assess the actual context, repair feedback and shared remaining deadline. Prefer the fastest adequate model; deeper reasoning must justify its latency for this task.',
             'criteria': {'fast':f'{self.pool.fast}: fast response for bounded structured generation.',
                          'reasoning':f'{self.pool.reasoning}: deeper reasoning for interdependent constraints.'}}
                      for role in roles}
         response = await self.client.decide({'model':self.model,'state':{'world':ctx.model_dump(mode='json'),
             'roles':{'director':'Design two different playable objectives', 'builder':'Build bounded bridge/bell geometry for those objectives',
-                     'narrative':'Write short fact-consistent guidance from existing characters'}, 'feedback':feedback},
+                     'narrative':'Write short fact-consistent guidance from existing characters'}, 'feedback':feedback, 'remaining_seconds':max(0,deadline-asyncio.get_running_loop().time())},
             'questions':questions}, deadline=deadline)
         choices = {}
         try:

@@ -65,3 +65,16 @@ async def test_all_model_urls_are_openrouter():
     assert len(requests)==1
     assert str(requests[0].url)=='https://openrouter.ai/api/v1/responses'
     await client.close()
+
+@pytest.mark.asyncio
+async def test_worker_refusal_is_terminal():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    class Out(BaseModel): ok: bool
+    client=ModelClient('secret')
+    client._sdk.responses.parse=AsyncMock(return_value=SimpleNamespace(output_parsed=None,output=[SimpleNamespace(type='message',content=[SimpleNamespace(type='refusal',refusal='no')])]))
+    with pytest.raises(DirectorError) as exc:
+        await client.generate('openai/gpt-6-luna','test',{},Out,deadline=asyncio.get_running_loop().time()+10)
+    assert exc.value.code=='DIRECTOR_REFUSED'
+    assert client._sdk.responses.parse.await_count==1
+    await client.close()

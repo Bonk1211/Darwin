@@ -110,7 +110,9 @@ class TeamJob:
     async def _generate(self,role,output_type,briefs=None,feedback=()):
         model=self.team.pool.model(self.choices[role].tier)
         payload={'context':self.ctx.model_dump(mode='json'),'repair_feedback':list(feedback)}
-        if briefs is not None: payload['briefs']=briefs.model_dump(mode='json')
+        if briefs is not None:
+            field = 'geometry' if role == 'builder' else 'narrative'
+            payload['briefs'] = {'candidates':[b.model_dump(mode='json') for b in briefs.candidates if getattr(b,field) is not None]}
         result=await self._call(role,model,payload,lambda:self.team.client.generate(model,ROLE_PROMPTS[role],payload,output_type,deadline=self.deadline))
         return result.parsed
 
@@ -133,7 +135,7 @@ class TeamJob:
                 bad = bad or brief is None or line.speaker_id != brief.speaker_id or line.speaker_id not in entities
                 bad = bad or bool(_predicate_reasons('narrative',line.requires,entities|{self.ctx.player.entity_id},interactions))
         if bad:
-            error='Narrative must preserve requested keys/speakers and reference existing facts.'
+            error=f'Narrative expected keys {sorted(expected)}, received {[i.key for i in batch.items]}. Return only requested keys, no empty placeholders; preserve requested speakers and existing predicate references.'
             await self.report(self.records['narrative'].model_copy(update={'status':'failed','validation_errors':[error]}))
             raise DirectorError('DIRECTOR_MALFORMED',error)
         return batch
@@ -159,7 +161,8 @@ class TeamJob:
                 draft=assemble(self.briefs,built)
                 feedback=self.validate(draft)
                 if not feedback: return draft
-                failed_role='director' if any('OBJECTIVE' in f or 'objective' in f or 'mechanism' in f for f in feedback) else 'builder'
+                # Geometry errors are owned by Builder; ambiguous/shared errors require a new Director brief.
+                failed_role='builder' if feedback and all('SCENE_SPEC_FIT' in f or 'scene_spec' in f or 'navigation_patch' in f or 'dimensions_m' in f for f in feedback) else 'director'
             except (ValidationError,ValueError) as error:
                 feedback=[str(error)[:1000]]
             except DirectorError as error:

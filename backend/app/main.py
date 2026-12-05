@@ -458,7 +458,7 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     runtime = EngineRuntime(settings=settings, clock=clock, id_factory=id_factory)
     engine = Engine(runtime, director=director, settings=settings, autorun=autorun)
     from app.agent_team import AgentTeam
-    engine.team = AgentTeam.from_env() if owns_director else None
+    engine.team = AgentTeam.from_env() if owns_director and director.name != 'fake' else None
     runtime.commit_listeners.append(engine.on_commit)
 
     @asynccontextmanager

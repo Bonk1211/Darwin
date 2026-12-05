@@ -123,3 +123,24 @@ async def test_narrative_validation_uses_remaining_repair_once():
     assert lines.items[0].lines[0].speaker_id=='dragon_1'
     assert c.n==2 and c.decisions==2
     await job.cancel()
+
+@pytest.mark.asyncio
+async def test_director_grounding_errors_repair_director():
+    c=Client();c.release.set();checks=0
+    def validate(d):
+        nonlocal checks
+        checks+=1
+        return ['candidate[0]: grounded_in_event_ids cites unknown events [999].'] if checks==1 else []
+    job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=validate,report=report)
+    await job.proposals();await job.narrative();await job.cancel()
+    assert sum(t is BriefBatch for t,_ in c.calls)==2
+
+@pytest.mark.asyncio
+async def test_specialists_receive_only_delegated_briefs():
+    class Capture(Client):
+        async def generate(self,model,instructions,payload,output_type,*,deadline):
+            if output_type in (BuildBatch,NarrativeBatch):
+                assert [b['key'] for b in payload['briefs']['candidates']]==['a']
+            return await super().generate(model,instructions,payload,output_type,deadline=deadline)
+    c=Capture();c.release.set();job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=report)
+    await job.proposals();await job.narrative();await job.cancel()

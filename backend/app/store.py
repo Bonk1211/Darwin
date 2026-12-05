@@ -5,6 +5,8 @@ from psycopg import sql
 import asyncio
 import hashlib
 import json
+import logging
+import time
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -263,6 +265,7 @@ class Store:
 
     async def transact(self, session_id: str, fn: Callable[[AsyncConnection], Awaitable[T]]) -> T:
         """Lock the session and run one SQL-only callback; all nested Store calls share its transaction."""
+        started = time.perf_counter()
         result = None
         finished = False
         markers = []
@@ -271,6 +274,7 @@ class Store:
                 markers = _ACTIVE.get()[3]
                 result = await fn(db)
                 finished = True
+            logging.getLogger(__name__).info('database.transaction session=%s duration_ms=%.3f', session_id, (time.perf_counter()-started)*1000)
             return result
         except StoreUnavailable:
             # A lost COMMIT response is resolved by persisted identities, never by replaying the callback.

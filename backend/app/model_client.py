@@ -52,6 +52,10 @@ class ModelClient:
             raise DirectorError('DIRECTOR_MALFORMED', 'Agent output did not match its schema.') from None
         except OpenAIError:
             raise DirectorError('DIRECTOR_UNAVAILABLE', 'OpenRouter agent request failed.') from None
+        for item in getattr(response, 'output', []) or []:
+            if getattr(item, 'type', None) == 'message':
+                if any(getattr(part, 'type', None) == 'refusal' for part in item.content):
+                    raise DirectorError('DIRECTOR_REFUSED', 'Agent refused the request.')
         if response.output_parsed is None:
             raise DirectorError('DIRECTOR_MALFORMED', 'Agent returned no structured output.')
         return ModelResponse(response.output_parsed, response.model, response.id,

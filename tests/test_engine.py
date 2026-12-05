@@ -815,3 +815,45 @@ def test_restart_marks_abandoned_tasks_cancelled_without_provider_calls(make):
     trace=api.client.get(f'{api.base}/generations/{g.generation_id}/agents').json()
     assert trace['status']=='cancelled' and trace['tasks'][0]['status']=='cancelled'
     assert len(api.director.calls)==before
+
+
+def test_rehearsal_never_constructs_paid_team(monkeypatch):
+    from app.agent_team import AgentTeam
+    from app.main import create_app
+    monkeypatch.setenv('DARWIN_DIRECTOR','rehearsal')
+    monkeypatch.setenv('DARWIN_AGENT_TEAM_ENABLED','true')
+    monkeypatch.setenv('OPENROUTER_API_KEY','test-key')
+    def forbidden(): raise AssertionError('paid team constructed in mock mode')
+    monkeypatch.setattr(AgentTeam,'from_env',forbidden)
+    app=create_app(autorun=False)
+    assert app.state.engine.team is None
+
+
+def test_replacement_activation_cancels_old_narrative(make):
+    api=make();api.create();api.drain();old=gens(api)[0]
+    side_route_seal(api);api.drain();[pending]=scenes(api,'awaiting_client')
+    class Job:
+        cancelled=False
+        def signal_cancel(self): self.cancelled=True
+        async def cancel(self): self.signal_cancel()
+    async def restore_active(state,now):
+        from app.engine import rec
+        return None,[await api.engine._commit(api.sid,state,None,[],now,reason='agent_trace',generations=[rec(old,status='active')])]
+    api.run(api.engine._locked,api.sid,restore_active)
+    job=Job();api.engine._team_jobs[(api.sid,old.generation_id)]=job
+    assert load(api,pending).status_code==202
+    assert job.cancelled
+    api.engine._team_jobs.pop((api.sid,old.generation_id),None)
+
+
+def test_completed_world_suppresses_late_agent_narrative(make):
+    from app.agents import NarrativeBatch
+    api=make();api.create();api.drain();g=gens(api)[0]
+    objective=next(c.objective.objective_id for c in g.candidates if c.candidate_id==g.selection.selected_candidate_id)
+    async def finish(state,now):
+        updated=state.model_copy(update={'completed_objective_ids':[objective],'active_objective':None,'revision':state.revision+1})
+        return None,[await api.engine._commit(api.sid,state,updated,[],now,reason='agent_trace')]
+    api.run(api.engine._locked,api.sid,finish)
+    before=len(of_type(api,'dialogue.ready'))
+    api.run(api.engine._accept_agent_narrative,api.sid,g.generation_id,NarrativeBatch(items=[{'key':'a','lines':[LINE_NOW]},{'key':'b','lines':[LINE_NOW]}]))
+    assert len(of_type(api,'dialogue.ready'))==before

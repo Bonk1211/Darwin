@@ -234,6 +234,10 @@ class Engine:
         if info.reason in ('recovery', 'agent_trace'):
             return
         sid = info.session_id
+        for event in info.events:
+            if event.type == 'generation.superseded':
+                job = self._team_jobs.get((sid, event.generation_id))
+                if job is not None: job.signal_cancel()
         if any(event.type == 'world.changed' for event in info.events):
             await self._locked(sid, lambda state, now: self._reconcile(sid, info, state, now))
         await self._kick(sid)
@@ -538,6 +542,11 @@ class Engine:
             record = await self.store.get_generation(sid, gen_id)
             if record is None or record.branch_id != state.branch_id or record.status in ('superseded','failed','rejected','completed'):
                 return None, []
+            plan = selected(record)
+            if plan is not None and plan.objective.objective_id in state.completed_objective_ids:
+                return None, []
+            if record.status == 'active' and (state.active_objective is None or state.active_objective.objective_id != plan.objective.objective_id):
+                return None, []
             if len({item.key for item in batch.items}) != len(batch.items):
                 raise ValueError('Duplicate narrative candidate keys.')
             saved = {}
@@ -572,8 +581,9 @@ class Engine:
         drafts = []
         supplemental = await self.store.get_kv(state.session_id, f'agent_narrative:{record.generation_id}') or {}
         lines = [(dialogue_id(plan.candidate_id, i), line) for i, line in enumerate(plan.dialogue)]
-        lines += [(f'agent_narrative_{plan.candidate_id}_{i}', Dialogue.model_validate(line))
-                  for i, line in enumerate(supplemental.get(plan.candidate_id, []))]
+        if plan.objective.objective_id not in state.completed_objective_ids:
+            lines += [(f'agent_narrative_{plan.candidate_id}_{i}', Dialogue.model_validate(line))
+                      for i, line in enumerate(supplemental.get(plan.candidate_id, []))]
         for line_id, line in lines:
             if status.get(line_id) in ('ready', 'cancelled'):
                 continue
