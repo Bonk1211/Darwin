@@ -81,6 +81,18 @@ test('auto_use_rechecks_target', () => {
   assert.equal(submit(arrival, { type: 'destination', point: [10.5, 2, 12.5] }).receipt.code, 'UNREACHABLE');
 });
 
+test('replaying the successful pickup command grants one seal and one event', () => {
+  const state = at([8.5, 2, 12.5]);
+  const command: LocalCommand = { runId: state.runId, id: 'pickup', sequence: 1, intent: pickup };
+  const queued = applyCommand(state, command);
+  assert.equal(queued.receipt.status, 'accepted');
+  const collected = advance(queued.state, 90);
+  const replayed = applyCommand(collected, command);
+  assert.equal(replayed.receipt.status, 'duplicate');
+  assert.deepEqual(replayed.state.player.inventory, ['seal_1']);
+  assert.equal(replayed.state.events.filter(event => event.type === 'seal.collected').length, 1);
+});
+
 test('keyboard_cancels_pending_use', () => {
   const queued = accept(initialState('sim'), ring);
   const moved = advance(accept(queued, { type: 'direction', x: -1, z: 0 }), 120);
