@@ -1,0 +1,981 @@
+{
+  "label": "MOCK",
+  "snapshot": {
+    "contract_version": 1,
+    "session_id": "session_mock",
+    "branch_id": "branch_mock",
+    "revision": 4,
+    "last_event_id": 8,
+    "active_generation_id": null,
+    "player": {
+      "entity_id": "player",
+      "cell": [
+        2,
+        0
+      ],
+      "inventory": []
+    },
+    "entities": [
+      {
+        "entity_id": "player",
+        "template": "player",
+        "position": [
+          2.5,
+          0,
+          0.5
+        ],
+        "yaw": 0,
+        "status": "prepared",
+        "asset_id": null,
+        "interactions": []
+      },
+      {
+        "entity_id": "dragon",
+        "template": "dragon",
+        "position": [
+          10.5,
+          0,
+          2.5
+        ],
+        "yaw": 0,
+        "status": "prepared",
+        "asset_id": null,
+        "interactions": []
+      },
+      {
+        "entity_id": "seal",
+        "template": "seal",
+        "position": [
+          10.5,
+          0,
+          0.5
+        ],
+        "yaw": 0,
+        "status": "prepared",
+        "asset_id": null,
+        "interactions": [
+          {
+            "interaction_id": "pickup_seal",
+            "entity_id": "seal",
+            "type": "pickup",
+            "parameters": {
+              "item_id": "seal"
+            }
+          }
+        ]
+      },
+      {
+        "entity_id": "tunnel",
+        "template": "tunnel",
+        "position": [
+          1.5,
+          0,
+          0.5
+        ],
+        "yaw": 0,
+        "status": "prepared",
+        "asset_id": null,
+        "interactions": []
+      },
+      {
+        "entity_id": "guide",
+        "template": "npc",
+        "position": [
+          2.5,
+          0,
+          2.5
+        ],
+        "yaw": 0,
+        "status": "prepared",
+        "asset_id": null,
+        "interactions": []
+      }
+    ],
+    "facts": {
+      "dragon.alive": true,
+      "dragon.can_hear": false,
+      "dragon.distracted": false,
+      "seal.owner": "chamber",
+      "player.escaped": true
+    },
+    "evidence": [
+      {
+        "evidence_id": "evidence_escape",
+        "source_event_id": 1,
+        "kind": "observed",
+        "text": "Player left the chamber without taking the seal.",
+        "predicates": [
+          {
+            "type": "at_cell",
+            "parameters": {
+              "entity_id": "player",
+              "cell": [
+                2,
+                0
+              ]
+            }
+          }
+        ],
+        "superseded": false
+      },
+      {
+        "evidence_id": "evidence_goal",
+        "source_event_id": 3,
+        "kind": "stated",
+        "text": "Get the seal without hurting the dragon.",
+        "predicates": [
+          {
+            "type": "owns_item",
+            "parameters": {
+              "owner_id": "player",
+              "item_id": "seal"
+            }
+          }
+        ],
+        "superseded": false
+      }
+    ],
+    "active_objective": null,
+    "jobs": [
+      {
+        "job_id": "job_mock",
+        "generation_id": "generation_mock",
+        "candidate_id": "candidate_bridge",
+        "status": "awaiting_client",
+        "stage": "loading",
+        "started_at": "2026-12-04T14:00:06Z",
+        "updated_at": "2026-12-04T14:00:08Z",
+        "manifest": {
+          "contract_version": 1,
+          "asset_id": "asset_mock_bridge",
+          "job_id": "job_mock",
+          "generation_id": "generation_mock",
+          "candidate_id": "candidate_bridge",
+          "url": "/assets/asset_mock_bridge.glb",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "byte_size": 1024,
+          "triangle_count": 120,
+          "bounds_m": {
+            "min": [
+              -3,
+              -0.2,
+              -1
+            ],
+            "max": [
+              3,
+              0.2,
+              1
+            ]
+          },
+          "transform": {
+            "position": [
+              6,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "scale": 1
+          },
+          "anchors": {
+            "entry": [
+              -3,
+              0.2,
+              0
+            ],
+            "exit": [
+              3,
+              0.2,
+              0
+            ]
+          },
+          "collision": [
+            {
+              "center": [
+                6,
+                0,
+                0
+              ],
+              "size": [
+                6,
+                0.4,
+                2
+              ]
+            }
+          ],
+          "walkable_cells": [
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ]
+          ]
+        },
+        "error": null,
+        "worker_state": "idle"
+      }
+    ],
+    "generation_summaries": [
+      {
+        "generation_id": "generation_mock",
+        "parent_generation_id": null,
+        "status": "awaiting_client",
+        "selected_candidate_id": "candidate_bridge"
+      }
+    ],
+    "navigation": {
+      "walkable_cells": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          9,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "blocked_cells": [
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ]
+    },
+    "movement": null
+  },
+  "generation": {
+    "contract_version": 1,
+    "generation_id": "generation_mock",
+    "parent_generation_id": null,
+    "branch_id": "branch_mock",
+    "source_revision": 4,
+    "source_event_ids": [
+      1,
+      3
+    ],
+    "inherited_facts": {
+      "dragon.alive": true,
+      "dragon.can_hear": false,
+      "dragon.distracted": false,
+      "seal.owner": "chamber",
+      "player.escaped": true
+    },
+    "evidence_ids": [
+      "evidence_escape",
+      "evidence_goal"
+    ],
+    "candidates": [
+      {
+        "candidate_id": "candidate_bell",
+        "title": "Distract the dragon with a bell",
+        "source_revision": 4,
+        "branch_id": "branch_mock",
+        "objective": {
+          "objective_id": "objective_seal",
+          "description": "Retrieve the seal without hurting the dragon.",
+          "all_of": [
+            {
+              "type": "owns_item",
+              "parameters": {
+                "owner_id": "player",
+                "item_id": "seal"
+              }
+            }
+          ]
+        },
+        "mechanic_tags": [
+          "sound_distraction",
+          "item_retrieval"
+        ],
+        "preconditions": [
+          {
+            "fact_key": "dragon.can_hear",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact_key": "dragon.alive",
+            "op": "eq",
+            "value": true
+          }
+        ],
+        "entities": [
+          {
+            "entity_id": "bell",
+            "template": "bell",
+            "position": [
+              2.5,
+              0,
+              1.5
+            ],
+            "yaw": 0,
+            "status": "pending",
+            "asset_id": null,
+            "interactions": []
+          }
+        ],
+        "interactions": [
+          {
+            "interaction_id": "ring_bell",
+            "entity_id": "bell",
+            "type": "ring",
+            "parameters": {
+              "target_entity_id": "dragon"
+            }
+          },
+          {
+            "interaction_id": "pickup_seal",
+            "entity_id": "seal",
+            "type": "pickup",
+            "parameters": {
+              "item_id": "seal"
+            }
+          }
+        ],
+        "navigation_patch": {
+          "walkable_cells": [],
+          "blocked_cells": []
+        },
+        "asset_spec": {
+          "kind": "bell",
+          "dimensions_m": [
+            1,
+            2,
+            1
+          ],
+          "color_hex": "#D4AF37",
+          "style": "low_poly",
+          "detail": "none"
+        },
+        "dialogue": [],
+        "intent_matches": [
+          "retrieve_seal",
+          "no_harm"
+        ]
+      },
+      {
+        "candidate_id": "candidate_bridge",
+        "title": "Cross a bridge around the dragon",
+        "source_revision": 4,
+        "branch_id": "branch_mock",
+        "objective": {
+          "objective_id": "objective_seal",
+          "description": "Retrieve the seal without hurting the dragon.",
+          "all_of": [
+            {
+              "type": "owns_item",
+              "parameters": {
+                "owner_id": "player",
+                "item_id": "seal"
+              }
+            }
+          ]
+        },
+        "mechanic_tags": [
+          "bridge_crossing",
+          "item_retrieval"
+        ],
+        "preconditions": [
+          {
+            "fact_key": "dragon.alive",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact_key": "seal.owner",
+            "op": "eq",
+            "value": "chamber"
+          }
+        ],
+        "entities": [
+          {
+            "entity_id": "bridge",
+            "template": "bridge",
+            "position": [
+              6,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "status": "pending",
+            "asset_id": "asset_mock_bridge",
+            "interactions": []
+          }
+        ],
+        "interactions": [
+          {
+            "interaction_id": "pickup_seal",
+            "entity_id": "seal",
+            "type": "pickup",
+            "parameters": {
+              "item_id": "seal"
+            }
+          }
+        ],
+        "navigation_patch": {
+          "walkable_cells": [
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ]
+          ],
+          "blocked_cells": []
+        },
+        "asset_spec": {
+          "kind": "bridge",
+          "dimensions_m": [
+            6,
+            0.4,
+            2
+          ],
+          "color_hex": "#8B643E",
+          "style": "low_poly",
+          "detail": "railings"
+        },
+        "dialogue": [
+          {
+            "speaker_id": "guide",
+            "text": "You reached the far side.",
+            "requires": [
+              {
+                "type": "at_cell",
+                "parameters": {
+                  "entity_id": "player",
+                  "cell": [
+                    9,
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "intent_matches": [
+          "retrieve_seal",
+          "no_harm"
+        ]
+      }
+    ],
+    "validation": [
+      {
+        "candidate_id": "candidate_bell",
+        "eligible": false,
+        "checks": [
+          {
+            "code": "PRECONDITION_FAILED",
+            "passed": false,
+            "detail": "dragon.can_hear is false; sound distraction is unavailable."
+          }
+        ]
+      },
+      {
+        "candidate_id": "candidate_bridge",
+        "eligible": true,
+        "checks": [
+          {
+            "code": "PRECONDITIONS_MET",
+            "passed": true,
+            "detail": "Bridge bypass preserves the living dragon and chamber-owned seal."
+          }
+        ]
+      }
+    ],
+    "selection": {
+      "selected_candidate_id": "candidate_bridge",
+      "ranking": [
+        {
+          "candidate_id": "candidate_bridge",
+          "goal_match": 1,
+          "preference_match": 1,
+          "build_units": 2
+        }
+      ],
+      "reason": "The bell fails a hard precondition. The bridge is the eligible alternative."
+    },
+    "status": "awaiting_client",
+    "outcome_event_ids": []
+  },
+  "build_request": {
+    "contract_version": 1,
+    "job_id": "job_mock",
+    "branch_id": "branch_mock",
+    "generation_id": "generation_mock",
+    "candidate_id": "candidate_bridge",
+    "source_revision": 4,
+    "asset_id": "asset_mock_bridge",
+    "spec": {
+      "kind": "bridge",
+      "dimensions_m": [
+        6,
+        0.4,
+        2
+      ],
+      "color_hex": "#8B643E",
+      "style": "low_poly",
+      "detail": "railings"
+    },
+    "limits": {
+      "max_objects": 30,
+      "max_triangles": 20000,
+      "max_bytes": 10485760
+    },
+    "deadline_seconds": 30
+  },
+  "manifest": {
+    "contract_version": 1,
+    "asset_id": "asset_mock_bridge",
+    "job_id": "job_mock",
+    "generation_id": "generation_mock",
+    "candidate_id": "candidate_bridge",
+    "url": "/assets/asset_mock_bridge.glb",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "byte_size": 1024,
+    "triangle_count": 120,
+    "bounds_m": {
+      "min": [
+        -3,
+        -0.2,
+        -1
+      ],
+      "max": [
+        3,
+        0.2,
+        1
+      ]
+    },
+    "transform": {
+      "position": [
+        6,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    "anchors": {
+      "entry": [
+        -3,
+        0.2,
+        0
+      ],
+      "exit": [
+        3,
+        0.2,
+        0
+      ]
+    },
+    "collision": [
+      {
+        "center": [
+          6,
+          0,
+          0
+        ],
+        "size": [
+          6,
+          0.4,
+          2
+        ]
+      }
+    ],
+    "walkable_cells": [
+      [
+        3,
+        0
+      ],
+      [
+        4,
+        0
+      ],
+      [
+        5,
+        0
+      ],
+      [
+        6,
+        0
+      ],
+      [
+        7,
+        0
+      ],
+      [
+        8,
+        0
+      ]
+    ]
+  },
+  "job": {
+    "job_id": "job_mock",
+    "generation_id": "generation_mock",
+    "candidate_id": "candidate_bridge",
+    "status": "awaiting_client",
+    "stage": "loading",
+    "started_at": "2026-12-04T14:00:06Z",
+    "updated_at": "2026-12-04T14:00:08Z",
+    "manifest": {
+      "contract_version": 1,
+      "asset_id": "asset_mock_bridge",
+      "job_id": "job_mock",
+      "generation_id": "generation_mock",
+      "candidate_id": "candidate_bridge",
+      "url": "/assets/asset_mock_bridge.glb",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "byte_size": 1024,
+      "triangle_count": 120,
+      "bounds_m": {
+        "min": [
+          -3,
+          -0.2,
+          -1
+        ],
+        "max": [
+          3,
+          0.2,
+          1
+        ]
+      },
+      "transform": {
+        "position": [
+          6,
+          0,
+          0
+        ],
+        "yaw": 0,
+        "scale": 1
+      },
+      "anchors": {
+        "entry": [
+          -3,
+          0.2,
+          0
+        ],
+        "exit": [
+          3,
+          0.2,
+          0
+        ]
+      },
+      "collision": [
+        {
+          "center": [
+            6,
+            0,
+            0
+          ],
+          "size": [
+            6,
+            0.4,
+            2
+          ]
+        }
+      ],
+      "walkable_cells": [
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ]
+    },
+    "error": null,
+    "worker_state": "idle"
+  },
+  "events": [
+    {
+      "contract_version": 1,
+      "event_id": 1,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 3,
+      "type": "command.committed",
+      "timestamp": "2026-12-04T14:00:01Z",
+      "command_id": "command_escape",
+      "generation_id": null,
+      "job_id": null,
+      "payload": {
+        "command_id": "command_escape"
+      }
+    },
+    {
+      "contract_version": 1,
+      "event_id": 2,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 3,
+      "type": "world.changed",
+      "timestamp": "2026-12-04T14:00:02Z",
+      "command_id": "command_escape",
+      "generation_id": null,
+      "job_id": null,
+      "payload": {
+        "revision": 3
+      }
+    },
+    {
+      "contract_version": 1,
+      "event_id": 3,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 4,
+      "type": "command.committed",
+      "timestamp": "2026-12-04T14:00:03Z",
+      "command_id": "command_goal",
+      "generation_id": "generation_mock",
+      "job_id": null,
+      "payload": {
+        "command_id": "command_goal"
+      }
+    },
+    {
+      "contract_version": 1,
+      "event_id": 4,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 4,
+      "type": "generation.started",
+      "timestamp": "2026-12-04T14:00:04Z",
+      "command_id": "command_goal",
+      "generation_id": "generation_mock",
+      "job_id": null,
+      "payload": {
+        "generation_id": "generation_mock"
+      }
+    },
+    {
+      "contract_version": 1,
+      "event_id": 5,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 4,
+      "type": "candidates.proposed",
+      "timestamp": "2026-12-04T14:00:05Z",
+      "command_id": "command_goal",
+      "generation_id": "generation_mock",
+      "job_id": null,
+      "payload": {
+        "generation_id": "generation_mock"
+      }
+    },
+    {
+      "contract_version": 1,
+      "event_id": 6,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 4,
+      "type": "selection.completed",
+      "timestamp": "2026-12-04T14:00:06Z",
+      "command_id": "command_goal",
+      "generation_id": "generation_mock",
+      "job_id": null,
+      "payload": {
+        "selected_candidate_id": "candidate_bridge"
+      }
+    },
+    {
+      "contract_version": 1,
+      "event_id": 7,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 4,
+      "type": "job.updated",
+      "timestamp": "2026-12-04T14:00:07Z",
+      "command_id": "command_goal",
+      "generation_id": "generation_mock",
+      "job_id": "job_mock",
+      "payload": {
+        "job_id": "job_mock",
+        "status": "running",
+        "stage": "checking"
+      }
+    },
+    {
+      "contract_version": 1,
+      "event_id": 8,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "revision": 4,
+      "type": "asset.ready",
+      "timestamp": "2026-12-04T14:00:08Z",
+      "command_id": "command_goal",
+      "generation_id": "generation_mock",
+      "job_id": "job_mock",
+      "payload": {
+        "job_id": "job_mock",
+        "manifest": {
+          "contract_version": 1,
+          "asset_id": "asset_mock_bridge",
+          "job_id": "job_mock",
+          "generation_id": "generation_mock",
+          "candidate_id": "candidate_bridge",
+          "url": "/assets/asset_mock_bridge.glb",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "byte_size": 1024,
+          "triangle_count": 120,
+          "bounds_m": {
+            "min": [
+              -3,
+              -0.2,
+              -1
+            ],
+            "max": [
+              3,
+              0.2,
+              1
+            ]
+          },
+          "transform": {
+            "position": [
+              6,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "scale": 1
+          },
+          "anchors": {
+            "entry": [
+              -3,
+              0.2,
+              0
+            ],
+            "exit": [
+              3,
+              0.2,
+              0
+            ]
+          },
+          "collision": [
+            {
+              "center": [
+                6,
+                0,
+                0
+              ],
+              "size": [
+                6,
+                0.4,
+                2
+              ]
+            }
+          ],
+          "walkable_cells": [
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

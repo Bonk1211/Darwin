@@ -1,6 +1,6 @@
 # Darwin Engine — Shared contract and integration guide
 
-Contract version: `1`. Status: implementation specification, not a running API. Product scope lives in the [latest PRD](../MVP_PRD_Offscript.md). Member 2 owns this contract; all members must agree before changing a field or enum. Proposed source paths below do not yet exist.
+Contract version: `1`. Status: typed contracts and a runnable MOCK scaffold now exist; live engine behaviour below remains the implementation target. Product scope lives in the [latest PRD](../MVP_PRD_Offscript.md). Member 2 owns this contract; all members must agree before changing a field or enum. See the [project startup guide](../README.md) and [concrete schema details](../contracts/README.md).
 
 ## 1. Shared rules
 
@@ -213,7 +213,7 @@ Member 4 coordinates checkpoints at 11:45, 13:00, 14:00 and 15:00. Each owner fi
 - Change relevant fact mid-build; no stale activation. Change irrelevant fact; do not force a different winner.
 - Duplicate command/callback; one effect. Refresh mid-build; consistent state.
 - Kill/disconnect Blender; explicit failure, old scene usable, no overlapping unknown build.
-- API outage; ordinary movement remains available. TTS failure; captions remain.
+- API outage; keep the current scene/camera responsive, but do not invent committed movement without the authoritative backend. TTS failure; captions remain.
 - Five full trials, record each stage latency and fallback use. Target first meaningful speech 2–3 s, asset loaded ≤30 s in four of five trials, ≥30 FPS at presentation resolution. Targets are unverified.
 
 Do not claim tests passed until recorded. Short demo proves one adaptation cycle, not unlimited evolution or production reliability.

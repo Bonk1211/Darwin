@@ -2,6 +2,8 @@
 
 Start with the [latest MVP PRD](../MVP_PRD_Offscript.md). The repository keeps one current PRD; older archive copies have been removed at the user's request.
 
+The [runnable project scaffold](../README.md) now supplies startup commands, shared types/fixtures, API stubs and ownership paths. Use it to begin parallel development; the full member deliverables below remain to be built.
+
 | Read next | Owner / purpose |
 |---|---|
 | [Shared contract and integration guide](SHARED_CONTRACT_AND_INTEGRATION.md) | Everyone: API routes, schemas, coordinates, events, activation and integration gates. |
@@ -31,4 +33,4 @@ One application/session supports **Play** (full-width game), **Inspect** (full-w
 
 Integrate at 11:45, 13:00 and 14:00; freeze new mechanics by 14:00. Keep 15:00–16:00 for real trials and 16:00–16:30 for submission. The full schedule remains in the PRD.
 
-These are implementation instructions, not existing endpoints or a tested application. Runtime code, fixtures and test results must be created by the team. No stack installation or benchmark is implied.
+These are the full implementation targets. The scaffold contains labelled mock data and boundary checks, not a completed engine or measured Blender/game performance. Track live handoff results in [the integration record](../tests/INTEGRATION.md).

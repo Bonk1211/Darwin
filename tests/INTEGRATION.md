@@ -1,0 +1,22 @@
+# Four-member integration record
+
+This checklist is **not run** against the complete product. Automated scaffold checks do not establish live game/Blender correctness. Member 4 records evidence here as owners complete each boundary.
+
+Scaffold verification on the development Mac: 29 Python tests and 4 frontend tests passed; TypeScript/production build and both schema-drift checks passed. Browser checks covered fixture mode and HTTP mode, one session creation/one SSE connection, Demo → Inspect → Play without new API requests or canvas replacement, saved mode after reload, and no horizontal overflow at a 500px viewport. Direct SSE replay after cursor 6 returned events 7 and 8. No full-engine result below is implied.
+
+Known non-failing toolchain warnings: Three.js bundle size, React Three Fiber's use of deprecated Three.Clock, and Starlette's httpx test-client deprecation. CI is configured but has not run remotely.
+
+| Gate | Owners | Procedure | Evidence / result |
+|---|---|---|---|
+| Shared state | 1 + 2 + 4 | Create a real session; both views show the same revision/cursor. Refresh and reconnect without duplicate commands/events. | Pending |
+| First GLB | 1 + 3 | Export asymmetric marker; verify metres, Y-up, X-axis bridge span and entry/exit anchors in browser. | Pending |
+| Director + selection | 2 + 4 | Unseen supported goal yields two distinct plans; stored checks/ranking reproduce winner. | Pending |
+| Activation | 1 + 2 + 3 | One selected build → manifest → browser load result → backend revalidation → playable route. Failed/superseded output never activates. | Pending |
+| Mode lifecycle | All | During real build switch Demo → Inspect → Play; verify one session, request, stream, export, acknowledgment effect and activation. | Pending |
+| Judge separation | 2 + 4 | Disabled backend gate rejects direct intervention/replay calls in every display mode. | Scaffold unit check only; full UI pending |
+| Causal challenge | 2 + 4 | Change hearing in saved pre-selection replay; dependent candidate fails, unaffected candidate can remain; original history unchanged. | Pending |
+| Failure recovery | All | Disconnect Blender/API; keep current scene visible, show honest errors, reject unknown-worker overlap and unconfirmed movement. | Pending |
+| Input/accessibility | 1 + 4 | Keyboard mode controls, narrow stacking, typing cannot move player; captions available in all views and audio never replays on mode switch. | Pending |
+| Rehearsal | All | Five fresh trials: first meaningful response, export/load/activation time, FPS, failures and fallback labels. | Pending |
+
+Before merging: `make test`. After schema changes: regenerate with `make contracts`, update all callers/types/fixtures, then run checks again. A mocked or recorded outcome must stay labelled.
