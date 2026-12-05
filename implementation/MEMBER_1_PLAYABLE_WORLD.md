@@ -9,6 +9,8 @@ Build the [repeatable authored scenario and generation guardrails](../docs/autho
 Confirmed scope: real 3D stairs/slopes, both keyboard and click-to-move, walk-near-then-use object clicks, a noncombat blocking dragon, and a gently following fixed-angle camera. Target this Mac's laptop screen. Use correctness gates without a time cap. The existing flat destination-only contract needs a coordinated revision, not a key handler bolted onto it.
 
 
+Run the completed local slice from the repository root with `cd frontend && VITE_DATA_MODE=local npm run dev`. The [implementation plan](../docs/superpowers/plans/2026-12-05-member-1-local-playable-scenario.md) describes the slice and its acceptance gates. The [ruin scenario rulebook](../docs/scenarios/ruin-v1.md) records exact routes, local state examples, art and placement constraints, and browser evidence. Live movement and the asset handshake remain integration work.
+
 ## Deliverable and display-mode ownership
 
 You own **Deliverable 1: Playable Game Frontend**, plus the shell that presents it alongside **Deliverable 2: Game Logic Evolution Dashboard**, owned by Member 4.
