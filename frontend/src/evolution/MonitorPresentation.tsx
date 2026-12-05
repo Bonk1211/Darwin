@@ -45,11 +45,11 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
           document.getElementById(panel + index)?.focus();
         }}>{name}</button>)}
     </div></div>
-    <div className="island-context">
+    {(!standalone || scriptedDirector) && <div className="island-context">
       {!standalone && <span role="status">{dataMode === 'local' ? 'No Game Master connected.' : connection}</span>}
       {scriptedDirector && <span className="pill">Scripted director</span>}
-      <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>
-    </div>
+      {!standalone && <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>}
+    </div>}
     {dataMode !== 'local' && <div className="island-generation"><div><GenerationPicker /></div>
       <span>{selectedGenerationId ? 'Historical selection · static recorded state' : 'Following latest generation'}</span>
     </div>}
