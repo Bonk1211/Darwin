@@ -6,6 +6,8 @@ import { createInputQueue, createInputSequencer, sceneResultCommand, type InputI
 import { createLocalRunId, createLocalRuntime, type LocalRuntime } from './localRuntime';
 import { acceptSnapshot, appendEvent, parseViewMode, resolveDataMode, VIEW_MODE_KEY, type DataMode, type ViewMode } from './state';
 
+import { emptyBehavior, recordOutcome, type PlayerBehavior } from './playerBehavior';
+
 type Connection = 'local' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
 
 interface Runtime {
@@ -15,6 +17,7 @@ interface Runtime {
   generation: GenerationRecord | null;
   latestGeneration: GenerationRecord | null;
   events: EngineEvent[];
+  playerBehavior: PlayerBehavior;
   selectedGenerationId: string | null;
   selectGeneration: (id: string | null) => void;
   refreshSnapshot: () => Promise<void>;
@@ -76,6 +79,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
   if (snapshot) serverInputSeq.current = Math.max(serverInputSeq.current, snapshot.last_input_seq);
   const [generation, setGeneration] = useState<GenerationRecord | null>(null);
   const [events, setEvents] = useState<EngineEvent[]>([]);
+  const [playerBehavior, setPlayerBehavior] = useState(emptyBehavior);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [connection, setConnection] = useState<Connection>(dataMode === 'live' ? 'connecting' : dataMode);
   const [error, setError] = useState<string | null>(null);
@@ -231,6 +235,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     if (dataMode !== 'live') return;
     setSnapshot(null); setGeneration(null); setEvents([]); setHealth(null); setError(null);
     setConnection('connecting'); setHistoryUnavailable(false);
+    setPlayerBehavior(emptyBehavior());
     const controller = new AbortController();
     const { signal } = controller;
     let stream: EventSource | undefined;
@@ -238,6 +243,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     let cursor = 0;
     let historyThrough = 0;
     let session = '';
+    let branch = '';
     let refreshing = false;
     let refreshAgain = false;
     const showError = (cause: unknown) => {
@@ -258,9 +264,12 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       finally { refreshing = false; }
     }
     function onEvent(event: EngineEvent) {
-      if (event.event_id <= cursor) return;
+      if (signal.aborted || event.session_id !== session || event.event_id <= cursor) return;
       cursor = event.event_id;
       setEvents((current) => appendEvent(current, event));
+      if (sessionId && event.branch_id === branch && event.type === 'outcome.committed') {
+        setPlayerBehavior(current => recordOutcome(current, event.event_id, event.payload));
+      }
       // The initial replay fills the monitor; the loaded snapshot already includes these events.
       if (event.event_id <= historyThrough) return;
       // Latest identity comes from the snapshot, not a late historical event.
@@ -303,7 +312,9 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
         const next = await api.snapshot(session, signal);
         if (signal.aborted) return;
         // A reset backend may have a shorter event history; ordinary reconnects replay from our cursor.
-        if (next.last_event_id < cursor) {
+        if (next.last_event_id < cursor || next.branch_id !== branch) {
+          branch = next.branch_id;
+          setPlayerBehavior(emptyBehavior());
           cursor = 0;
           historyThrough = next.last_event_id;
           setEvents([]);
@@ -332,6 +343,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
           : await api.createSession({ command_id: sessionCommandId(), seed: 'dragon_demo' }, signal);
         if (signal.aborted) return;
         session = initial.session_id;
+        branch = initial.branch_id;
         if (!sessionId) { try { sessionStorage.setItem('darwin.live-session', session); } catch { /* Optional recovery metadata. */ } }
         historyThrough = initial.last_event_id;
         if (!sessionId) cursor = historyThrough;
@@ -412,7 +424,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
   const expectedGenerationId = selectedGenerationId ?? snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   const candidateRecord = selectedGenerationId ? inspected : generation;
   const visibleGeneration = candidateRecord?.generation_id === expectedGenerationId && candidateRecord?.branch_id === snapshot?.branch_id ? candidateRecord : null;
-  return <RuntimeContext.Provider value={{ dataMode, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, latestGeneration: generation, events, health, connection, error: inspectionError ?? error,
+  return <RuntimeContext.Provider value={{ dataMode, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, latestGeneration: generation, events, playerBehavior, health, connection, error: inspectionError ?? error,
     selectedGenerationId, selectGeneration, refreshSnapshot, historyUnavailable, historicalGenerations,
     scriptedDirector: health?.status === 'mock', sendCommand, sendInput, reportScene }}>{children}</RuntimeContext.Provider>;
 }

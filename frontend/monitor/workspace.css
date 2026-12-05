@@ -186,3 +186,20 @@
   .monitor-page .game-link { align-content: center; }
   .monitor-page summary { align-content: center; }
 }
+
+.monitor-page .behavior-panel {
+  & h2, & h3, & h4, & p { margin: 0; }
+  & h2 { font-size: 1.15rem; }
+  & p { margin-top: .45rem; }
+  & h3 { margin-block: 1.5rem 1rem; font-size: clamp(1.35rem, 3vw, 2.1rem); }
+  & h4 { font-size: 1rem; }
+  & .behavior-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: clamp(20px, 4vw, 64px); }
+  & .behavior-columns section { border-top: 1px solid var(--inset); padding-top: 16px; }
+  & ul, & ol { list-style: none; padding: 0; margin: 16px 0 0; }
+  & li { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; padding: 8px 0; }
+  & .behavior-counts li { flex-wrap: wrap; }
+  & .behavior-track { flex: 0 0 100%; height: 4px; background: var(--raised); }
+  & .behavior-track div { height: 100%; background: var(--gold); }
+  & .behavior-choices li + li { border-top: 1px solid var(--inset); }
+  & small { white-space: nowrap; color: var(--muted); }
+}
