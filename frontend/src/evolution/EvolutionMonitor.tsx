@@ -1,3 +1,4 @@
+import { AgentTeam } from './AgentTeam';
 import { useSyncExternalStore } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
 import { useDisclosurePreferences } from './preferences';
@@ -114,6 +115,7 @@ export function EvolutionMonitor() {
       </section>
 
       <RetiredGenerations />
+      {!isMock && generation && snapshot && <AgentTeam sessionId={snapshot.session_id} generation={generation} />}
       <section className="monitor-step monitor-storyline" aria-labelledby="monitor-storyline">
         <h3 id="monitor-storyline">What Darwin generated next</h3>
         {generation && <p className="monitor-reference">

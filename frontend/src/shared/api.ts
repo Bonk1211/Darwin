@@ -1,5 +1,5 @@
 import type {
-  Command, CommandReceipt, CreateSessionRequest, EngineEvent,
+  AgentRunRecord, Command, CommandReceipt, CreateSessionRequest, EngineEvent,
   GenerationRecord, HealthResponse, InterventionRequest, ReplayRequest,
   ReplayResponse, SceneClientResult, SceneRecord, WorldSnapshot,
 } from '../../../contracts/types';
@@ -19,7 +19,7 @@ export class ApiError extends Error {
 const prefix = '/api/v1';
 const id = encodeURIComponent;
 
-async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(path: string, body?: unknown, signal?: AbortSignal, nullable = false): Promise<T> {
   const encoded = body === undefined ? undefined : JSON.stringify(body);
   for (let attempt = 0; ; attempt++) {
     try {
@@ -31,6 +31,7 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
       });
       const data = await response.json();
       if (!response.ok) throw new ApiError(response.status, data.error?.code ?? 'HTTP_ERROR', data.error?.message ?? `Request failed (${response.status}).`);
+      if (data === null && nullable) return data as T;
       if (!data || typeof data !== 'object') throw new ApiError(502, 'INVALID_RESPONSE', 'The backend returned an invalid response.');
       if ('contract_version' in data && data.contract_version !== CONTRACT_VERSION) throw new ApiError(422, 'CONTRACT_VERSION', 'Unsupported API contract version; expected v3.');
       return data as T;
@@ -43,6 +44,7 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
 }
 
 export const api = {
+  agentRun: (session: string, generation: string, signal?: AbortSignal) => request<AgentRunRecord | null>(`/sessions/${id(session)}/generations/${id(generation)}/agents`, undefined, signal, true),
   health: (signal?: AbortSignal) => request<HealthResponse>('/health', undefined, signal),
   createSession: (body: CreateSessionRequest, signal?: AbortSignal) => request<WorldSnapshot>('/sessions', body, signal),
   snapshot: (session: string, signal?: AbortSignal) => request<WorldSnapshot>(`/sessions/${id(session)}`, undefined, signal),
