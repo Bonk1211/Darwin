@@ -54,7 +54,7 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
       {!standalone && <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>}
     </div>}
     {dataMode !== 'local' && <div className="island-generation"><div><GenerationPicker /></div>
-      <span>{selectedGenerationId ? 'Historical selection · static recorded state' : 'Following latest generation'}</span>
+      {!selectedGenerationId && <span>Following latest generation</span>}
     </div>}
     <div role="tabpanel" id={panel} aria-labelledby={panel + options.indexOf(view)}>
     <div hidden={view !== 'Agent Island'}>
