@@ -1,6 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useRuntime } from '../shared/runtime';
 import { GenerationPicker } from './MonitorTools';
+import { SessionEventLog } from './SessionEventLog';
+import { useDisclosurePreferences } from './preferences';
 import { AgentIsland } from './AgentIsland';
 import { deriveIslandState } from './islandState';
 import { useMonitorScenes } from './monitorScenes';
@@ -24,6 +26,7 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
   const options = standalone ? views : views.slice(0, 2);
   const [view, setView] = useState(() => readView(options));
   const panel = useId();
+  const root = useDisclosurePreferences(snapshot?.session_id);
   const scenes = useMonitorScenes();
   const state = deriveIslandState({ ...runtime, local: dataMode === 'local',
     sceneRecords: Object.values(scenes).flatMap(detail => detail.record ? [detail.record] : []) });
@@ -31,7 +34,7 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
     setView(next);
     try { sessionStorage.setItem(viewKey, next); } catch { /* Optional tab preference. */ }
   }
-  return <section className="monitor-presentation" aria-label="Darwin Engine views">
+  return <section ref={root} className="monitor-presentation" aria-label="Darwin Engine views">
     {!standalone && <h2>Darwin Engine</h2>}
     <div className="view-bar"><div className="workspace-views" role="tablist" aria-label="Dashboard views">
       {options.map((name, i) => <button key={name} role="tab" id={panel + i} aria-controls={panel}
@@ -58,6 +61,11 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
       <AgentIsland state={state} active={view === 'Agent Island' && !(dataMode === 'local' && viewMode === 'play')}
         idleMotion={!selectedGenerationId && (dataMode === 'local' || connection === 'connected')}
         onActivity={() => changeView('Overview')} />
+      {dataMode === 'live' && <details data-disclosure-key="events">
+        <summary>Event trail ({runtime.events.length})</summary>
+        {runtime.events.length > 0 ? <SessionEventLog events={runtime.events} label="Session event trail" />
+          : <p className="muted">No session events yet.</p>}
+      </details>}
     </div>
     {/* Keep disclosures and existing scene reads mounted across presentation changes. */}
     <div hidden={view === 'Agent Island'}>{children(view, changeView)}</div>

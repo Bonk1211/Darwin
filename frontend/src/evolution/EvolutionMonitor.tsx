@@ -1,8 +1,7 @@
 import { AgentTeam } from './AgentTeam';
 import { EvolutionTree } from './EvolutionTree';
-import { useState, useEffect, useSyncExternalStore } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
-import { useDisclosurePreferences } from './preferences';
 import { MonitorTools, RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
@@ -59,7 +58,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
 
 function SessionDetails({ standalone, view, setView }: { standalone: boolean; view: MonitorView; setView: (view: MonitorView) => void }) {
   const { snapshot, generation: currentGeneration, events, scriptedDirector, selectedGenerationId, selectGeneration, dataMode, local } = useRuntime();
-  const root = useDisclosurePreferences(snapshot?.session_id);
+  const root = useRef<HTMLElement>(null);
   const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
   useEffect(() => {
     if (!target || target.generation !== selectedGenerationId || target.generation !== currentGeneration?.generation_id ||
@@ -184,9 +183,6 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
           </li>)}</ul>}
         </article>;
       })}</div>
-    </details>}
-    {events.length > 0 && <details data-disclosure-key="events"><summary>Event trail ({events.length})</summary>
-      <SessionEventLog events={events} label="Session event trail" />
     </details>}
     </div>
   </section>;

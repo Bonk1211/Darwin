@@ -59,8 +59,8 @@ async function run() {
       await page.evaluate(z => { document.documentElement.style.zoom = String(z); }, zoom);
       for (const [tab, checks] of [
         ['Overview', [['.lineage'], ['.monitor-storyline']]],
-        ['Agent Island', [['.agent-island'], ['.island-stage']]],
-        ['Evidence', [['.route-comparison'], ['.monitor-world-events'], ['[data-disclosure-key="proposals"]', true], ['[data-disclosure-key="events"]']]],
+        ['Agent Island', [['.agent-island'], ['.island-stage'], ['[data-disclosure-key="events"]']]],
+        ['Evidence', [['.route-comparison'], ['.monitor-world-events'], ['[data-disclosure-key="proposals"]', true]]],
         ['Build tools', [['.monitor-tools', true]]],
       ]) {
         await page.getByRole('tab', { name: tab, exact: true }).click();
@@ -73,6 +73,9 @@ async function run() {
           const detail = page.locator('[data-disclosure-key="proposals"]');
           if (!(await detail.evaluate(el => el.open))) await detail.locator(':scope > summary').click();
           await check('.candidate[data-candidate-id]');
+          assert.equal(await page.locator('[data-disclosure-key="events"]').isVisible(), false);
+        }
+        if (tab === 'Agent Island') {
           const trail = page.locator('[data-disclosure-key="events"]');
           if (!(await trail.evaluate(el => el.open))) await trail.locator(':scope > summary').click();
           await check('[data-disclosure-key="events"] .session-event-log');
