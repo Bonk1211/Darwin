@@ -92,7 +92,7 @@ The final fix wave passed all 81 frontend tests and the production build (with t
 
 Recovery checks reachability from spawn using historically available routes: durable side-entry permits a previously crossed gate, while persistent distraction and bridge activation retain their normal meaning. Current-position collision and queued-path checks still use current facts. A preparing bridge may have at most 60 ticks remaining and must match the request tick plus the authored duration when that event remains available. Capped history cannot prove every prior action; recovery validates consistency, and local saves remain untrusted for live play.
 
-The new marker's visual verification is pending; existing screenshots and performance measurements above predate this fix wave.
+After the fix wave, the normal following camera clearly showed the gold marker from the bridge. Clicking its floor cell completed the objective while retaining the seal. The scripted-bridge screenshot was refreshed to show the marker; other captures and performance measurements predate this fix wave. Reset also succeeded in the browser with `crypto.randomUUID` explicitly unavailable, producing a fresh run at spawn with an empty inventory. This emulates the missing API; a separate LAN device was not tested.
 
 ## Sample local states
 
