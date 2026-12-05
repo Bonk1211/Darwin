@@ -4,6 +4,8 @@
 
 **Later handoff, main `1e5187a`:** live controls, trusted Three.js rendering and Postgres persistence have landed. They supersede the missing-implementation status above. Hosted connection configuration and Windows startup were checked locally; shared-backend HTTP access is still needed for five real model/browser rehearsals and a successful backup recording. Both frontends now support the same `DARWIN_BACKEND_URL` development proxy setting. See the latest [integration evidence](../tests/INTEGRATION.md) for verified scope and remaining gates.
 
+**Local testing update:** the user selected native PostgreSQL instead of hosted Supabase or Docker. The existing migration and restricted role now run on local PostgreSQL 17.12; backend 8000 and both frontend apps are connected. All 315 backend tests pass, and a real initial proposal plus restart recovery were verified. The former backend-address blocker is resolved locally. Five full model/browser rehearsals and a successful backup recording remain open.
+
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: the judge can inspect how their decision produced alternatives, a selection, a real build and inherited consequences, then challenge one assumption.
 
 ## Authored-scenario handoff
