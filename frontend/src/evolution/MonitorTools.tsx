@@ -28,7 +28,6 @@ export function MonitorTools() {
   return <section className="monitor-tools" aria-label="Generation history and scene status">
     <p role="status">Connection: {connection}. {connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : 'The world continues independently of this dashboard.'}</p>
     <ReplayNotice />
-    <GenerationPicker />
     <SceneStatusPanel />
     <details><summary>Source and outcome references</summary>
       <p>Trigger: {generation?.trigger.kind ?? 'Not recorded'} · milestones: {generation?.trigger.milestone_ids.join(', ') || 'None'}</p>

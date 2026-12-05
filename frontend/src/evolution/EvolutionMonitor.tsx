@@ -7,6 +7,8 @@ import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence, generationFailure } from './evidence';
 import { RouteComparison } from './RouteComparison';
+import { MonitorPresentation } from './MonitorPresentation';
+import { MonitorSceneProvider } from './monitorScenes';
 
 const factLabels: Record<FactKey, string> = {
   'dragon.alive': 'Dragon alive',
@@ -31,7 +33,7 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
   const observed = state.events.filter(event => event.type !== 'command.rejected');
 
   return <section className="monitor local-monitor" aria-labelledby="monitor-title">
-    <div className="panel-heading"><h2 id="monitor-title">Evolution Monitor</h2></div>
+    <div className="panel-heading"><h2 id="monitor-title">Activity View</h2></div>
     <p className="muted">No Game Master connected.</p>
     <h3>Current facts</h3>
     <dl className="facts">
@@ -48,6 +50,10 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
 }
 
 export function EvolutionMonitor({ standalone = false }: { standalone?: boolean }) {
+  return <MonitorSceneProvider><MonitorPresentation><ActivityView standalone={standalone} /></MonitorPresentation></MonitorSceneProvider>;
+}
+
+function ActivityView({ standalone }: { standalone: boolean }) {
   const [view, setView] = useState<'Overview' | 'Evidence' | 'Build tools'>('Overview');
   const { snapshot, generation: currentGeneration, events, isMock, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
   const root = useDisclosurePreferences(snapshot?.session_id);
@@ -84,7 +90,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
 
   return <section ref={root} className="monitor" aria-labelledby="monitor-title">
     <div className="panel-heading">
-      <div><h1 id="monitor-title">Evolution Monitor</h1>
+      <div><h1 id="monitor-title">Activity View</h1>
         {standalone && <p className="workspace-intro">Follow the choices that shape this game session.</p>}
       </div>
       {standalone && snapshot && <dl className="workspace-counts">
