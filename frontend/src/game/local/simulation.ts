@@ -1,6 +1,6 @@
 import { canReach, canTraverse, findPath, surfaceHeight, sweepMove } from './navigation.ts';
 import { SCENARIO, type ScenarioEntity } from './scenario.ts';
-import type { Action, EntityId, Intent, LocalCommand, LocalState, Receipt, RejectCode, Vec3 } from './types.ts';
+import type { Action, Cell, EntityId, Intent, LocalCommand, LocalState, Receipt, RejectCode, Vec3 } from './types.ts';
 
 const { rules, entities } = SCENARIO;
 const distancePerTick = rules.playerSpeed * rules.stepSeconds;
@@ -67,20 +67,35 @@ function groundDistance(a: Vec3, b: Vec3): number {
 function approachPath(state: LocalState, entity: ScenarioEntity): Vec3[] | null {
   const [tx, , tz] = entity.position;
   const radius = rules.interactionDistance;
-  let closest: Vec3[] | null = null;
-  let best = Infinity;
+  const candidates: Cell[] = [];
   for (let x = Math.ceil(tx - radius - 0.5) + 0.5; x <= tx + radius; x++) {
     for (let z = Math.ceil(tz - radius - 0.5) + 0.5; z <= tz + radius; z++) {
-      const y = surfaceHeight(x, z, state.bridge === 'active');
-      if (y === null || !canUse(state, [x, y, z], entity)) continue;
-      const path = findPath(state.player.position, [x, y, z], state);
-      if (!path) continue;
-      const length = path.reduce((total, point, index) =>
-        total + groundDistance(index === 0 ? state.player.position : path[index - 1], point), 0);
-      if (length < best - 1e-9) {
-        best = length;
-        closest = path;
-      }
+      candidates.push([x, z]);
+    }
+  }
+  const footprint = SCENARIO.solidFootprints.find(solid => solid.id === entity.id);
+  if (footprint) {
+    // Leave a centimetre beyond radius contact when approaching a solid face.
+    const offset = rules.playerRadius + 0.01;
+    candidates.push(
+      [footprint.x[0] - offset, tz], [footprint.x[1] + offset, tz],
+      [tx, footprint.z[0] - offset], [tx, footprint.z[1] + offset],
+    );
+  }
+  candidates.sort(([ax, az], [bx, bz]) => ax - bx || az - bz);
+
+  let closest: Vec3[] | null = null;
+  let best = Infinity;
+  for (const [x, z] of candidates) {
+    const y = surfaceHeight(x, z, state.bridge === 'active');
+    if (y === null || !canUse(state, [x, y, z], entity)) continue;
+    const path = findPath(state.player.position, [x, y, z], state);
+    if (!path) continue;
+    const length = path.reduce((total, point, index) =>
+      total + groundDistance(index === 0 ? state.player.position : path[index - 1], point), 0);
+    if (length < best - 1e-9) {
+      best = length;
+      closest = path;
     }
   }
   return closest;

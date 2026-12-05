@@ -185,3 +185,15 @@ test('duplicate gameplay rejection retains its original receipt and event count'
   assert.deepEqual(retried.receipt, { id: 'c1', status: 'duplicate', code: 'UNREACHABLE' });
   assert.equal(retried.state, current);
 });
+
+test('distant dragon inspection finds a valid approach near its solid body', () => {
+  const distracted = advance(accept(initialState('sim'), ring), 160);
+  const inspectDragon = { type: 'use', entityId: 'dragon_1', action: 'inspect' } as const;
+  const approach = interactionStatus(distracted, inspectDragon.entityId, inspectDragon.action);
+  assert.equal(approach.enabled, true);
+  assert.ok(approach.approach?.length);
+  const inspected = advance(accept(distracted, inspectDragon), 600);
+  assert.equal(inspected.events.filter(event => event.type === 'interaction.inspected').length, 1);
+  assert.equal(inspected.dragon, 'distracted');
+  assert.equal(inspected.motion.pendingUse, null);
+});
