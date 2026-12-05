@@ -19,12 +19,12 @@
     border-bottom: 1px solid var(--inset); flex-wrap: wrap; padding-block: 12px;
   }
   & .workspace-brand img { display: block; width: clamp(132px, 18vw, 174px); height: auto; }
-  & .connection-badge { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding: 5px 10px; border: 1px solid var(--inset); border-radius: 99px; font-size: 12px; color: var(--muted); text-transform: capitalize; }
+  & .connection-badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid var(--inset); border-radius: 99px; font-size: 12px; color: var(--muted); text-transform: capitalize; }
   & .connection-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #cfa95e; }
   & .connection-badge[data-state="connected"]::before { background: #9ec997; }
   & .connection-badge[data-state="offline"]::before { background: #dd9986; }
-  & .session-settings { margin: 0; padding: 0; border: 0; }
-  & .session-settings > summary { width: fit-content; margin-left: auto; padding: 8px 0; font-size: 13px; }
+  & a.game-link { margin-left: auto; padding: 7px 12px; border: 1px solid var(--brass); border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; }
+  & a.game-link:hover { background: var(--raised); border-color: var(--gold); }
   & .session-body { margin-block: 4px 12px; }
   & .session-body .session-line, & .session-body .goal-strip { margin: 0; }
   & .session-body .goal-strip { background: transparent; border: 0; padding: 12px 0 0; }
@@ -102,6 +102,7 @@
   .monitor-page .monitor-step { padding: 16px; }
 }
 @media (pointer: coarse) {
-  .monitor-page :is(button, input, select, summary) { min-height: 44px; }
+  .monitor-page :is(button, input, select, summary, .game-link) { min-height: 44px; }
+  .monitor-page .game-link { align-content: center; }
   .monitor-page summary { align-content: center; }
 }
