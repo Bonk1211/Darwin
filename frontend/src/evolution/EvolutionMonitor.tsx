@@ -112,30 +112,8 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
     </div>
     <div hidden={standalone && view !== 'Evidence'}>
     <div className="monitor-flow">
-      <section className="monitor-step" aria-labelledby="monitor-action">
-        <h3 id="monitor-action">Player action</h3>
-        {observations.length === 0 && commands.length === 0 && <p className="muted">No observed action recorded for this storyline yet.</p>}
-        {(observations.length > 0 || commands.length > 0) && <ul className="monitor-evidence">
-          {observations.map((item) => <li key={item.evidence_id}>
-            <span>{item.text}</span>
-            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
-          </li>)}
-          {commands.map((event) => <li key={event.event_id}>
-            <span>Recorded command <code>{event.payload.command_id}</code></span>
-            <small className="monitor-reference">Event #{event.event_id} · Action details unavailable</small>
-          </li>)}
-        </ul>}
-        <RouteComparison />
-        {statedGoals.length > 0 && <div className="monitor-goals">
-          <h4>Stated goal</h4>
-          <ul className="monitor-evidence">{statedGoals.map((item) => <li key={item.evidence_id}>
-            <span>{item.text}</span>
-            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
-          </li>)}</ul>
-        </div>}
-      </section>
-
-      <section className="monitor-step" aria-labelledby="monitor-world">
+      <RouteComparison />
+      <section className="monitor-step monitor-world-events" aria-labelledby="monitor-world">
         <h3 id="monitor-world">World event</h3>
         {consequences.length > 0 ? <ul className="monitor-evidence">{consequences.map((event) => <li key={event.event_id}>
           <span>{event.type === 'world.changed'
@@ -158,6 +136,28 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
             </div>;
           })}</dl>
         </>}
+      </section>
+
+      <section className="monitor-step" aria-labelledby="monitor-action">
+        <h3 id="monitor-action">Player action</h3>
+        {observations.length === 0 && commands.length === 0 && <p className="muted">No observed action recorded for this storyline yet.</p>}
+        {(observations.length > 0 || commands.length > 0) && <ul className="monitor-evidence">
+          {observations.map((item) => <li key={item.evidence_id}>
+            <span>{item.text}</span>
+            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
+          </li>)}
+          {commands.map((event) => <li key={event.event_id}>
+            <span>Recorded command <code>{event.payload.command_id}</code></span>
+            <small className="monitor-reference">Event #{event.event_id} · Action details unavailable</small>
+          </li>)}
+        </ul>}
+        {statedGoals.length > 0 && <div className="monitor-goals">
+          <h4>Stated goal</h4>
+          <ul className="monitor-evidence">{statedGoals.map((item) => <li key={item.evidence_id}>
+            <span>{item.text}</span>
+            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
+          </li>)}</ul>
+        </div>}
       </section>
 
       <RetiredGenerations />

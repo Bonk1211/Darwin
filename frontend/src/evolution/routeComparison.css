@@ -1,0 +1,13 @@
+.route-comparison, .monitor-world-events { grid-column: 1 / -1; }
+.route-comparison { container-type: inline-size; }
+.route-columns { display: grid; gap: 16px; }
+.route-columns > section { min-width: 0; }
+.route-columns > section + section { border-top: 1px solid #34473b; padding-top: 14px; }
+.route-options { list-style: none; margin: 10px 0; padding: 0; }
+.route-options > li + li { margin-top: 12px; }
+.route-options details { margin: 3px 0 0; padding: 0; border: 0; }
+.route-options details[open] summary { margin-bottom: 6px; }
+@container (min-width: 36rem) {
+  .route-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  .route-columns > section + section { border-top: 0; padding-top: 0; border-left: 1px solid #34473b; padding-left: 22px; }
+}
