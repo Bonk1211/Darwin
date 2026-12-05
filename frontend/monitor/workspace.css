@@ -1,16 +1,16 @@
 /* Quiet Ruins applies to the standalone monitor only. */
 .monitor-page {
   --pine: #181e19;
-  --brass: #52614e;
-  --inset: #344136;
+  --brass: #77694a;
+  --inset: #4a4632;
   --ivory: #f5ecd8;
-  --muted: #bdc9bb;
+  --muted: #d1c8ad;
   --gold: #f2cb78;
   --focus: #f8dea3;
   --raised: #252b23;
-  --panel-radius: 8px;
+  --panel-radius: 12px;
   --control-radius: 8px;
-  --pad: clamp(16px, 2vw, 24px);
+  --pad: clamp(18px, 2vw, 24px);
   color: var(--ivory);
   width: 100%;
   max-width: none;
@@ -51,14 +51,26 @@
   & .generation-pin span { overflow-wrap: anywhere; }
   & .generation-pin button { flex: none; padding: 6px 10px; font-size: 12px;
   }
-  & .island-generation label { margin: 0; white-space: nowrap; }
-  & .island-generation select { width: 22ch; min-width: 0; font-size: 13px; }
+  & .generation-picker { position: relative; color: var(--gold); }
+  & .generation-picker::after {
+    content: ''; position: absolute; inset-inline-end: 13px; top: calc(50% - 5px);
+    width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg); pointer-events: none;
+  }
+  & .generation-picker select {
+    appearance: none; width: 22ch; min-width: 0; padding: 7px 32px 7px 12px;
+    border: 1px solid var(--brass); border-radius: var(--control-radius);
+    background: var(--raised); color: var(--ivory); font-size: 13px; cursor: pointer;
+  }
+  & .generation-picker select:hover { border-color: var(--gold); }
   & .workspace-views { display: flex; gap: 4px; flex-wrap: wrap; }
   & .workspace-views button {
     color: var(--muted); background: transparent; border: 0; border-bottom: 2px solid transparent;
     border-radius: 0; padding: 12px 10px; font-size: 14px; font-weight: 600;
   }
-  & .workspace-views button[aria-selected="true"] { color: var(--gold); border-bottom-color: var(--gold); }
+  & .workspace-views [role="tab"][aria-selected="true"] {
+    background: var(--pine); color: var(--ivory); border-color: transparent; border-bottom-color: var(--gold);
+  }
   & .workspace-views button:hover { background: var(--raised); }
   & .workspace-mode { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; margin: 4px 0; }
   & .workspace-mode::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -66,7 +78,7 @@
   /* Quiet Ruins information cards. Child rows and controls keep plain boundaries. */
   & :is(.lineage, .monitor-step, .session-body, .monitor-tools, .agent-island,
         .island-stage, .island-fallback, .candidate, .agent-team, .agent-contribution,
-        .session-event-log, [data-disclosure-key="proposals"], [data-disclosure-key="events"]) {
+        .session-event-log, .route-plan-caption, [data-disclosure-key="proposals"], [data-disclosure-key="events"]) {
     background: var(--pine);
     border: 1px solid var(--brass);
     border-radius: var(--panel-radius);
@@ -78,7 +90,7 @@
   & .agent-team { margin-block: 16px; }
   & .agent-contribution + .agent-contribution { margin-top: 12px; }
   & .agent-team pre { background: var(--pine); color: var(--muted); border-inline-start: 1px solid var(--inset); padding-inline-start: 12px; }
-  & .island-stage { padding: 12px 16px; border: 0; border-left: 2px solid currentColor; border-radius: 0 4px 4px 0; background: var(--raised); }
+  & .island-stage { padding: 12px 16px; }
   & .candidate { font-size: 14px; }
   & .candidate p { font-size: inherit; }
   & :is(.island-layout, .island-details, .island-detail-note, .island-footer, .island-context) { border-color: var(--inset); }
@@ -99,6 +111,18 @@
   & :is(.notice, .error) { padding: 12px; border: 1px solid var(--brass); border-radius: var(--control-radius); background: var(--pine); }
   & .error { color: #efb29b; }
 
+  & .monitor-step.route-comparison { padding: 0; background: var(--pine); }
+  & :is(.route-comparison-header, .route-evidence) { border-color: var(--inset); }
+  & .route-evidence { background: var(--pine); }
+  & .route-plan-caption { padding: 12px 16px; }
+  & .route-plan-caption span { color: var(--muted); }
+  & .route-plan-caption strong { color: var(--ivory); }
+  & .route-event-button { border-radius: var(--control-radius); }
+  & .route-event-button:is(:hover, [aria-pressed="true"]) {
+    background: var(--raised); color: var(--ivory); border-color: var(--brass);
+  }
+  & .route-map-pin:focus-visible .route-map-pin-halo { stroke: var(--focus); }
+
   & .monitor-flow { gap: 16px; }
   & .monitor-step { padding: 16px 20px; font-size: 14px; }
   & .monitor-step h3 { font-size: 16px; color: var(--ivory); }
@@ -111,10 +135,18 @@
   & .selection-reason { border-color: var(--brass); }
   & .candidate.selected h4 { color: var(--gold); }
 
-  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"]) { padding: var(--pad); }
+  /* Empty pseudo-elements supply trim without entering the accessibility tree. */
+  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"]) { position: relative; padding: var(--pad); }
   & .monitor-tools { margin: 0; }
+  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::before,
+  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::after { content: ''; position: absolute; inset: 5px; pointer-events: none; }
+  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::before { border: 1px solid var(--inset); border-radius: 5px; }
+  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::after {
+    border: 12px solid transparent;
+    border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%2377694a' d='M.5 12V4.5h4v-4H12 M20 .5h7.5v4h4V12 M31.5 20v7.5h-4v4H20 M12 31.5H4.5v-4h-4V20'/%3E%3C/svg%3E") 12;
+  }
 
-  & :where(input, select, button):where(:not(.lineage-item, .workspace-views button, .route-event-button)) {
+  & :is(input, select, button):where(:not(.lineage-item, .workspace-views button, .route-event-button)) {
     color: var(--ivory); background-color: var(--pine); border-color: var(--brass); border-radius: var(--control-radius);
   }
   & :where(button):where(:not(.lineage-item, .workspace-views button, .route-event-button)):where(:hover) { background-color: var(--raised); }

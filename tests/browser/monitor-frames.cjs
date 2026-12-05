@@ -45,22 +45,33 @@ async function run() {
       const box = page.locator(selector).first();
       await box.waitFor();
       const style = await box.evaluate(el => {
-        const css = getComputedStyle(el), trim = getComputedStyle(el, '::before');
+        const css = getComputedStyle(el), trim = getComputedStyle(el, '::before'), corners = getComputedStyle(el, '::after');
         return [css.backgroundColor, css.borderTopColor, css.borderTopWidth, css.borderRadius,
-          trim.content !== 'none' && trim.borderTopWidth === '1px' && trim.top === '5px' && trim.pointerEvents === 'none'];
+          trim.content !== 'none' && trim.borderTopWidth === '1px' && trim.top === '5px' && trim.pointerEvents === 'none',
+          corners.borderImageSource !== 'none' && corners.pointerEvents === 'none'];
       });
-      assert.deepEqual(style, [pine, brass, '1px', '12px', framed], selector);
+      assert.deepEqual(style, [pine, brass, '1px', '12px', framed, framed], selector);
     }
     await page.goto(origin);
     await check('.session-body', true);
     await page.goto(origin + '/?session=' + fixture.snapshot.session_id);
+    const picker = page.getByLabel('Inspect generation');
+    await picker.selectOption(fixture.generations[0].generation_id);
+    const follow = page.locator('.view-bar').getByRole('button', { name: 'Follow latest' });
+    for (const control of [picker, follow]) {
+      assert.deepEqual(await control.evaluate(el => {
+        const css = getComputedStyle(el);
+        return [css.borderTopColor, css.borderRadius];
+      }), [brass, '8px']);
+    }
+    await follow.click();
     for (const [width, height, zoom] of [[1920, 1080, 1], [1280, 720, 1], [1280, 720, 2], [390, 844, 1]]) {
       await page.setViewportSize({ width, height });
       await page.evaluate(z => { document.documentElement.style.zoom = String(z); }, zoom);
       for (const [tab, checks] of [
         ['Overview', [['.lineage'], ['.monitor-storyline']]],
         ['Agent Island', [['.agent-island'], ['.island-stage'], ['[data-disclosure-key="events"]']]],
-        ['Evidence', [['.route-comparison'], ['.monitor-world-events'], ['[data-disclosure-key="proposals"]', true]]],
+        ['Evidence', [['.route-comparison'], ['.route-plan-caption'], ['.monitor-world-events'], ['[data-disclosure-key="proposals"]', true]]],
         ['Build tools', [['.monitor-tools', true]]],
       ]) {
         await page.getByRole('tab', { name: tab, exact: true }).click();
@@ -70,6 +81,13 @@ async function run() {
           await check('.agent-contribution');
         }
         if (tab === 'Evidence') {
+          const action = page.locator('.route-event-button').first();
+          await action.click();
+          assert.equal(await action.getAttribute('aria-pressed'), 'true');
+          assert.deepEqual(await action.evaluate(el => {
+            const s = getComputedStyle(el);
+            return [s.borderRadius, s.borderTopColor, s.backgroundColor];
+          }), ['8px', brass, 'rgb(37, 43, 35)']);
           const detail = page.locator('[data-disclosure-key="proposals"]');
           if (!(await detail.evaluate(el => el.open))) await detail.locator(':scope > summary').click();
           await check('.candidate[data-candidate-id]');
