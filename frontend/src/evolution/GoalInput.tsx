@@ -14,7 +14,7 @@ export function GoalInput() {
     try {
       const receipt = await sendCommand({ command_id: crypto.randomUUID(), expected_revision: snapshot.revision,
         type: 'set_goal', payload: { text: text.trim() } });
-      setMessage(`Command ${receipt.status}. Waiting for committed server events.`);
+      setMessage(receipt.status === 'rejected' ? `Rejected: ${receipt.rejection?.message ?? 'No change committed.'}` : `Command ${receipt.status}. Waiting for committed server events.`);
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Command failed.'); }
     finally { setPending(false); }
   }
@@ -28,6 +28,6 @@ export function GoalInput() {
       </div>
     </form>
     <p id="goal-help" className="muted">{isMock ? 'MOCK preview · commands are disabled. Connect a live backend to play.' : 'The backend validates goals and commits outcomes.'}</p>
-    <p className="caption" role="status">{message || 'Captions will appear here when the server publishes dialogue.'}</p>
+    <p className="caption" role="status">{message || 'Goal entry is optional; gameplay can drive the next continuation.'}</p>
   </section>;
 }
