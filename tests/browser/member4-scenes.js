@@ -85,6 +85,19 @@ async (page) => {
     await panel.getByRole('alert').filter({ hasText: 'Scene storage unavailable.' }).waitFor();
     check(!(await panel.innerText()).includes('reuses the prepared world'), 'Unavailable record must not imply prepared reuse');
 
+    stage = 'record recovery at the same cursor';
+    const cursorBeforeRecovery = snapshot.last_event_id;
+    const requestsBeforeRecovery = requests.length;
+    failRequest = false;
+    await p.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await p.getByRole('status').filter({ hasText: 'Connection: offline.' }).waitFor();
+    await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+    await panel.getByText('Persisted scene recipe', { exact: true }).waitFor();
+    check(snapshot.last_event_id === cursorBeforeRecovery, 'Recovery changed the test cursor');
+    check(requests.slice(requestsBeforeRecovery).some(request => request.url.endsWith('/scenes/' + scene.recipe.scene_id)),
+      'Reconnect did not retry the failed scene read at the same cursor');
+    check(await panel.getByRole('alert').count() === 0, 'Recovered scene retained the read error');
+
     stage = 'wrong branch';
     failRequest = false;
     scene = { ...baseScene, recipe: { ...baseScene.recipe, branch_id: 'other_branch' } };
@@ -102,7 +115,7 @@ async (page) => {
     check(await p.evaluate(() => window.__audioCalls) === 0, 'Monitor played audio');
     check(errors.length === 0, errors.join('; '));
     return { scope: 'Controlled v3 monitor presentation; no real scene activation', verified,
-      record_without_snapshot_summary: true, persisted_failure_without_events: true, retrieval_failure: true,
+      record_without_snapshot_summary: true, persisted_failure_without_events: true, retrieval_failure: true, unchanged_cursor_recovery: true,
       wrong_branch_rejected: true, prepared_reuse: true, mutations: 0, audio: 0, overflow: false, page_errors: errors };
   } catch (error) {
     throw new Error(`${stage}: ${error.message}`);

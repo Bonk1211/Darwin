@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 
 from app import darwin
-from app.contracts import MAX_RECIPE_BYTES, CandidatePlan, SceneRecipe
+from app.contracts import MAX_RECIPE_BYTES, CandidatePlan, SceneLimits, SceneRecipe
 from app.scenario import SCENARIO
 
 SUPPORTED_TEMPLATES: dict[str, tuple[int, ...]] = dict(darwin.SUPPORTED_TEMPLATE_VERSIONS)
@@ -37,7 +37,7 @@ class SceneRejected(ValueError):
         self.message = message
 
 
-def prepare_scene(candidate: CandidatePlan, *, generation_id: str, scene_id: str) -> SceneRecipe | None:
+def prepare_scene(candidate: CandidatePlan, generation_id: str, scene_id: str) -> SceneRecipe | None:
     """Immutable recipe for `candidate`'s new content, or None for a prepared-world reuse.
 
     Raises SceneRejected (never returns a partial recipe) when the candidate does not fit a trusted
@@ -51,10 +51,10 @@ def prepare_scene(candidate: CandidatePlan, *, generation_id: str, scene_id: str
     versions = SUPPORTED_TEMPLATES.get(spec.template)
     if versions is None:
         raise SceneRejected('SCENE_TEMPLATE_UNSUPPORTED', f'Scene template {spec.template} is not supported.')
-    if spec.template_version not in versions:
+    if type(spec.template_version) is not int or spec.template_version not in versions:
         raise SceneRejected('SCENE_TEMPLATE_VERSION_UNSUPPORTED',
                             f'Scene template {spec.template} version {spec.template_version} is not supported.')
-    if not all(isinstance(v, float) and math.isfinite(v) and MIN_DIMENSION_M <= v <= MAX_DIMENSION_M for v in spec.dimensions_m):
+    if len(spec.dimensions_m) != 3 or not all(isinstance(v, float) and math.isfinite(v) and MIN_DIMENSION_M <= v <= MAX_DIMENSION_M for v in spec.dimensions_m):
         raise SceneRejected('SCENE_DIMENSIONS_INVALID', f'Scene dimensions {list(spec.dimensions_m)} must be finite and within '
                                                         f'{MIN_DIMENSION_M:g}-{MAX_DIMENSION_M:g} m.')
     if len(candidate.entities) != 1:
@@ -75,10 +75,16 @@ def prepare_scene(candidate: CandidatePlan, *, generation_id: str, scene_id: str
             raise SceneRejected('SCENE_DIMENSIONS_INVALID', '; '.join(problems) + '.')
         if any(s.entity_id == entity.entity_id for s in SCENARIO.sockets):
             raise SceneRejected('SCENE_SOCKET_MISMATCH', f'{entity.entity_id} is a reserved bridge socket, not a bell.')
+    objects, triangles = (15, 180) if spec.template == 'bridge' else (5, 120)
+    limits = SceneLimits()
+    if objects > limits.max_objects or triangles > limits.max_triangles:
+        raise SceneRejected('SCENE_BUDGET_EXCEEDED', 'Scene exceeds the trusted template budget.')
     try:
+        # Revalidate nested objects even when a caller bypassed their model constructors.
+        candidate = CandidatePlan.model_validate(candidate.model_dump())
         recipe = SceneRecipe(scene_id=scene_id, generation_id=generation_id, candidate_id=candidate.candidate_id,
                              branch_id=candidate.branch_id, source_revision=candidate.source_revision,
-                             entity_id=entity.entity_id, spec=spec.model_copy(deep=True))
+                             entity_id=entity.entity_id, spec=candidate.scene_spec)
     except ValueError as error:  # pydantic.ValidationError (identity grammar or size)
         raise SceneRejected('SCENE_RECIPE_INVALID', f'Scene recipe failed contract validation ({type(error).__name__}).') from None
     if len(recipe.model_dump_json().encode()) > MAX_RECIPE_BYTES:  # defence in depth; the contract checks too

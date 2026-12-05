@@ -259,7 +259,7 @@
           "items": {
             "$ref": "#/$defs/Entity"
           },
-          "maxItems": 4,
+          "maxItems": 1,
           "title": "Entities",
           "type": "array"
         },
@@ -1632,7 +1632,7 @@
           "items": {
             "$ref": "#/$defs/SceneRecord"
           },
-          "maxItems": 16,
+          "maxItems": 64,
           "title": "Scenes",
           "type": "array"
         },
@@ -4211,7 +4211,6 @@
     },
     "SceneClientResult": {
       "additionalProperties": false,
-      "description": "Browser readiness for one prepared scene. `ready` is rendering evidence only: activation still\nrequires the server's identity and legality recheck. Idempotent by command_id.",
       "properties": {
         "command_id": {
           "maxLength": 100,
@@ -4247,9 +4246,10 @@
             {
               "enum": [
                 "UNSUPPORTED_TEMPLATE",
+                "UNSUPPORTED_VERSION",
                 "UNSUPPORTED_TEMPLATE_VERSION",
-                "INVALID_RECIPE",
                 "BUDGET_EXCEEDED",
+                "INVALID_RECIPE",
                 "WEBGL_UNAVAILABLE",
                 "WEBGL_CONTEXT_LOST",
                 "RENDER_FAILED"
@@ -4397,9 +4397,16 @@
           "type": "string"
         },
         "code": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
+          "enum": [
+            "UNSUPPORTED_TEMPLATE",
+            "UNSUPPORTED_VERSION",
+            "UNSUPPORTED_TEMPLATE_VERSION",
+            "BUDGET_EXCEEDED",
+            "INVALID_RECIPE",
+            "WEBGL_UNAVAILABLE",
+            "WEBGL_CONTEXT_LOST",
+            "RENDER_FAILED"
+          ],
           "title": "Code",
           "type": "string"
         }
@@ -4410,6 +4417,34 @@
         "code"
       ],
       "title": "SceneFailedPayload",
+      "type": "object"
+    },
+    "SceneLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_objects": {
+          "default": 30,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Max Objects",
+          "type": "integer"
+        },
+        "max_triangles": {
+          "default": 20000,
+          "maximum": 20000,
+          "minimum": 1,
+          "title": "Max Triangles",
+          "type": "integer"
+        },
+        "max_bytes": {
+          "default": 65536,
+          "maximum": 65536,
+          "minimum": 1,
+          "title": "Max Bytes",
+          "type": "integer"
+        }
+      },
+      "title": "SceneLimits",
       "type": "object"
     },
     "ScenePreparedEvent": {
@@ -4545,7 +4580,6 @@
     },
     "SceneRecipe": {
       "additionalProperties": false,
-      "description": "Immutable, server-generated recipe for one selected candidate's new content. Every value is\ncopied from a validated candidate; the renderer dispatches on (spec.template, spec.template_version).",
       "properties": {
         "scene_id": {
           "maxLength": 100,
@@ -4606,7 +4640,6 @@
     },
     "SceneRecord": {
       "additionalProperties": false,
-      "description": "A stored recipe and its mutable preparation status. The recipe never changes once stored.",
       "properties": {
         "recipe": {
           "$ref": "#/$defs/SceneRecipe"
@@ -4624,9 +4657,16 @@
         "error_code": {
           "anyOf": [
             {
-              "maxLength": 100,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9_-]+$",
+              "enum": [
+                "UNSUPPORTED_TEMPLATE",
+                "UNSUPPORTED_VERSION",
+                "UNSUPPORTED_TEMPLATE_VERSION",
+                "BUDGET_EXCEEDED",
+                "INVALID_RECIPE",
+                "WEBGL_UNAVAILABLE",
+                "WEBGL_CONTEXT_LOST",
+                "RENDER_FAILED"
+              ],
               "type": "string"
             },
             {
@@ -4646,7 +4686,6 @@
     },
     "SceneSpec": {
       "additionalProperties": false,
-      "description": "Bounded input for one trusted, versioned Three.js template (metres, Y-up, bridge span along X,\nunit scale). Position, yaw and entity ID come from the candidate's validated entity; materials\ncome from the authored palette. No URLs, colours, code or mesh data are accepted.",
       "properties": {
         "template": {
           "enum": [
@@ -4655,11 +4694,6 @@
           ],
           "title": "Template",
           "type": "string"
-        },
-        "template_version": {
-          "const": 1,
-          "title": "Template Version",
-          "type": "integer"
         },
         "dimensions_m": {
           "maxItems": 3,
@@ -4684,6 +4718,11 @@
           "title": "Dimensions M",
           "type": "array"
         },
+        "template_version": {
+          "const": 1,
+          "title": "Template Version",
+          "type": "integer"
+        },
         "detail": {
           "enum": [
             "none",
@@ -4695,8 +4734,8 @@
       },
       "required": [
         "template",
-        "template_version",
         "dimensions_m",
+        "template_version",
         "detail"
       ],
       "title": "SceneSpec",

@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   root: fileURLToPath(new URL('./monitor/', import.meta.url)),
   plugins: [react()],
+  cacheDir: fileURLToPath(new URL('./node_modules/.vite-monitor/', import.meta.url)),
   server: {
     host: '127.0.0.1',
     port: 5174,

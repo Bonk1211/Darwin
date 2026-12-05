@@ -1,15 +1,14 @@
 """prepare_scene: selected candidate -> immutable, bounded SceneRecipe for trusted Three.js templates.
 
-Pure tests (no network, no database except the recipe-immutability check at the end)."""
+Pure tests. PostgreSQL enforces recipe immutability in test_store_postgres."""
 import json
 
 import pytest
 from pydantic import ValidationError
 
-from app.contracts import MAX_RECIPE_BYTES, CandidatePlan, SceneRecipe, SceneRecord
+from app.contracts import MAX_RECIPE_BYTES, CandidatePlan, SceneClientResult, SceneRecipe, SceneRecord
 from app.scenario import SCENARIO
 from app.scenes import SceneRejected, prepare_scene
-from app.store import Store, StoreError
 
 SOCKET = SCENARIO.sockets[0]
 BRIDGE_ENTITY = {'entity_id': SOCKET.entity_id, 'template': 'bridge', 'position': list(SOCKET.position), 'yaw': 0.0,
@@ -84,7 +83,6 @@ def test_prepared_reuse_returns_none():
     ({'entities': [{**BRIDGE_ENTITY, 'template': 'bell'}]}, 'SCENE_ENTITY_MISMATCH'),              # entity/template mismatch
     ({'entities': [{**BRIDGE_ENTITY, 'status': 'active'}]}, 'SCENE_ENTITY_MISMATCH'),              # must be pending
     ({'entities': []}, 'SCENE_ENTITY_COUNT'),                                                      # no matching entity
-    ({'entities': [BRIDGE_ENTITY, {**BELL_ENTITY}]}, 'SCENE_ENTITY_COUNT'),                        # one new entity maximum
     ({'scene_spec': None}, 'SCENE_SPEC_MISSING'),                                                  # entity without a spec
 ])
 def test_prepare_scene_rejects_wrong_socket_entity_or_dimensions(change, code):
@@ -99,7 +97,11 @@ def test_prepare_scene_rejects_oversized_bell_and_bell_on_bridge_socket():
 
 def test_prepare_scene_rejects_unknown_template_or_version_even_if_validation_was_bypassed():
     plan = candidate()
-    for update, code in (({'template_version': 2}, 'SCENE_TEMPLATE_VERSION_UNSUPPORTED'),
+    with pytest.raises(ValidationError):
+        candidate(entities=[BRIDGE_ENTITY, BELL_ENTITY])
+    assert rejected(plan.model_copy(update={'entities': plan.entities * 2})) == 'SCENE_ENTITY_COUNT'
+    for update, code in (({'template_version': True}, 'SCENE_TEMPLATE_VERSION_UNSUPPORTED'),
+                         ({'template_version': 2}, 'SCENE_TEMPLATE_VERSION_UNSUPPORTED'),
                          ({'template': 'castle'}, 'SCENE_TEMPLATE_UNSUPPORTED'),
                          ({'dimensions_m': (3.0, float('inf'), 3.0)}, 'SCENE_DIMENSIONS_INVALID'),
                          ({'dimensions_m': (3.0, 0.01, 3.0)}, 'SCENE_DIMENSIONS_INVALID')):
@@ -152,33 +154,13 @@ def test_scene_record_status_and_error_rules():
             SceneRecord(recipe=recipe, status=status, error_code=code)
 
 
-def test_stored_recipe_is_immutable_status_is_not(tmp_path):
-    """Store and the SQLite trigger both refuse a recipe change; status/error_code may change."""
-    from app.contracts import GenerationRecord
-    from datetime import datetime, timezone
-    from app.scenario import initial_state
-    store = Store(tmp_path / 'db.sqlite3')
-    state = initial_state('s_1', 'branch_1', datetime(2026, 12, 5, tzinfo=timezone.utc))
-    store.create_session('cmd_create', 'hash', state)
-    plan = candidate(source_revision=0)
-    store.save_generation('s_1', GenerationRecord(
-        contract_version=3, generation_id='gen_1', parent_generation_id=None, branch_id='branch_1',
-        trigger={'kind': 'session_start', 'milestone_ids': [], 'source_event_ids': []}, source_revision=0,
-        pre_selection_revision=0, source_event_ids=[], inherited_facts=dict(state.facts), evidence_ids=[],
-        candidates=[plan, plan.model_copy(update={'candidate_id': 'cand_other'})], validation=[],
-        selection={'selected_candidate_id': 'cand_far_bridge', 'ranking': [
-            {'candidate_id': 'cand_far_bridge', 'goal_match': 0, 'preference_match': 0, 'preparation_units': 2}], 'reason': 'Test.'},
-        status='awaiting_client', superseded_reason=None, outcome_event_ids=[], scene_id='scene_1'))
-    recipe = prepare_scene(plan, generation_id='gen_1', scene_id='scene_1')
-    store.save_scene('s_1', SceneRecord(recipe=recipe, status='awaiting_client', error_code=None))
-    store.save_scene('s_1', SceneRecord(recipe=recipe, status='failed', error_code='WEBGL_CONTEXT_LOST'))
-    assert store.get_scene('s_1', 'scene_1').status == 'failed' and store.get_scene('s_1', 'scene_1').recipe == recipe
-    changed = recipe.model_copy(update={'spec': recipe.spec.model_copy(update={'detail': 'none'})})
-    with pytest.raises(StoreError):
-        store.save_scene('s_1', SceneRecord(recipe=changed, status='active', error_code=None))
-    import sqlite3
-    with pytest.raises(sqlite3.IntegrityError):  # the database boundary refuses it too
-        store._conn.execute("UPDATE scenes SET recipe_json = '{}' WHERE scene_id = 'scene_1'")
-    assert store.get_scene('s_1', 'scene_1').recipe == recipe
-    assert store.get_scene('s_2', 'scene_1') is None  # scoped by session
-    store.close()
+@pytest.mark.parametrize(('status', 'code'), [('ready', 'RENDER_FAILED'), ('failed', None), ('failed', 'ARBITRARY_CODE')])
+def test_readiness_error_codes_are_allowlisted(status, code):
+    with pytest.raises(ValidationError):
+        SceneClientResult(command_id='cmd', client_id='client', generation_id='gen', status=status, error_code=code)
+
+
+@pytest.mark.parametrize('code', ['UNSUPPORTED_VERSION', 'UNSUPPORTED_TEMPLATE_VERSION'])
+def test_scene_result_accepts_both_v3_version_error_names(code):
+    result = SceneClientResult(command_id='cmd', client_id='client', generation_id='gen', status='failed', error_code=code)
+    assert result.error_code == code

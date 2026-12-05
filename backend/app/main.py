@@ -1,24 +1,4 @@
-"""Darwin Engine HTTP API (contract v3): durable sessions, deterministic commands, scene recipes, SSE.
-
-Architecture (single worker, one process):
-
-* `Store` (SQLite) is the only persistence; `EngineRuntime.commit` is the only world commit path.
-  Every commit writes state + numbered events (+ receipt) in one transaction, then broadcasts.
-* One `asyncio.Lock` per session serialises every commit for that session (commands, settles,
-  recovery), so two commits never race.
-* Settle scheduler: after each locked operation the runtime asks `rules.next_settle_at(state)` and
-  arms one timer task per session (`clock.sleep_until(due)` -> `settle_due`). Commands and snapshot
-  reads first "catch up": they commit every due consequence <= now one by one, exactly as the timer
-  would have. Tests use `FakeClock` (timers never fire) and call `await runtime.tick()`.
-* SSE: subscribe to the broker first, then replay persisted events after the cursor, then stream
-  live events, dropping any event ID already sent (no gap, no duplicate).
-* `app.engine.Engine` is registered as a commit listener (`CommitInfo`) and owns orchestration
-  (Director, Darwin selection, scene recipe preparation, browser readiness, activation, judge tools).
-  `create_app(director=..., autorun=...)` injects the Director provider; `autorun=False` (tests)
-  defers background work until `await app.state.engine.drain()`.
-* Contract v3: there is no builder, job queue, asset registry or file serving. Scenes are immutable
-  recipes rendered by trusted Three.js templates in the browser (health reports renderer "threejs").
-"""
+"""Authoritative contract v3 API backed by transactional Postgres and trusted scene recipes."""
 from __future__ import annotations
 
 import asyncio
@@ -26,9 +6,10 @@ import logging
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -40,6 +21,7 @@ from app.clock import Clock, SystemClock
 from app.config import Settings
 from app.contracts import (
     CONTRACT_VERSION,
+    SceneClientResult,
     Command,
     CommandReceipt,
     CommandRejection,
@@ -49,20 +31,19 @@ from app.contracts import (
     GenerationRecord,
     HealthResponse,
     InterventionRequest,
+    SceneRecord,
     ReplayRequest,
     ReplayResponse,
     SayCommand,
-    SceneClientResult,
-    SceneRecord,
     SetGoalCommand,
     WorldSnapshot,
 )
-from app.director import DirectorProvider, OpenAIDirector
+from app.director import DirectorProvider, director_from_env
 from app.engine import Engine, EngineError
 from app.scenario import initial_state
 from app.state import WorldState, to_snapshot
 from app.store import (
-    CommandIdReused, EventDraft, RevisionConflict, SessionNotFound, Store, body_sha256, committed, rejected, rule_event_drafts,
+    CommandIdReused, EventDraft, RevisionConflict, RuntimeOwnershipLost, SessionNotFound, Store, StoreUnavailable, body_sha256, committed, rejected, rule_event_drafts,
 )
 
 logger = logging.getLogger(__name__)
@@ -134,28 +115,21 @@ def sse_frame(event) -> str:
 
 # ---------------------------------------------------------------------- broker
 
-_CLOSE = object()
-
-
 class TooManySubscribers(Exception):
     pass
 
 
 class Subscription:
-    def __init__(self, session_id: str, queue_size: int):
+    def __init__(self, session_id: str):
         self.session_id = session_id
-        self.queue: asyncio.Queue = asyncio.Queue(maxsize=queue_size + 1)  # +1 slot for the close sentinel
         self.closed = False
 
 
 class EventBroker:
-    """In-memory fan-out of already-persisted events. Bounded: at most `max_subscribers` per session
-    and `queue_size` queued events per subscriber; a subscriber that falls behind is closed and the
-    client resumes from its cursor (replayed from SQLite)."""
+    """Track bounded live subscribers; event content is always polled from committed storage."""
 
-    def __init__(self, max_subscribers: int, queue_size: int):
+    def __init__(self, max_subscribers: int):
         self.max_subscribers = max_subscribers
-        self.queue_size = queue_size
         self._subs: dict[str, set[Subscription]] = {}
 
     def count(self, session_id: str) -> int:
@@ -164,7 +138,7 @@ class EventBroker:
     def subscribe(self, session_id: str) -> Subscription:
         if self.count(session_id) >= self.max_subscribers:
             raise TooManySubscribers(session_id)
-        sub = Subscription(session_id, self.queue_size)
+        sub = Subscription(session_id)
         self._subs.setdefault(session_id, set()).add(sub)
         return sub
 
@@ -175,19 +149,8 @@ class EventBroker:
             if not subs:
                 self._subs.pop(sub.session_id, None)
 
-    def publish(self, session_id: str, events: list) -> None:
-        for sub in list(self._subs.get(session_id, ())):
-            for event in events:
-                if sub.queue.qsize() >= self.queue_size:
-                    self._close(sub)
-                    break
-                sub.queue.put_nowait(event)
-
     def _close(self, sub: Subscription) -> None:
         sub.closed = True
-        while not sub.queue.empty():
-            sub.queue.get_nowait()
-        sub.queue.put_nowait(_CLOSE)
         self.unsubscribe(sub)
 
     def close_all(self) -> None:
@@ -208,34 +171,35 @@ class EngineRuntime:
         self.clock = clock
         self.ids = id_factory
         self.store: Store | None = None
-        self.broker = EventBroker(settings.sse_max_subscribers, settings.sse_queue_size)
+        self.broker = EventBroker(settings.sse_max_subscribers)
         self.commit_listeners: list[CommitListener] = []
         self._locks: dict[str, asyncio.Lock] = {}
         self._create_lock = asyncio.Lock()
-        self._timers: dict[str, asyncio.Task] = {}
+        self._scheduler: asyncio.Task | None = None
+        self._commit_infos: ContextVar[list[CommitInfo] | None] = ContextVar("commit_infos", default=None)
         self._due: dict[str, datetime] = {}
 
     # -------------------------------------------------- lifecycle
 
     async def start(self, store: Store) -> None:
-        """Startup recovery: sessions reload from SQLite and settle timers are re-armed. Stored scene
-        recipes (awaiting_client and active) are kept unchanged; the engine fails interrupted planning."""
         self.store = store
-        for session_id in store.session_ids():
-            async with self.lock(session_id):
-                self._reschedule(session_id)
+        for session_id in await store.session_ids():
+            async def recover(state, now, sid=session_id):
+                # Never replay movement accumulated while this runtime was offline.
+                update = {'movement': None, 'simulated_at': now}
+                if state.movement is not None:
+                    update['movement_seq'] = state.movement_seq + 1
+                new = WorldState.model_validate({**state.model_dump(), **update})
+                info = await self.commit(sid, state, new, [], reason='recovery', now=now)
+                return None, [info]
+            await self.run_locked(session_id, recover, catch_up=False)
+        self._scheduler = asyncio.create_task(self._schedule(), name='settle-scheduler')
 
     async def stop(self) -> None:
-        timers = list(self._timers.values())
-        self._timers.clear()
+        if self._scheduler is not None:
+            self._scheduler.cancel()
+            await asyncio.gather(self._scheduler, return_exceptions=True)
         self._due.clear()
-        for task in timers:
-            task.cancel()
-        for task in timers:
-            try:
-                await task
-            except BaseException:  # noqa: BLE001 - cancelled or already logged
-                pass
         self.broker.close_all()
 
     # -------------------------------------------------- helpers
@@ -246,43 +210,46 @@ class EngineRuntime:
             lock = self._locks[session_id] = asyncio.Lock()
         return lock
 
-    def require_session(self, session_id: str) -> None:
-        if not self.store.has_session(session_id):
+    async def require_session(self, session_id: str) -> None:
+        if not await self.store.has_session(session_id):
             api_error(404, 'SESSION_NOT_FOUND', 'Unknown session ID.')
 
-    def commit(self, session_id: str, before: WorldState, new_state: WorldState | Callable[[int], WorldState] | None,
-               drafts: list[EventDraft], *, reason: str, now: datetime, command=None, body_hash: str | None = None,
-               receipt: CommandReceipt | None = None, generations=(), scenes=(), scene_results=(), kv=()) -> CommitInfo:
-        """The single world commit path. The caller must hold `self.lock(session_id)`.
-        Persists (state, events, milestones, receipt, generations, scenes, scene readiness, engine kv)
-        atomically, then broadcasts."""
+    async def commit(self, session_id, before, new_state, drafts, *, reason, now, command=None,
+                     body_hash=None, receipt=None, scenes=(), generations=(), kv=(), readiness=()) -> CommitInfo:
         record = (command.command_id, body_hash, receipt) if command is not None and receipt is not None else None
-        result = self.store.commit(session_id, before.revision, new_state, drafts, timestamp=now, command=record,
-                                   generations=list(generations), scenes=list(scenes), scene_results=list(scene_results),
-                                   kv=list(kv))
-        self.broker.publish(session_id, result.events)  # persisted first, then broadcast
-        state = new_state if isinstance(new_state, WorldState) else self.store.load_state(session_id)
-        return CommitInfo(session_id, reason, result.events, result.milestone_ids, state, command, receipt)
+        result = await self.store.commit(session_id, before.revision, new_state, drafts, timestamp=now, command=record,
+                                         scenes=list(scenes), generations=list(generations), kv=list(kv), readiness=list(readiness))
+        state = new_state if isinstance(new_state, WorldState) else await self.store.load_state(session_id)
+        info = CommitInfo(session_id, reason, result.events, result.milestone_ids, state, command, receipt)
+        pending = self._commit_infos.get()
+        if pending is not None:
+            pending.append(info)
+        return info
 
-    async def run_locked(self, session_id: str, fn: Callable[[WorldState, datetime], tuple[Any, list[CommitInfo]]], *,
-                         catch_up: bool = True) -> Any:
-        """Run `fn(state, now)` under the session lock, after committing everything due (unless
-        `catch_up=False`, used by startup recovery). `fn` returns (result, commit_infos); every commit is
-        notified to listeners after the lock is released. Exceptions from `fn` propagate (commits
-        already made are still notified)."""
-        self.require_session(session_id)
-        infos: list[CommitInfo] = []
-        try:
-            async with self.lock(session_id):
+    async def run_locked(self, session_id, fn, *, catch_up=True):
+        """Keep receipts, world changes and evidence inside one database session-row lock."""
+        infos = []
+        async def transaction(_connection):
+            token = self._commit_infos.set(infos)
+            try:
                 now = self.clock.now()
                 if catch_up:
-                    infos += self._catch_up(session_id, now)
-                result, made = fn(self.store.load_state(session_id), now)
-                infos += made
-                self._reschedule(session_id)
-                return result
-        finally:
-            await self._notify(infos)
+                    await self._catch_up(session_id, now)
+                try:
+                    result, _made = await fn(await self.store.load_state(session_id), now)
+                except (ApiFailure, EngineError) as error:
+                    # A legitimate elapsed-time advance survives a refused new command.
+                    result = error
+                return result, rules.next_settle_at(await self.store.load_state(session_id))
+            finally:
+                self._commit_infos.reset(token)
+        async with self.lock(session_id):
+            result, due = await self.store.transact(session_id, transaction)
+            self.schedule_at(session_id, due)
+        await self._notify(infos)
+        if isinstance(result, (ApiFailure, EngineError)):
+            raise result
+        return result
 
     async def _notify(self, infos: list[CommitInfo]) -> None:
         for info in infos:
@@ -294,51 +261,50 @@ class EngineRuntime:
 
     # -------------------------------------------------- settle scheduler
 
-    def _catch_up(self, session_id: str, now: datetime) -> list[CommitInfo]:
-        """Commit each settled consequence due at or before `now`, one commit per due tick."""
+    async def _catch_up(self, session_id: str, now: datetime) -> list[CommitInfo]:
         infos = []
         for _ in range(MAX_CATCH_UP_COMMITS):
-            state = self.store.load_state(session_id)
+            state = await self.store.load_state(session_id)
             due = rules.next_settle_at(state)
             if due is None or due > now:
                 return infos
             result = rules.advance(state, due)
             if not (result.world_changed or result.movement_changed or result.outcomes):
-                logger.error('settle made no progress session=%s due=%s', session_id, due.isoformat())
-                return infos
-            infos.append(self.commit(session_id, state, result.state, settle_event_drafts(state, result), reason='settle', now=now))
-        logger.error('settle catch-up bound reached session=%s', session_id)
-        return infos
+                raise RuntimeError('Settle made no progress.')
+            infos.append(await self.commit(session_id, state, result.state, settle_event_drafts(state, result), reason='settle', now=now))
+        raise RuntimeError('Settle catch-up bound exceeded.')
 
-    def _reschedule(self, session_id: str) -> None:
-        """Arm (or clear) this session's single timer at rules.next_settle_at. Caller holds the lock."""
-        due = rules.next_settle_at(self.store.load_state(session_id))
-        current = self._timers.get(session_id)
-        if (due is not None and self._due.get(session_id) == due and current is not None
-                and not current.done() and current is not asyncio.current_task()):
-            return  # already armed for this time
-        old = self._timers.pop(session_id, None)
-        if old is not None and old is not asyncio.current_task():
-            old.cancel()
-        self._due.pop(session_id, None)
-        if due is not None:
+    async def advance_elapsed(self, session_id: str, now: datetime) -> WorldState:
+        await self._catch_up(session_id, now)
+        state = await self.store.load_state(session_id)
+        result = rules.advance(state, now)
+        if result.state != state:
+            await self.commit(session_id, state, result.state, settle_event_drafts(state, result), reason='settle', now=now)
+        return result.state
+
+    def schedule_at(self, session_id: str, due: datetime | None) -> None:
+        if due is None:
+            self._due.pop(session_id, None)
+        else:
             self._due[session_id] = due
-            self._timers[session_id] = asyncio.create_task(self._timer(session_id, due), name=f'settle:{session_id}')
 
-    async def _timer(self, session_id: str, due: datetime) -> None:
-        await self.clock.sleep_until(due)
-        try:
-            await self.settle_due(session_id)
-        except Exception:  # noqa: BLE001
-            logger.exception('settle failed session=%s', session_id)
+    async def _schedule(self) -> None:
+        while True:
+            await asyncio.sleep(0.05)
+            try:
+                await self.tick()
+            except RuntimeOwnershipLost:
+                logger.error('Settle scheduler stopped after database ownership loss.')
+                return
+            except StoreUnavailable:
+                logger.warning('Settle transaction unavailable; retrying.')
+                await asyncio.sleep(0.5)
 
     async def settle_due(self, session_id: str) -> list[CommitInfo]:
-        """Commit everything due by clock.now() for one session and re-arm its timer."""
-        async with self.lock(session_id):
-            infos = self._catch_up(session_id, self.clock.now())
-            self._reschedule(session_id)
-        await self._notify(infos)
-        return infos
+        async def settle(_state, now):
+            infos = await self._catch_up(session_id, now)
+            return infos, infos
+        return await self.run_locked(session_id, settle, catch_up=False)
 
     def next_due(self, session_id: str | None = None) -> datetime | None:
         if session_id is not None:
@@ -362,7 +328,7 @@ class EngineRuntime:
     async def create_session(self, body: CreateSessionRequest) -> WorldSnapshot:
         body_hash = body_sha256(body)
         async with self._create_lock:
-            found = self.store.find_session_by_create_command(body.command_id)
+            found = await self.store.find_session_by_create_command(body.command_id)
             if found is not None:
                 session_id, created = found[0], False
                 if found[1] != body_hash:
@@ -370,56 +336,45 @@ class EngineRuntime:
             else:
                 state = initial_state(self.ids('s'), self.ids('b'), self.clock.now())
                 try:
-                    session_id, created = self.store.create_session(body.command_id, body_hash, state)
+                    session_id, created = await self.store.create_session(body.command_id, body_hash, state)
                 except CommandIdReused:
                     api_error(409, 'COMMAND_ID_REUSED', 'This command ID was already used with a different body.')
         if created:
-            await self._notify([CommitInfo(session_id, 'session_created', [], [], self.store.load_state(session_id))])
+            await self._notify([CommitInfo(session_id, 'session_created', [], [], await self.store.load_state(session_id))])
         return await self.snapshot(session_id)
 
     async def snapshot(self, session_id: str) -> WorldSnapshot:
-        """Commit anything due, then read state + cursor + scene/generation summaries in one transaction."""
-        self.require_session(session_id)
-        now = self.clock.now()
-        async with self.lock(session_id):
-            infos = self._catch_up(session_id, now)
-            self._reschedule(session_id)
-            read = self.store.snapshot_with_cursor(session_id, max_scenes=self.settings.max_snapshot_scenes)
-        await self._notify(infos)
+        await self.settle_due(session_id)
+        read = await self.store.snapshot_with_cursor(session_id)
         state = read.state
-        view = rules.advance(state, now)  # presentation: integrate motion to now (nothing is due yet)
+        view = rules.advance(state, self.clock.now())
         if not view.world_changed and not view.outcomes:
             state = view.state
         return to_snapshot(state, last_event_id=read.last_event_id, scene_summaries=read.scene_summaries,
                            generation_summaries=read.generation_summaries)
 
-    # -------------------------------------------------- commands
-
     async def handle_command(self, session_id: str, cmd) -> CommandReceipt:
-        self.require_session(session_id)
         body_hash = body_sha256(cmd)
-        infos: list[CommitInfo] = []
-        try:
-            async with self.lock(session_id):
-                prior = self.store.get_receipt(session_id, cmd.command_id)
-                if prior is not None:  # dedupe before any revision/input checks; no new effect
-                    if prior[0] != body_hash:
-                        api_error(409, 'COMMAND_ID_REUSED', 'This command ID was already used with a different body.')
-                    return prior[1].model_copy(update={'status': 'duplicate'})
-                now = self.clock.now()
-                infos += self._catch_up(session_id, now)
-                state = self.store.load_state(session_id)
-                if isinstance(cmd, (SetGoalCommand, SayCommand)):
-                    info = self._world_command(session_id, state, cmd, body_hash, now)
-                else:
-                    info = self._input_command(session_id, state, cmd, body_hash, now)
-                infos.append(info)
-                self._reschedule(session_id)
-                return info.receipt
-        finally:
-            await self._notify(infos)
+        async def command(state, now):
+            prior = await self.store.get_receipt(session_id, cmd.command_id)
+            if prior is not None:
+                if prior[0] != body_hash:
+                    api_error(409, 'COMMAND_ID_REUSED', 'This command ID was already used with a different body.')
+                return prior[1].model_copy(update={'status': 'duplicate'}), []
+            await self._catch_up(session_id, now)
+            state = await self.store.load_state(session_id)
+            if isinstance(cmd, (SetGoalCommand, SayCommand)):
+                # Stated evidence does not pass through the input-only rules command union.
+                state = await self.advance_elapsed(session_id, now)
+                info = await self._world_command(session_id, state, cmd, body_hash, now)
+            else:
+                if cmd.input_seq <= state.last_input_seq:
+                    state = await self.advance_elapsed(session_id, now)
+                info = await self._input_command(session_id, state, cmd, body_hash, now)
+            return info.receipt, [info]
+        return await self.run_locked(session_id, command, catch_up=False)
 
-    def _input_command(self, session_id: str, state: WorldState, cmd, body_hash: str, now: datetime) -> CommitInfo:
+    async def _input_command(self, session_id: str, state: WorldState, cmd, body_hash: str, now: datetime) -> CommitInfo:
         result = rules.apply_command(state, cmd, now)
         new = result.state
         if result.accepted:
@@ -429,10 +384,10 @@ class EngineRuntime:
         receipt = CommandReceipt(command_id=cmd.command_id, status='accepted' if result.accepted else 'rejected', scene_id=None,
                                  revision=new.revision, movement_seq=new.movement_seq, movement=new.movement,
                                  rejection=None if result.accepted else result.rejection)
-        return self.commit(session_id, state, new, rule_event_drafts(result, cmd.command_id, lead), reason='command', now=now,
+        return await self.commit(session_id, state, new, rule_event_drafts(result, cmd.command_id, lead), reason='command', now=now,
                            command=cmd, body_hash=body_hash, receipt=receipt)
 
-    def _world_command(self, session_id: str, state: WorldState, cmd, body_hash: str, now: datetime) -> CommitInfo:
+    async def _world_command(self, session_id: str, state: WorldState, cmd, body_hash: str, now: datetime) -> CommitInfo:
         if cmd.expected_revision != state.revision:
             api_error(409, 'STALE_REVISION', 'Refresh the world snapshot.', retryable=True, current_revision=state.revision)
 
@@ -443,10 +398,10 @@ class EngineRuntime:
         if isinstance(cmd, SayCommand):
             if cmd.payload.entity_id not in {e.entity_id for e in state.entities}:
                 rejection = CommandRejection(code='INVALID_TARGET', message=f'Unknown entity {cmd.payload.entity_id}.')
-                return self.commit(session_id, state, state, [rejected(cmd.command_id, rejection)], reason='command', now=now,
+                return await self.commit(session_id, state, state, [rejected(cmd.command_id, rejection)], reason='command', now=now,
                                    command=cmd, body_hash=body_hash, receipt=receipt_for(state, rejection))
             # Recorded (receipt + command.committed) with no world effect; NPC dialogue comes in Phase 4.
-            return self.commit(session_id, state, state, [committed(cmd.command_id)], reason='command', now=now,
+            return await self.commit(session_id, state, state, [committed(cmd.command_id)], reason='command', now=now,
                                command=cmd, body_hash=body_hash, receipt=receipt_for(state))
 
         # set_goal: stated (never verified) evidence that references its own command.committed event.
@@ -465,44 +420,29 @@ class EngineRuntime:
         drafts = [committed(cmd.command_id), EventDraft('world.changed', {'revision': new_revision}, command_id=cmd.command_id)]
         receipt = CommandReceipt(command_id=cmd.command_id, status='accepted', scene_id=None, revision=new_revision,
                                  movement_seq=state.movement_seq, movement=state.movement, rejection=None)
-        return self.commit(session_id, state, with_goal, drafts, reason='command', now=now, command=cmd, body_hash=body_hash,
+        return await self.commit(session_id, state, with_goal, drafts, reason='command', now=now, command=cmd, body_hash=body_hash,
                            receipt=receipt)
 
     # -------------------------------------------------- SSE
 
-    async def stream(self, session_id: str, after: int,
-                     is_disconnected: Callable[[], Awaitable[bool]] | None = None) -> AsyncIterator[str]:
-        """Replay persisted events after `after`, then live events. Subscribes BEFORE reading the
-        backlog and drops event IDs already sent, so nothing is lost or duplicated in between.
-        Ends when the client disconnects (checked at each heartbeat) or the broker closes it."""
+    async def stream(self, session_id: str, after: int, is_disconnected=None) -> AsyncIterator[str]:
+        """Read committed events in short polls; no connection is held during sleeps or yields."""
         sub = self.broker.subscribe(session_id)
+        last, heartbeat = after, asyncio.get_running_loop().time()
         try:
-            last = after
-            while True:
-                page = self.store.events_after(session_id, last, BACKLOG_PAGE)
+            while not sub.closed:
+                if is_disconnected is not None and await is_disconnected():
+                    return
+                page = await self.store.events_after(session_id, last, BACKLOG_PAGE)
                 for event in page:
                     yield sse_frame(event)
                     last = event.event_id
-                if len(page) < BACKLOG_PAGE:
-                    break
-            while True:
-                try:
-                    item = await asyncio.wait_for(sub.queue.get(), timeout=self.settings.sse_heartbeat_s)
-                except TimeoutError:
-                    if is_disconnected is not None and await is_disconnected():
-                        return
+                now = asyncio.get_running_loop().time()
+                if now - heartbeat >= self.settings.sse_heartbeat_s:
                     yield ': heartbeat\n\n'
-                    continue
-                if item is _CLOSE:
-                    return
-                if item.event_id <= last:
-                    continue
-                if item.event_id > last + 1:  # defensive: fill any gap from the store
-                    for event in self.store.events_after(session_id, last, item.event_id - last - 1):
-                        yield sse_frame(event)
-                        last = event.event_id
-                yield sse_frame(item)
-                last = item.event_id
+                    heartbeat = now
+                if len(page) < BACKLOG_PAGE:
+                    await asyncio.sleep(self.settings.sse_poll_s)
         finally:
             self.broker.unsubscribe(sub)
 
@@ -511,33 +451,34 @@ class EngineRuntime:
 
 def create_app(*, clock: Clock | None = None, settings: Settings | None = None, director: DirectorProvider | None = None,
                autorun: bool = True, id_factory: Callable[[str], str] = default_ids) -> FastAPI:
-    """`director`: defaults to OpenAIDirector.from_env(). `autorun=False` defers engine work until
-    `await app.state.engine.drain()` (deterministic tests)."""
     settings = settings or Settings.from_env()
     clock = clock or SystemClock()
-    director = director or OpenAIDirector.from_env()
+    owns_director = director is None
+    director = director or director_from_env()
     runtime = EngineRuntime(settings=settings, clock=clock, id_factory=id_factory)
     engine = Engine(runtime, director=director, settings=settings, autorun=autorun)
     runtime.commit_listeners.append(engine.on_commit)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        settings.ensure_dirs()
-        store = Store(settings.db_path)
+        store = Store(settings.db_url)
         try:
+            await store.open()
+            await store.acquire_runtime_owner()
             await runtime.start(store)
             await engine.start()
             yield
         finally:
             await engine.stop()
             await runtime.stop()
-            store.close()
+            await store.close()
+            if owns_director and hasattr(director, 'close'):
+                await director.close()
 
     app = FastAPI(
         title='Darwin Engine API',
         version='3.0.0',
-        description='Authoritative Darwin Engine backend (contract v3): durable sessions, deterministic commands, '
-                    'Three.js scene recipes and SSE.',
+        description='Authoritative Darwin Engine backend (contract v3): durable sessions, deterministic commands and SSE.',
         # Python versions use different default reason phrases for HTTP 422.
         responses={code: {'model': ErrorResponse} for code in (403, 404, 409, 429, 503)}
         | {422: {'model': ErrorResponse, 'description': 'Request validation failed.'}},
@@ -574,6 +515,12 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
             detail['current_revision'] = exc.current_revision
         return JSONResponse({'error': detail}, status_code=exc.status)
 
+    @app.exception_handler(StoreUnavailable)
+    async def unavailable(_request: Request, _exc: StoreUnavailable):
+        return JSONResponse({'error': {'code': 'PERSISTENCE_UNAVAILABLE',
+                            'message': 'Persistence is unavailable; retry with the original command ID.',
+                            'retryable': True}}, status_code=503)
+
     @app.exception_handler(RevisionConflict)
     async def revision_conflict(_request: Request, exc: RevisionConflict):
         return JSONResponse({'error': {'code': 'STALE_REVISION', 'message': 'Refresh the world snapshot.', 'retryable': True,
@@ -587,11 +534,15 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     @app.get('/api/v1/health', response_model=HealthResponse)
     async def health():
         # A scripted/fake Director is labelled `mock`; status never claims a provider is reachable.
-        # Scenes render in the browser through trusted Three.js templates: no builder dependency.
         raw = director.status() if hasattr(director, 'status') else 'not_configured'
         fake = raw not in ('configured', 'not_configured')
-        return {'status': 'mock' if fake else 'ok', 'contract_version': CONTRACT_VERSION, 'renderer': 'threejs',
-                'demo_tools_enabled': app.state.demo_tools_enabled, 'director_status': 'configured' if fake else raw}
+        await runtime.store.check_owner()
+        await runtime.store.session_ids()
+        if runtime._scheduler.done():
+            raise StoreUnavailable('Settle scheduler is unavailable.')
+        return {'status': 'mock' if fake else ('ok' if raw == 'configured' else 'degraded'), 'contract_version': 3,
+                'renderer': 'threejs', 'demo_tools_enabled': app.state.demo_tools_enabled,
+                'director_status': 'configured' if fake else raw}
 
     @app.post('/api/v1/sessions', response_model=WorldSnapshot, status_code=201)
     async def create_session(body: CreateSessionRequest):
@@ -607,40 +558,36 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
 
     @app.get('/api/v1/sessions/{session_id}/generations/{generation_id}', response_model=GenerationRecord)
     async def generation(session_id: str, generation_id: str):
-        runtime.require_session(session_id)
-        record = runtime.store.get_generation(session_id, generation_id)
+        await runtime.require_session(session_id)
+        record = await runtime.store.get_generation(session_id, generation_id)
         if record is None:
             api_error(404, 'GENERATION_NOT_FOUND', 'Unknown generation ID.')
         return record
 
     @app.get('/api/v1/sessions/{session_id}/scenes/{scene_id}', response_model=SceneRecord)
     async def scene(session_id: str, scene_id: str):
-        """The immutable scene recipe and its preparation status (awaiting_client/active/failed/superseded)."""
-        runtime.require_session(session_id)
-        record = runtime.store.get_scene(session_id, scene_id)
+        await runtime.require_session(session_id)
+        record = await runtime.store.get_scene(session_id, scene_id)
         if record is None:
             api_error(404, 'SCENE_NOT_FOUND', 'Unknown scene ID.')
         return record
 
     @app.post('/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result', response_model=CommandReceipt, status_code=202)
-    async def scene_client_result(session_id: str, scene_id: str, body: SceneClientResult):
-        """Browser readiness for a prepared scene. Necessary but not sufficient: `ready` activates only
-        after the backend rechecks identity and legality against the latest state. Idempotent by command_id."""
-        runtime.require_session(session_id)
+    async def client_result(session_id: str, scene_id: str, body: SceneClientResult):
         return await engine.client_result(session_id, scene_id, body)
 
     @app.post('/api/v1/sessions/{session_id}/interventions', response_model=CommandReceipt, status_code=202,
               dependencies=[Depends(require_demo_tools)])
     async def intervention(session_id: str, body: InterventionRequest):
         """Judge/debug fact change (allowlist: dragon.can_hear). Revalidates the pending generation."""
-        runtime.require_session(session_id)
+        await runtime.require_session(session_id)
         return await engine.intervene(session_id, body)
 
     @app.post('/api/v1/sessions/{session_id}/replays', response_model=ReplayResponse, status_code=201,
               dependencies=[Depends(require_demo_tools)])
     async def replay(session_id: str, body: ReplayRequest):
         """Labelled replay in a NEW session from the generation's pre-selection snapshot."""
-        runtime.require_session(session_id)
+        await runtime.require_session(session_id)
         return ReplayResponse(session_id=await engine.replay(session_id, body))
 
     @app.get('/api/v1/sessions/{session_id}/events', response_class=StreamingResponse, responses={200: {
@@ -652,12 +599,12 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
         after: Annotated[int, Query(ge=0)] = 0,
         last_event_id: Annotated[str | None, Header()] = None,
     ):
-        runtime.require_session(session_id)
+        await runtime.require_session(session_id)
         if last_event_id is not None:
             if not last_event_id.isascii() or not last_event_id.isdigit() or len(last_event_id) > 18:
                 api_error(422, 'INVALID_CURSOR', 'Last-Event-ID must be a nonnegative integer.')
             after = max(after, int(last_event_id))
-        if after > runtime.store.last_event_id(session_id):
+        if after > await runtime.store.last_event_id(session_id):
             api_error(409, 'SNAPSHOT_REQUIRED', 'Event cursor is unavailable; reload the snapshot.', True)
         if runtime.broker.count(session_id) >= settings.sse_max_subscribers:
             api_error(429, 'TOO_MANY_STREAMS', 'Too many event streams are open for this session.', True)

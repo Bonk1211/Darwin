@@ -1,4 +1,37 @@
-# Four-member integration record
+# Integration evidence
+
+## Push reconciliation — latest main 666e90d
+
+Merged the newer monitor commits while preserving the Supabase/OpenRouter/live Three.js implementation and game-owned judge controls. The monitor now fetches persisted scene details and linked failure reasons. Failed scene reads recover on reconnect even when the event cursor is unchanged.
+
+- **114 frontend tests**, both production builds and diff checks passed.
+- Controlled browser scene, judge and narration regressions passed with zero page errors; scene checks include unchanged-cursor recovery, wrong-branch rejection, no monitor mutations/audio and a 500px layout.
+- Backend and canonical contracts were unchanged from the preceding 313-test verification. Hosted Supabase/OpenRouter and five real model/browser trials still await credentials.
+
+## Merge verification — latest main 4b5e55f
+
+Integrated the Supabase/OpenRouter/live-game implementation with the independently developed v3 contracts and monitor/judge changes from main. Preserved route comparison, replay refusal/retry handling and generation refresh after conflict recovery. Added unchanged-cursor reconnect recovery for latest, pinned and retired records. Both v3 template-version error spellings are accepted, and fixture bundles retain upstream's bounded `scenes` list.
+
+- Full merged gates: **313 backend tests** against disposable restricted PostgreSQL 17, **113 frontend tests**, both production builds, schema/OpenAPI checks; zero skips.
+- Controlled browser judge checks: active replay, retry ID reuse, planning disabled, activation race, unchanged-cursor recovery and backend gate passed with zero page errors. Narration queue/caption/cancellation/branch-reset/mute checks passed.
+- Live merged browser chain (real FastAPI + local Postgres + scripted Director): gate bypass, seal, bridge readiness/activation, reload, keyboard release and crossing to complete the far-landing objective passed. Exactly one readiness callback, zero monitor POSTs and zero page errors.
+- Independent merge review and scoped re-review passed after compatibility fixes. Hosted Supabase and paid OpenRouter calls remain untested without credentials.
+
+## Supabase / OpenRouter / Three.js migration — 5 December 2026
+
+Implementation branch: `codex/supabase-threejs-openrouter`, based on `fb02a58`.
+The active wire contract is v3; older evidence below refers to historical v2/SQLite checkouts and does not prove this migration.
+
+- OpenRouter adapter: 36 focused offline tests passed, including real SDK serialization to `/api/v1/responses`, strict structured-response parsing, explicit endpoint selection, error redaction and total proposal timeout.
+- Hosted Supabase and actual OpenRouter calls: **not run**. The user has no credentials yet; an ignored `backend/.env` is provided to fill in.
+- Final reviewed `make test`: **283 backend tests** against local PostgreSQL 17 (31.50 s), **107 frontend tests**, both production builds and schema/OpenAPI checks passed. No skips. The game bundle retains the existing size warning.
+- Headless Chrome with software WebGL: real FastAPI + isolated restricted local Postgres + explicitly scripted FakeDirector passed gate opening, seal pickup, procedural bridge preparation/activation, same-session reload, keyboard input/release, a read-only monitor, and an actual canvas click across the generated bridge completing the far-landing objective. Exactly one readiness callback, zero monitor POSTs, zero page errors. This demonstrates transport/rendering, not real model quality.
+- Independent final review found four issues (transient DB settling, post-model persistence, shader-link readiness, inherited-scene replay). All were resolved and the scoped re-review found no blocker. Later-stage replay with generated scenery returns `409 REPLAY_UNAVAILABLE` before creating a branch; earlier authored checkpoints work.
+- Five real model/browser latency and frame-rate trials: pending credentials and demo-device measurement. No earlier timings transfer to this implementation.
+
+## Historical evidence (superseded architecture)
+
+### Four-member integration record
 
 This checklist is **not run** against the complete product. Automated scaffold checks do not establish live game/Blender correctness. Member 4 records evidence here as owners complete each boundary.
 

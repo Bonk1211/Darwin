@@ -10,7 +10,7 @@ const fixture = JSON.parse(
 const { events } = fixture;
 const generation = fixture.generations.at(-1)!;
 
-// The v2 fixture records observed actions only; add one stated goal so the test still proves the two stay distinct.
+// The demo fixture records observed actions only; add one stated goal so the test still proves the two stay distinct.
 const statedGoal: Evidence = {
   evidence_id: 'ev_stated_goal', source_event_id: generation.source_event_ids[0], kind: 'stated',
   text: 'Get the seal without hurting the dragon.', predicates: [], superseded: false,

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { api, ApiError } from '../shared/api';
 import { useRuntime } from '../shared/runtime';
 import { judgeAction, judgeConflictMessage } from './judge';
+import { GenerationPicker } from './MonitorTools';
 
 export function JudgeControls() {
   const { snapshot, generation, health, isMock, connection, refreshSnapshot, selectedGenerationId } = useRuntime();
@@ -44,6 +45,7 @@ export function JudgeControls() {
   }
   return <details><summary>Judge controls</summary>
     <p>This separate stress test changes a fact. It does not replace the gameplay demonstration.</p>
+    <GenerationPicker />
     {generation?.status === 'active' && <p>The active encounter is preserved. Challenge its assumptions in a separate replay.</p>}
     {generation?.status === 'planning' && <p className="muted">Wait for recorded candidates and selection before intervening.</p>}
     {requiresReplay && generation?.pre_selection_revision === null && <p className="muted">This generation has no pre-selection snapshot available for replay.</p>}

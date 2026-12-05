@@ -1,6 +1,6 @@
 ﻿async (page) => {
   // Run with the Playwright browser tool's filename option, or call this function
-  // with a Playwright Page. Requires a VITE_DATA_MODE=live game on 5175 and monitor dev server on 5174.
+  // with a Playwright Page. Requires a VITE_DATA_MODE=live game on 5173 and monitor dev server on 5174.
   // This is a controlled component test, not a live generation demonstration.
   let initial, records, snapshot;
   const context = await page.context().browser().newContext();
@@ -16,7 +16,7 @@
       if (!url) throw new Error('The monitor dev server did not load the canonical MOCK fixture.');
       return (await import(url)).default;
     });
-    initial = fixture.snapshot;
+    initial = { ...fixture.snapshot, scene_summaries: [] }; // Controlled audio test; scene readiness is tested separately.
     records = fixture.generations;
     snapshot = initial;
     await p.addInitScript(() => {
@@ -39,7 +39,7 @@
         ? { status: 'ok', contract_version: initial.contract_version, renderer: 'threejs', demo_tools_enabled: false, director_status: 'not_configured' }
         : record ?? snapshot });
     });
-    await p.goto('http://127.0.0.1:5175/');
+    await p.goto('http://127.0.0.1:5173/');
     stage = 'stream ready';
     await p.waitForFunction(() => typeof window.__emit === 'function');
     const root = p.getByRole('region', { name: 'Narration and captions' });

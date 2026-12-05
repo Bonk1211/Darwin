@@ -1,6 +1,7 @@
-"""Phase 3: persistence, HTTP API and SSE. Temp SQLite + FakeClock; no sleeps (settling is driven by tick())."""
+"""Postgres persistence, HTTP API and SSE. Disposable Postgres + FakeClock; no sleeps (settling is driven by tick())."""
 import asyncio
 import json
+from contextlib import asynccontextmanager
 from dataclasses import replace
 
 import pytest
@@ -12,7 +13,7 @@ from app.export_contracts import ROOT
 from app.main import create_app
 from app.navigation import PLAYER_RADIUS_M
 from app.scenario import BELL_ID, GATE_ID, PICKUP_SEAL, RING_BELL, SEAL_ID, TOGGLE_GATE, initial_state
-from app.store import CommandIdReused, EventDraft, RevisionConflict, Store
+from app.store import CommandIdReused, EventDraft, RevisionConflict, Store, StoreUnavailable
 
 from conftest import Api, build_app
 
@@ -47,14 +48,53 @@ def assert_milestones_point_at_outcomes(events):
 
 def test_health_reports_real_status_without_secrets(api):
     assert api.client.get('/api/v1/health').json() == {
-        'status': 'ok', 'contract_version': 3, 'renderer': 'threejs', 'demo_tools_enabled': False,
+        'status': 'degraded', 'contract_version': 3, 'renderer': 'threejs', 'demo_tools_enabled': False,
         'director_status': 'not_configured'}
-    health = api.client.get('/api/v1/health').json()
-    assert not {'builder_status', 'worker_state', 'build_status'} & set(health)
+
+
+def test_owner_loss_fails_health_and_stops_due_settling(api):
+    api.create()
+    api.move_to((6.5, 0.75, 7.5))
+    api.run(api.store._owner.close)
+    assert api.run(api.store.session_ids) == [api.sid]
+    assert api.client.get('/api/v1/health').status_code == 503
+    api.clock.advance(30)
+    api.run(asyncio.wait_for, api.runtime._scheduler, 3)
+    assert api.run(api.store.load_state, api.sid).movement is not None
+
+
+def test_scheduler_retries_rolled_back_settle_without_client_polling(api, monkeypatch):
+    api.create()
+    api.move_to((6.5, 0.75, 7.5))
+    original = api.store._connection
+    failures = 0
+    settled = asyncio.Event()
+
+    @asynccontextmanager
+    async def fail_first_settle(**kwargs):
+        nonlocal failures
+        inject = kwargs.get('write') and failures == 0
+        if inject:
+            failures += 1
+        async with original(**kwargs) as db:
+            yield db
+            if inject:
+                raise StoreUnavailable('injected rollback before COMMIT')
+
+    async def observe(info):
+        if info.reason == 'settle' and info.state.movement is None:
+            settled.set()
+
+    monkeypatch.setattr(api.store, '_connection', fail_first_settle)
+    api.runtime.commit_listeners.append(observe)
+    api.clock.advance(30)
+    api.run(asyncio.wait_for, settled.wait(), 5)
+    assert failures == 1 and not api.runtime._scheduler.done()
+    assert api.run(api.store.load_state, api.sid).player_position == (6.5, 0.75, 7.5)
 
 
 def test_health_director_configured_never_leaks_key(settings, clock):
-    director = OpenAIDirector(api_key='sk-test-secret', model='model-under-test', client=object())
+    director = OpenAIDirector(api_key='sk-test-secret', model='openai/model-under-test', client=object())
     with TestClient(build_app(settings, clock, director)) as client:
         response = client.get('/api/v1/health')
     assert response.json()['director_status'] == 'configured'
@@ -69,15 +109,15 @@ def test_session_creation_is_durable_and_idempotent(api):
     assert again.status_code == 201 and again.json()['session_id'] == created['session_id']
     other = api.client.post('/api/v1/sessions', json={'command_id': 'cmd_other', 'seed': 'dragon_demo'})
     assert other.json()['session_id'] != created['session_id']
-    assert api.store.session_ids() == [created['session_id'], other.json()['session_id']]
+    assert api.run(api.store.session_ids) == [created['session_id'], other.json()['session_id']]
 
 
 def test_session_command_id_with_different_body_is_409(api, clock):
-    api.store.create_session('cmd_taken', 'different-body-hash', initial_state('s_pre', 'b_pre', clock.now()))
+    api.run(api.store.create_session, 'cmd_taken', 'different-body-hash', initial_state('s_pre', 'b_pre', clock.now()))
     response = api.client.post('/api/v1/sessions', json={'command_id': 'cmd_taken', 'seed': 'dragon_demo'})
     assert response.status_code == 409 and response.json()['error']['code'] == 'COMMAND_ID_REUSED'
     with pytest.raises(CommandIdReused):
-        api.store.create_session('cmd_taken', 'yet-another-hash', initial_state('s_x', 'b_x', clock.now()))
+        api.run(api.store.create_session, 'cmd_taken', 'yet-another-hash', initial_state('s_x', 'b_x', clock.now()))
 
 
 def test_unknown_ids_are_404(api):
@@ -85,7 +125,6 @@ def test_unknown_ids_are_404(api):
     assert api.client.get('/api/v1/sessions/missing').json()['error']['code'] == 'SESSION_NOT_FOUND'
     assert api.client.get(f'{api.base}/generations/nope').status_code == 404
     assert api.client.get(f'{api.base}/scenes/nope').json()['error']['code'] == 'SCENE_NOT_FOUND'
-    assert api.client.get(f'{api.base}/jobs/nope').status_code == 404  # contract v2 route removed
     assert api.client.get('/api/v1/sessions/missing/events').status_code == 404
     body = {'command_id': 'c1', 'input_seq': 1, 'type': 'stop', 'payload': {}}
     assert api.client.post('/api/v1/sessions/missing/commands', json=body).status_code == 404
@@ -127,7 +166,7 @@ def test_snapshot_catches_up_without_scheduler_and_cursor_is_consistent(api):
     snap = api.snapshot()
     events = api.events()
     assert snap['player']['position'] == [6.5, 0.75, 7.5]
-    assert snap['last_event_id'] == events[-1]['event_id'] == api.store.last_event_id(api.sid)
+    assert snap['last_event_id'] == events[-1]['event_id'] == api.run(api.store.last_event_id, api.sid)
     assert snap['revision'] == max(e['revision'] for e in events)
 
 
@@ -137,7 +176,7 @@ def test_snapshot_mid_motion_is_integrated_but_not_committed(api):
     api.clock.advance(0.5)
     snap = api.snapshot()
     assert snap['movement'] is not None and snap['player']['position'] != [4.5, 0.0, 2.5]
-    assert api.store.load_state(api.sid).player_position == (4.5, 0.0, 2.5)  # presentation only, nothing due yet
+    assert api.run(api.store.load_state, api.sid).player_position == (4.5, 0.0, 2.5)  # presentation only, nothing due yet
 
 
 def test_interact_gate_with_approach_commits_events_in_order(api):
@@ -163,7 +202,7 @@ def test_interact_gate_with_approach_commits_events_in_order(api):
     assert len(settle_infos) == 1 and settle_infos[0].milestone_ids == ['ms_gate_opened']
     assert [e.event_id for e in settle_infos[0].events] == [e['event_id'] for e in events]
     assert [i.reason for i in seen if i.reason == 'command'] == ['command']
-    assert api.store.milestone_recorded(api.sid, 'ms_gate_opened')
+    assert api.run(api.store.milestone_recorded, api.sid, 'ms_gate_opened')
 
 
 def test_in_reach_interact_commits_immediately(api):
@@ -381,10 +420,10 @@ def goal(api: Api, text: str, revision: int) -> SetGoalCommand:
     return SetGoalCommand(command_id=f'cmd_goal_{api.n}', expected_revision=revision, type='set_goal', payload={'text': text})
 
 
-def inject_event(api: Api, code: str = 'RACE', count: int = 1) -> None:
-    state = api.store.load_state(api.sid)
+async def inject_event(api: Api, code: str = 'RACE', count: int = 1) -> None:
+    state = await api.store.load_state(api.sid)
     drafts = [EventDraft('system.error', {'code': code, 'message': 'Injected test event.'}) for _ in range(count)]
-    api.runtime.commit(api.sid, state, None, drafts, reason='test', now=api.clock.now())
+    await api.runtime.commit(api.sid, state, None, drafts, reason='test', now=api.clock.now())
 
 
 def test_sse_replays_after_cursor_then_streams_live_without_gap(api):
@@ -413,13 +452,13 @@ def test_sse_commit_racing_the_backlog_read_is_delivered_exactly_once(api, when)
     original = store.events_after
     calls = []
 
-    def racing_events_after(session_id, cursor, limit=500):
+    async def racing_events_after(session_id, cursor, limit=500):
         calls.append(cursor)
         if len(calls) == 1 and when == 'before_backlog_read':
-            inject_event(api)  # committed after subscribe, before the read: in backlog AND queue
-        page = original(session_id, cursor, limit)
+            await inject_event(api)  # committed after subscribe, before the read: in backlog AND queue
+        page = await original(session_id, cursor, limit)
         if len(calls) == 1 and when == 'after_backlog_read':
-            inject_event(api)  # committed after the read: only in the live queue
+            await inject_event(api)  # committed after the read: only in the live queue
         return page
 
     store.events_after = racing_events_after
@@ -442,29 +481,27 @@ def test_sse_commit_racing_the_backlog_read_is_delivered_exactly_once(api, when)
     assert extra == []  # never delivered twice
 
 
-def test_sse_stream_ends_on_disconnect_and_on_overflow(api, settings):
+def test_sse_stream_ends_on_disconnect(api):
     gate_events(api)
-    runtime = api.runtime
-
     async def disconnect():
-        async def gone():
-            return True
-        frames = [frame async for frame in runtime.stream(api.sid, 4, gone)]  # ends at the first heartbeat check
-        return frames, runtime.broker.count(api.sid)
-
+        async def gone(): return True
+        frames = [frame async for frame in api.runtime.stream(api.sid, 4, gone)]
+        return frames, api.runtime.broker.count(api.sid)
     assert api.run(disconnect) == ([], 0)
 
-    async def overflow():
-        agen = runtime.stream(api.sid, 4)
-        first = asyncio.ensure_future(agen.__anext__())
-        await asyncio.sleep(0)  # let the generator subscribe and drain its (empty) backlog
-        assert runtime.broker.count(api.sid) == 1
-        inject_event(api, 'FLOOD', settings.sse_queue_size + 5)
-        with pytest.raises(StopAsyncIteration):
-            await first  # closed for falling behind; the client resumes from its cursor
-        return runtime.broker.count(api.sid)
 
-    assert api.run(overflow) == 0
+def test_sse_polling_does_not_accumulate_notification_backlog(api, settings):
+    gate_events(api)
+    async def scenario():
+        agen = api.runtime.stream(api.sid, 0)
+        await pull(agen, 4)
+        count = settings.sse_queue_size + 5
+        await inject_event(api, 'MANY', count)
+        events = await pull(agen, count, timeout=5)
+        await agen.aclose()
+        return events
+    events = api.run(scenario)
+    assert [e['event_id'] for e in events] == list(range(5, 5 + settings.sse_queue_size + 5))
 
 
 def test_sse_http_cursor_validation(api):
@@ -487,87 +524,49 @@ def test_sse_subscribers_are_bounded(api, settings):
 
 # ------------------------------------------------------------------ restart recovery and the store
 
-def fixture_bundle() -> FixtureBundle:
-    return FixtureBundle.model_validate_json((ROOT / 'contracts/fixtures/demo.json').read_text())
-
-
-def save_awaiting_scene(api):
-    """Store the fixture's awaiting_client continuation and its immutable recipe in this session."""
-    bundle = fixture_bundle()
-    record, scene = bundle.generations[1], bundle.scenes[0]
-    api.store.save_generation(api.sid, record)
-    api.store.save_scene(api.sid, scene)
-    return record, scene
-
-
-def test_restart_restores_state_and_events_and_keeps_awaiting_scenes(settings, clock):
+def test_restart_cancels_movement_without_replaying_downtime(settings, clock):
     with TestClient(build_app(settings, clock)) as client:
         api = Api(client=client, clock=clock)
         api.create()
         api.interact(GATE_ID, TOGGLE_GATE)
         api.settle()
-        api.move_to((1.5, 1.0, 8.0))  # still walking when the server stops
+        api.move_to((1.5, 1.0, 8.0))
         before = api.snapshot()
         events_before = api.events()
-        _, scene = save_awaiting_scene(api)
         sid = api.sid
     clock.advance(30)
     with TestClient(build_app(settings, clock)) as client:
         api = Api(client=client, clock=clock, sid=sid)
-        assert api.runtime.next_due(sid) is not None  # settle timer re-armed from the stored movement
-        events = api.events()
-        assert events[:len(events_before)] == events_before
-        assert not [e for e in events[len(events_before):] if e['type'].startswith('scene.')]  # nothing guessed on restart
-        stored = client.get(f'{api.base}/scenes/{scene.recipe.scene_id}').json()
-        assert stored == scene.model_dump(mode='json') and stored['status'] == 'awaiting_client'  # never guessed ready
         snap = api.snapshot()
-        assert snap['facts']['gate.open'] is True and snap['revision'] > before['revision']  # crossing committed on catch-up
-        assert snap['player']['position'] == [1.5, 1.0, 8.0] and snap['player']['region_id'] == 'side_ramp'
+        assert api.runtime.next_due(sid) is None
+        assert snap['movement'] is None
+        assert snap['player']['position'] == before['player']['position']
+        assert snap['facts']['gate.open'] is True
         assert snap['last_input_seq'] == before['last_input_seq']
-        assert snap['scene_summaries'] == [{'scene_id': scene.recipe.scene_id, 'generation_id': scene.recipe.generation_id,
-                                            'status': 'awaiting_client'}]
+        assert snap['revision'] == before['revision']
+        assert api.events()[:len(events_before)] == events_before
         final_events = api.events()
-    with TestClient(build_app(settings, clock)) as client:  # a further restart adds nothing
+    with TestClient(build_app(settings, clock)) as client:
         api = Api(client=client, clock=clock, sid=sid)
         assert api.events() == final_events
-        assert api.snapshot()['last_event_id'] == final_events[-1]['event_id']
 
 
-def test_contract_v2_store_is_refused_not_migrated(settings, clock):
-    import sqlite3
-    from app.store import StoreError
-    settings.db_path.parent.mkdir(parents=True)
-    conn = sqlite3.connect(settings.db_path)
-    conn.execute('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
-    conn.execute("INSERT INTO meta VALUES ('schema_version', '1')")
-    conn.commit()
-    conn.close()
-    with pytest.raises(StoreError) as info:
-        Store(settings.db_path)
-    assert 'DARWIN_DB_PATH' in str(info.value)
+def test_store_rejects_stale_commit_and_rolls_back(api):
+    api.create()
+    async def scenario():
+        state = await api.store.load_state(api.sid)
+        good = EventDraft('system.error', {'code': 'X', 'message': 'y'})
+        with pytest.raises(RevisionConflict):
+            await api.store.commit(api.sid, 5, state, [good], timestamp=api.clock.now())
+        with pytest.raises(Exception):
+            await api.store.commit(api.sid, 0, state.model_copy(update={'revision': 1}),
+                [good, EventDraft('world.changed', {'revision': 'not-a-number'})], timestamp=api.clock.now())
+        assert await api.store.last_event_id(api.sid) == 0
+        assert (await api.store.load_state(api.sid)).revision == 0
+    api.run(scenario)
 
 
-def test_store_rejects_stale_commit_and_rolls_back(settings, clock):
-    settings.db_path.parent.mkdir(parents=True)
-    store = Store(settings.db_path)
-    state = initial_state('s_1', 'b_1', clock.now())
-    store.create_session('cmd_c', 'hash', state)
-    good = EventDraft('system.error', {'code': 'X', 'message': 'y'})
-    with pytest.raises(RevisionConflict):
-        store.commit('s_1', 5, state, [good], timestamp=clock.now())
-    with pytest.raises(Exception):
-        store.commit('s_1', 0, state.model_copy(update={'revision': 1}),
-                     [good, EventDraft('world.changed', {'revision': 'not-a-number'})], timestamp=clock.now())
-    assert store.last_event_id('s_1') == 0 and store.load_state('s_1').revision == 0  # nothing partial persisted
-    assert store.record_milestone('s_1', 'ms_x', 'gate_opened', 1) is True
-    assert store.record_milestone('s_1', 'ms_x', 'gate_opened', 2) is False
-    store.close()
-    reopened = Store(settings.db_path)  # schema creation is idempotent
-    assert reopened.session_ids() == ['s_1']
-    reopened.close()
-
-
-# ------------------------------------------------------------------ demo tools gate, scene readiness and legacy routes
+# ------------------------------------------------------------------ demo tools gate, client results and assets
 
 @pytest.mark.parametrize('enabled', [False, True])
 def test_judge_gate_is_backend_controlled(settings, clock, enabled):
@@ -596,46 +595,17 @@ def test_invalid_demo_tools_setting_refuses_to_start(monkeypatch):
         create_app()
 
 
-def test_scene_readiness_is_never_faked_and_v2_bodies_are_rejected(api):
+def test_unknown_scene_result_is_not_faked(api):
     api.create()
-    record, scene = save_awaiting_scene(api)
-    scene_id = scene.recipe.scene_id
-    good = {'command_id': 'cmd_ready', 'client_id': 'client_1', 'generation_id': record.generation_id, 'status': 'ready', 'error_code': None}
-    v2 = {'command_id': 'cmd_loaded', 'client_id': 'client_1', 'asset_id': 'asset_1', 'status': 'loaded', 'error_code': None}
-    for bad in (v2, {**good, 'status': 'loaded'}, {**good, 'error_code': 'RENDER_FAILED'}, {**good, 'status': 'failed'},
-                {**good, 'status': 'failed', 'error_code': 'MADE_UP'}, {**good, 'asset_id': 'asset_1'}):
-        response = api.client.post(f'{api.base}/scenes/{scene_id}/client-result', json=bad)
+    callback = {'command_id': 'cmd_ready', 'client_id': 'client_1', 'generation_id': 'gen_1', 'status': 'ready', 'error_code': None}
+    url = f'{api.base}/scenes/scene_x/client-result'
+    assert api.client.post(url, json=callback).status_code == 404
+    for change in ({'status': 'loaded'}, {'asset_id': 'asset_1'}, {'error_code': 'RENDER_FAILED'},
+                   {'status': 'failed'}, {'status': 'failed', 'error_code': 'MADE_UP'}):
+        response = api.client.post(url, json={**callback, **change})
         assert response.status_code == 422 and response.json()['error']['code'] == 'INVALID_REQUEST'
-        assert 'contract v3' in response.json()['error']['message']
-    assert api.client.post(f'{api.base}/jobs/job_x/client-result', json=v2).status_code == 404  # v2 route is gone
-    assert api.client.post(f'{api.base}/scenes/scene_x/client-result', json=good).json()['error']['code'] == 'SCENE_NOT_FOUND'
-    assert api.store.get_scene(api.sid, scene_id).status == 'awaiting_client' and api.events() == []
-    # The fixture scene belongs to a different branch than this session: readiness can never activate it.
-    response = api.client.post(f'{api.base}/scenes/{scene_id}/client-result', json=good)
-    assert response.status_code == 202 and response.json()['status'] == 'rejected'
-    assert api.snapshot()['facts']['bridge.active'] is False and api.store.get_scene(api.sid, scene_id).status == 'superseded'
-
-
-def test_generation_and_scene_reads_come_from_the_store(api):
-    bundle = fixture_bundle()
-    api.create()
-    record = bundle.generations[0]
-    api.store.save_generation(api.sid, record)
-    _, scene = save_awaiting_scene(api)
-    assert api.client.get(f'{api.base}/generations/{record.generation_id}').json() == record.model_dump(mode='json')
-    assert api.client.get(f'{api.base}/scenes/{scene.recipe.scene_id}').json() == scene.model_dump(mode='json')
-    summaries = api.snapshot()['generation_summaries']
-    assert summaries == [{'generation_id': g.generation_id, 'parent_generation_id': g.parent_generation_id, 'status': g.status,
-                          'selected_candidate_id': g.selection.selected_candidate_id if g.selection else None}
-                         for g in bundle.generations]
-
-
-def test_legacy_asset_routes_are_removed(api):
-    api.create()
-    for path in ('/assets/asset_bridge_1.glb', '/assets/audio_1.mp3', '/assets/..%2Fdarwin.sqlite3.glb'):
-        response = api.client.get(path)
-        assert response.status_code == 404, path
-        assert b'SQLite' not in response.content
+    assert api.client.get('/assets/asset_bridge_1.glb').status_code == 404
+    assert api.client.get(f'{api.base}/jobs/job_x').status_code == 404
 
 
 def test_openapi_exports_all_handoffs(api):

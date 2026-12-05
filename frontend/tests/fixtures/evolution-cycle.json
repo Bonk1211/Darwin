@@ -183,13 +183,6 @@
         }
       ],
       "active_objective": null,
-      "scene_summaries": [
-        {
-          "scene_id": "scene_bridge_1",
-          "generation_id": "gen_continuation",
-          "status": "awaiting_client"
-        }
-      ],
       "generation_summaries": [
         {
           "generation_id": "gen_initial",
@@ -385,7 +378,14 @@
           }
         ]
       },
-      "movement": null
+      "movement": null,
+      "scene_summaries": [
+        {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "status": "awaiting_client"
+        }
+      ]
     },
     "generations": [
       {
@@ -624,7 +624,7 @@
               "preparation_units": 0
             }
           ],
-          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 preparation units)."
+          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 build units)."
         },
         "status": "superseded",
         "superseded_reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete.",
@@ -881,30 +881,6 @@
         "scene_id": "scene_bridge_1"
       }
     ],
-    "scenes": [
-      {
-        "recipe": {
-          "scene_id": "scene_bridge_1",
-          "generation_id": "gen_continuation",
-          "candidate_id": "cand_far_bridge",
-          "branch_id": "branch_mock",
-          "source_revision": 5,
-          "entity_id": "bridge_1",
-          "spec": {
-            "template": "bridge",
-            "template_version": 1,
-            "dimensions_m": [
-              3,
-              0.4,
-              3
-            ],
-            "detail": "railings"
-          }
-        },
-        "status": "awaiting_client",
-        "error_code": null
-      }
-    ],
     "events": [
       {
         "contract_version": 3,
@@ -916,10 +892,10 @@
         "timestamp": "2026-12-05T10:00:01Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -931,10 +907,10 @@
         "timestamp": "2026-12-05T10:00:04Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -946,10 +922,10 @@
         "timestamp": "2026-12-05T10:00:05Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "selected_candidate_id": "cand_bell"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -961,11 +937,11 @@
         "timestamp": "2026-12-05T10:00:05Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial",
-          "scene_id": "scene_bridge_1"
-        },
-        "scene_id": "scene_bridge_1"
+          "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -977,10 +953,10 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "command_id": "cmd_open_gate"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -992,13 +968,13 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "gate_opened",
           "entity_id": "gate_1",
           "region_id": null,
           "detail": "player_1 opened gate_1 from the courtyard."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1010,6 +986,7 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_gate_opened",
           "kind": "gate_opened",
@@ -1017,8 +994,7 @@
             5,
             6
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1030,10 +1006,10 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 1
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1045,13 +1021,13 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "route_side_entered",
           "entity_id": "player_1",
           "region_id": "side_ramp",
           "detail": "player_1 crossed the open gate onto the side ramp."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1063,14 +1039,14 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_route_side_entered",
           "kind": "route_side_entered",
           "source_event_ids": [
             9
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1082,10 +1058,10 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 2
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1097,13 +1073,13 @@
         "timestamp": "2026-12-05T10:00:17Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "region_entered",
           "entity_id": "player_1",
           "region_id": "side_landing",
           "detail": "player_1 reached the side landing."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1115,10 +1091,10 @@
         "timestamp": "2026-12-05T10:00:17Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 3
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1130,13 +1106,13 @@
         "timestamp": "2026-12-05T10:00:18Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "region_entered",
           "entity_id": "player_1",
           "region_id": "seal_terrace",
           "detail": "player_1 reached the seal terrace from the side landing."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1148,10 +1124,10 @@
         "timestamp": "2026-12-05T10:00:18Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 4
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1163,10 +1139,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "command_id": "cmd_take_seal"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1178,13 +1154,13 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "seal_collected",
           "entity_id": "seal_1",
           "region_id": null,
           "detail": "player_1 collected seal_1; dragon_1 is alive and undistracted."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1196,13 +1172,13 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "objective_completed",
           "entity_id": "player_1",
           "region_id": null,
           "detail": "Objective retrieve_seal completed."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1214,10 +1190,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "objective_id": "retrieve_seal"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1229,6 +1205,7 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_seal_collected",
           "kind": "seal_collected",
@@ -1236,8 +1213,7 @@
             16,
             17
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1249,6 +1225,7 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_objective_retrieve_seal",
           "kind": "objective_completed",
@@ -1256,8 +1233,7 @@
             18,
             19
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1269,10 +1245,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 5
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1284,11 +1260,11 @@
         "timestamp": "2026-12-05T10:00:23Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial",
           "reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1300,10 +1276,10 @@
         "timestamp": "2026-12-05T10:00:23Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_continuation"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1315,10 +1291,10 @@
         "timestamp": "2026-12-05T10:00:27Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_continuation"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1330,10 +1306,10 @@
         "timestamp": "2026-12-05T10:00:28Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "selected_candidate_id": "cand_far_bridge"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -1345,11 +1321,11 @@
         "timestamp": "2026-12-05T10:00:40Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
         "payload": {
-          "generation_id": "gen_continuation",
-          "scene_id": "scene_bridge_1"
-        },
-        "scene_id": "scene_bridge_1"
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation"
+        }
       }
     ],
     "phases": [
@@ -1396,13 +1372,37 @@
       },
       {
         "phase_id": "fresh_continuation",
-        "title": "Fresh continuation from committed consequences: far-landing bridge selected, scene recipe prepared (MOCK) and awaiting the client.",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), awaiting browser readiness.",
         "event_ids": [
           24,
           25,
           26,
           27
         ]
+      }
+    ],
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "awaiting_client",
+        "error_code": null
       }
     ]
   },
@@ -1590,13 +1590,6 @@
         }
       ],
       "active_objective": null,
-      "scene_summaries": [
-        {
-          "scene_id": "scene_bridge_1",
-          "generation_id": "gen_continuation",
-          "status": "failed"
-        }
-      ],
       "generation_summaries": [
         {
           "generation_id": "gen_initial",
@@ -1792,7 +1785,14 @@
           }
         ]
       },
-      "movement": null
+      "movement": null,
+      "scene_summaries": [
+        {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "status": "failed"
+        }
+      ]
     },
     "generations": [
       {
@@ -2031,7 +2031,7 @@
               "preparation_units": 0
             }
           ],
-          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 preparation units)."
+          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 build units)."
         },
         "status": "superseded",
         "superseded_reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete.",
@@ -2289,30 +2289,6 @@
         "scene_id": "scene_bridge_1"
       }
     ],
-    "scenes": [
-      {
-        "recipe": {
-          "scene_id": "scene_bridge_1",
-          "generation_id": "gen_continuation",
-          "candidate_id": "cand_far_bridge",
-          "branch_id": "branch_mock",
-          "source_revision": 5,
-          "entity_id": "bridge_1",
-          "spec": {
-            "template": "bridge",
-            "template_version": 1,
-            "dimensions_m": [
-              3,
-              0.4,
-              3
-            ],
-            "detail": "railings"
-          }
-        },
-        "status": "failed",
-        "error_code": "RENDER_FAILED"
-      }
-    ],
     "events": [
       {
         "contract_version": 3,
@@ -2324,10 +2300,10 @@
         "timestamp": "2026-12-05T10:00:01Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2339,10 +2315,10 @@
         "timestamp": "2026-12-05T10:00:04Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2354,10 +2330,10 @@
         "timestamp": "2026-12-05T10:00:05Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "selected_candidate_id": "cand_bell"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2369,11 +2345,11 @@
         "timestamp": "2026-12-05T10:00:05Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial",
-          "scene_id": "scene_bridge_1"
-        },
-        "scene_id": "scene_bridge_1"
+          "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2385,10 +2361,10 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "command_id": "cmd_open_gate"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2400,13 +2376,13 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "gate_opened",
           "entity_id": "gate_1",
           "region_id": null,
           "detail": "player_1 opened gate_1 from the courtyard."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2418,6 +2394,7 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_gate_opened",
           "kind": "gate_opened",
@@ -2425,8 +2402,7 @@
             5,
             6
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2438,10 +2414,10 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 1
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2453,13 +2429,13 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "route_side_entered",
           "entity_id": "player_1",
           "region_id": "side_ramp",
           "detail": "player_1 crossed the open gate onto the side ramp."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2471,14 +2447,14 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_route_side_entered",
           "kind": "route_side_entered",
           "source_event_ids": [
             9
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2490,10 +2466,10 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 2
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2505,13 +2481,13 @@
         "timestamp": "2026-12-05T10:00:17Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "region_entered",
           "entity_id": "player_1",
           "region_id": "side_landing",
           "detail": "player_1 reached the side landing."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2523,10 +2499,10 @@
         "timestamp": "2026-12-05T10:00:17Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 3
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2538,13 +2514,13 @@
         "timestamp": "2026-12-05T10:00:18Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "region_entered",
           "entity_id": "player_1",
           "region_id": "seal_terrace",
           "detail": "player_1 reached the seal terrace from the side landing."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2556,10 +2532,10 @@
         "timestamp": "2026-12-05T10:00:18Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 4
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2571,10 +2547,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "command_id": "cmd_take_seal"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2586,13 +2562,13 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "seal_collected",
           "entity_id": "seal_1",
           "region_id": null,
           "detail": "player_1 collected seal_1; dragon_1 is alive and undistracted."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2604,13 +2580,13 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "objective_completed",
           "entity_id": "player_1",
           "region_id": null,
           "detail": "Objective retrieve_seal completed."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2622,10 +2598,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "objective_id": "retrieve_seal"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2637,6 +2613,7 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_seal_collected",
           "kind": "seal_collected",
@@ -2644,8 +2621,7 @@
             16,
             17
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2657,6 +2633,7 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_objective_retrieve_seal",
           "kind": "objective_completed",
@@ -2664,8 +2641,7 @@
             18,
             19
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2677,10 +2653,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 5
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2692,11 +2668,11 @@
         "timestamp": "2026-12-05T10:00:23Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial",
           "reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2708,10 +2684,10 @@
         "timestamp": "2026-12-05T10:00:23Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_continuation"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2723,10 +2699,10 @@
         "timestamp": "2026-12-05T10:00:27Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_continuation"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2738,10 +2714,10 @@
         "timestamp": "2026-12-05T10:00:28Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "selected_candidate_id": "cand_far_bridge"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -2753,11 +2729,11 @@
         "timestamp": "2026-12-05T10:00:40Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
         "payload": {
-          "generation_id": "gen_continuation",
-          "scene_id": "scene_bridge_1"
-        },
-        "scene_id": "scene_bridge_1"
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation"
+        }
       },
       {
         "contract_version": 3,
@@ -2769,12 +2745,12 @@
         "timestamp": "2026-12-05T10:00:40Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
         "payload": {
-          "generation_id": "gen_continuation",
           "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
           "code": "RENDER_FAILED"
-        },
-        "scene_id": "scene_bridge_1"
+        }
       }
     ],
     "phases": [
@@ -2821,7 +2797,7 @@
       },
       {
         "phase_id": "fresh_continuation",
-        "title": "Fresh continuation from committed consequences: far-landing bridge selected, scene recipe prepared (MOCK) and awaiting the client.",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), browser preparation failed.",
         "event_ids": [
           24,
           25,
@@ -2829,6 +2805,30 @@
           27,
           28
         ]
+      }
+    ],
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "failed",
+        "error_code": "RENDER_FAILED"
       }
     ]
   },
@@ -3043,13 +3043,6 @@
           }
         ]
       },
-      "scene_summaries": [
-        {
-          "scene_id": "scene_bridge_1",
-          "generation_id": "gen_continuation",
-          "status": "active"
-        }
-      ],
       "generation_summaries": [
         {
           "generation_id": "gen_initial",
@@ -3245,7 +3238,14 @@
           }
         ]
       },
-      "movement": null
+      "movement": null,
+      "scene_summaries": [
+        {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "status": "active"
+        }
+      ]
     },
     "generations": [
       {
@@ -3484,7 +3484,7 @@
               "preparation_units": 0
             }
           ],
-          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 preparation units)."
+          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 build units)."
         },
         "status": "superseded",
         "superseded_reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete.",
@@ -3736,33 +3736,10 @@
         "superseded_reason": null,
         "outcome_event_ids": [
           26,
-          27
+          27,
+          28
         ],
         "scene_id": "scene_bridge_1"
-      }
-    ],
-    "scenes": [
-      {
-        "recipe": {
-          "scene_id": "scene_bridge_1",
-          "generation_id": "gen_continuation",
-          "candidate_id": "cand_far_bridge",
-          "branch_id": "branch_mock",
-          "source_revision": 5,
-          "entity_id": "bridge_1",
-          "spec": {
-            "template": "bridge",
-            "template_version": 1,
-            "dimensions_m": [
-              3,
-              0.4,
-              3
-            ],
-            "detail": "railings"
-          }
-        },
-        "status": "active",
-        "error_code": null
       }
     ],
     "events": [
@@ -3776,10 +3753,10 @@
         "timestamp": "2026-12-05T10:00:01Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3791,10 +3768,10 @@
         "timestamp": "2026-12-05T10:00:04Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3806,10 +3783,10 @@
         "timestamp": "2026-12-05T10:00:05Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "selected_candidate_id": "cand_bell"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3821,11 +3798,11 @@
         "timestamp": "2026-12-05T10:00:05Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial",
-          "scene_id": "scene_bridge_1"
-        },
-        "scene_id": "scene_bridge_1"
+          "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3837,10 +3814,10 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "command_id": "cmd_open_gate"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3852,13 +3829,13 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "gate_opened",
           "entity_id": "gate_1",
           "region_id": null,
           "detail": "player_1 opened gate_1 from the courtyard."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3870,6 +3847,7 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_gate_opened",
           "kind": "gate_opened",
@@ -3877,8 +3855,7 @@
             5,
             6
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3890,10 +3867,10 @@
         "timestamp": "2026-12-05T10:00:12Z",
         "command_id": "cmd_open_gate",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 1
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3905,13 +3882,13 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "route_side_entered",
           "entity_id": "player_1",
           "region_id": "side_ramp",
           "detail": "player_1 crossed the open gate onto the side ramp."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3923,14 +3900,14 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_route_side_entered",
           "kind": "route_side_entered",
           "source_event_ids": [
             9
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3942,10 +3919,10 @@
         "timestamp": "2026-12-05T10:00:15Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 2
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3957,13 +3934,13 @@
         "timestamp": "2026-12-05T10:00:17Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "region_entered",
           "entity_id": "player_1",
           "region_id": "side_landing",
           "detail": "player_1 reached the side landing."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3975,10 +3952,10 @@
         "timestamp": "2026-12-05T10:00:17Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 3
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -3990,13 +3967,13 @@
         "timestamp": "2026-12-05T10:00:18Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "region_entered",
           "entity_id": "player_1",
           "region_id": "seal_terrace",
           "detail": "player_1 reached the seal terrace from the side landing."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4008,10 +3985,10 @@
         "timestamp": "2026-12-05T10:00:18Z",
         "command_id": "cmd_walk_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 4
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4023,10 +4000,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "command_id": "cmd_take_seal"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4038,13 +4015,13 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "seal_collected",
           "entity_id": "seal_1",
           "region_id": null,
           "detail": "player_1 collected seal_1; dragon_1 is alive and undistracted."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4056,13 +4033,13 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "kind": "objective_completed",
           "entity_id": "player_1",
           "region_id": null,
           "detail": "Objective retrieve_seal completed."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4074,10 +4051,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "objective_id": "retrieve_seal"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4089,6 +4066,7 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_seal_collected",
           "kind": "seal_collected",
@@ -4096,8 +4074,7 @@
             16,
             17
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4109,6 +4086,7 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "milestone_id": "ms_objective_retrieve_seal",
           "kind": "objective_completed",
@@ -4116,8 +4094,7 @@
             18,
             19
           ]
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4129,10 +4106,10 @@
         "timestamp": "2026-12-05T10:00:22Z",
         "command_id": "cmd_take_seal",
         "generation_id": null,
+        "scene_id": null,
         "payload": {
           "revision": 5
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4144,11 +4121,11 @@
         "timestamp": "2026-12-05T10:00:23Z",
         "command_id": null,
         "generation_id": "gen_initial",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_initial",
           "reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete."
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4160,10 +4137,10 @@
         "timestamp": "2026-12-05T10:00:23Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_continuation"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4175,10 +4152,10 @@
         "timestamp": "2026-12-05T10:00:27Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "generation_id": "gen_continuation"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4190,10 +4167,10 @@
         "timestamp": "2026-12-05T10:00:28Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": null,
         "payload": {
           "selected_candidate_id": "cand_far_bridge"
-        },
-        "scene_id": null
+        }
       },
       {
         "contract_version": 3,
@@ -4205,11 +4182,11 @@
         "timestamp": "2026-12-05T10:00:40Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
         "payload": {
-          "generation_id": "gen_continuation",
-          "scene_id": "scene_bridge_1"
-        },
-        "scene_id": "scene_bridge_1"
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation"
+        }
       },
       {
         "contract_version": 3,
@@ -4221,11 +4198,11 @@
         "timestamp": "2026-12-05T10:00:40Z",
         "command_id": null,
         "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
         "payload": {
           "generation_id": "gen_continuation",
           "scene_id": "scene_bridge_1"
-        },
-        "scene_id": "scene_bridge_1"
+        }
       }
     ],
     "phases": [
@@ -4272,7 +4249,7 @@
       },
       {
         "phase_id": "fresh_continuation",
-        "title": "Fresh continuation from committed consequences: far-landing bridge selected, scene recipe prepared (MOCK) and awaiting the client.",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), activated after browser readiness.",
         "event_ids": [
           24,
           25,
@@ -4280,6 +4257,30 @@
           27,
           28
         ]
+      }
+    ],
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "active",
+        "error_code": null
       }
     ]
   }

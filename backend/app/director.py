@@ -6,9 +6,9 @@ checked semantically by a caller-supplied `validate` callback (darwin.py), and r
 once with the concrete rejection reasons. Nothing is fabricated or duplicated to reach two.
 
 Providers:
-* `OpenAIDirector` — official OpenAI Python SDK, Responses API structured outputs
+* `OpenAIDirector` — OpenRouter using the OpenAI Python SDK, Responses API structured outputs
   (`AsyncOpenAI().responses.parse(..., text_format=DirectorDraft)`, strict JSON schema).
-  Configured only from the environment (`OPENAI_API_KEY`, `DARWIN_DIRECTOR_MODEL`,
+  Configured only from the environment (`OPENROUTER_API_KEY`, `DARWIN_DIRECTOR_MODEL`,
   `DARWIN_DIRECTOR_TIMEOUT_SECONDS`); no model ID is hardcoded.
 * `FakeDirector` — deterministic scripted drafts for tests and labelled local rehearsal only.
 
@@ -47,14 +47,16 @@ logger = logging.getLogger(__name__)
 # Configuration and bounds
 # ---------------------------------------------------------------------------------------------
 
-ENV_API_KEY = 'OPENAI_API_KEY'
+ENV_API_KEY = 'OPENROUTER_API_KEY'
 ENV_MODEL = 'DARWIN_DIRECTOR_MODEL'
 ENV_TIMEOUT = 'DARWIN_DIRECTOR_TIMEOUT_SECONDS'
+ENV_DIRECTOR = 'DARWIN_DIRECTOR'
 DEFAULT_TIMEOUT_S = 20.0
 MAX_TIMEOUT_S = 120.0
 MAX_OUTPUT_TOKENS = 8000
 
 CANDIDATE_COUNT = 2
+TOTAL_PROPOSAL_TIMEOUT_S = 30.0
 MAX_ATTEMPTS = 2  # the first call plus exactly one repair
 MAX_RECENT_OUTCOMES = 20
 MAX_STATED_INTENTS = 5
@@ -80,7 +82,6 @@ SUPPORTED_INTENT_TAGS: tuple[str, ...] = ('retrieve_seal', 'no_harm', 'escape')
 SUPPORTED_SCENE_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
 SUPPORTED_TEMPLATE_VERSION = 1
 NEW_ENTITY_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
-TOTAL_DEADLINE_S = 30.0  # one outer budget around the first call and its single repair
 
 
 def _clip(text: str, limit: int) -> str:
@@ -235,7 +236,7 @@ def _mechanics() -> list[MechanicSpec]:
                      interaction_ids=[f'toggle_{GATE_ID}'], facts_changed=['gate.open']),
         MechanicSpec(tag='item_retrieval', summary=f'Pick up an item within reach, e.g. {SEAL_ID} (interaction pickup_{SEAL_ID}); ownership moves to the player.',
                      interaction_ids=[f'pickup_{SEAL_ID}'], facts_changed=['seal.owner']),
-        MechanicSpec(tag='bridge_crossing', summary=f'Prepare a trusted bridge scene template for entity {BRIDGE_ID} at the reserved socket only; activation opens the reserved deck and far landing regions.',
+        MechanicSpec(tag='bridge_crossing', summary=f'Generate a low-poly bridge entity {BRIDGE_ID} at the reserved socket only; activation opens the reserved deck and far landing regions.',
                      interaction_ids=[], facts_changed=['bridge.active']),
     ]
 
@@ -498,13 +499,13 @@ class DirectorProvider(Protocol):
 SYSTEM_PROMPT = """You are the Director of Darwin Engine, a small authored adventure. Propose exactly TWO internal candidate plans for the NEXT playable story beat. Candidates are engine-internal proposals, never a menu shown to the player: the player may ignore both and act freely, and the server validates and selects.
 
 Hard rules:
-1. Use only the supported grammar in context.supported and context.mechanics: walking plus the interactions inspect, pickup, toggle and ring; mechanic tags sound_distraction, switch_door, item_retrieval, bridge_crossing; new scene content only through the trusted Three.js templates in context.scene_limits (template "bridge" or "bell", template_version 1, dimensions in metres). You never supply code, shaders, mesh data, colours, materials or URLs. No new mechanics, physics, combat, harming characters, climbing, vehicles, fire or code.
+1. Use only the supported grammar in context.supported and context.mechanics: walking plus the interactions inspect, pickup, toggle and ring; mechanic tags sound_distraction, switch_door, item_retrieval, bridge_crossing; procedural scenes only template "bridge" or "bell", template_version 1, dimensions_m 0.1-12, detail "none" or bridge-only "railings"; materials are supplied by trusted Three.js templates. No new mechanics, physics, combat, harming characters, climbing, vehicles, fire or code.
 2. Ground the beat in committed consequences: context.recent_outcomes, context.facts, the player's position, region and inventory, and the trigger. Put the event IDs you relied on in grounded_in_event_ids; cite only IDs present in context.
 3. Never reissue a completed objective (context.completed_objective_ids) or a goal the current facts already satisfy. Example: if facts["seal.owner"] is the player, do not propose retrieving the seal.
 4. Keep serving the unfinished context.active_objective and explicit stated intents within their scope. Observed actions are facts, not preferences: never infer a permanent personality or play style from one action, and never invent a preference.
 5. Reference only entity, interaction, region and barrier IDs present in context, or a new entity declared in the same candidate. An interaction on an existing entity must copy an authored interaction exactly (same interaction_id, entity_id, type and parameters).
-6. A new bridge goes only at the reserved socket in context.sockets: use its entity_id and position, activate exactly its activates_region_ids in navigation_patch, and give scene_spec template "bridge" (template_version 1, dimensions_m [span_m, thickness <= 1, deck_width_m]). At most one new entity per candidate, and it must match the candidate's single scene_spec; a candidate without a new entity has scene_spec null.
-7. The two candidates must use different mechanisms (different mechanic_tags sets). Two variants of one mechanism are not variation. Every tag must be backed by the plan (ring for sound_distraction, toggle for switch_door, pickup or an owns_item goal for item_retrieval, a bridge scene_spec or an active bridge for bridge_crossing).
+6. A new bridge goes only at the reserved socket in context.sockets: use its entity_id and position, activate exactly its activates_region_ids in navigation_patch, and give scene_spec template "bridge". Use dimensions_m [span_m, thickness <= 1, deck_width_m]. At most one new entity per candidate, and it must match the candidate's single scene_spec; a candidate without a new entity has scene_spec null.
+7. The two candidates must use different mechanisms (different mechanic_tags sets). Two variants of one mechanism are not variation. Every tag must be backed by the plan (ring for sound_distraction, toggle for switch_door, pickup or an owns_item goal for item_retrieval, a bridge scene or an active bridge for bridge_crossing).
 8. Preconditions are equality checks (op "eq") on allowlisted facts with correctly typed values: booleans for boolean facts, IDs for seal.owner and player.region. Objectives use 1-10 predicates: at_cell, owns_item, interaction_activated. Use a new objective_id for a new beat.
 9. Dialogue: at most 2 short lines (200 characters or fewer) per candidate, spoken by an existing entity. A line that depends on something not yet true lists it in requires; never promise a bridge or outcome as already done.
 10. intent_matches lists only supported intent tags the plan genuinely serves; the server verifies them independently.
@@ -534,9 +535,9 @@ def _env_value(env: Mapping[str, str], key: str) -> str | None:
 
 
 class OpenAIDirector:
-    """OpenAI Responses API structured-output Director. One request per `propose`, no hidden retries."""
+    """OpenRouter Responses API structured-output Director. One request per `propose`, no hidden retries."""
 
-    name = 'openai'
+    name = 'openrouter'
 
     def __init__(self, *, api_key: str | None, model: str | None, timeout_s: float = DEFAULT_TIMEOUT_S,
                  client: Any = None, max_output_tokens: int = MAX_OUTPUT_TOKENS):
@@ -548,13 +549,16 @@ class OpenAIDirector:
             problems.append(f'{ENV_API_KEY} is not set')
         if self.model is None:
             problems.append(f'{ENV_MODEL} is not set')
+        elif not self.model.startswith('openai/') or not self.model.removeprefix('openai/').strip():
+            problems.append(f'{ENV_MODEL} must be an OpenRouter openai/<model> identifier')
         if not (isinstance(timeout_s, (int, float)) and math.isfinite(timeout_s) and 0 < timeout_s <= MAX_TIMEOUT_S):
             problems.append(f'{ENV_TIMEOUT} must be a number in (0, {MAX_TIMEOUT_S:g}]')
         self.not_configured_reason: str | None = '; '.join(problems) or None
         self._client = None
+        self._owns_client = client is None
         if self.not_configured_reason is None:
             # max_retries=0: every model request is visible to us; timeout bounds the HTTP request.
-            self._client = client if client is not None else AsyncOpenAI(api_key=api_key.strip(), timeout=timeout_s, max_retries=0)
+            self._client = client if client is not None else AsyncOpenAI(api_key=api_key.strip(), base_url='https://openrouter.ai/api/v1', timeout=timeout_s, max_retries=0)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None, *, client: Any = None) -> 'OpenAIDirector':
@@ -577,9 +581,13 @@ class OpenAIDirector:
     def __repr__(self) -> str:
         return f'OpenAIDirector(model={self.model!r}, configured={self.configured}, timeout_s={self.timeout_s!r})'
 
+    async def close(self) -> None:
+        if self._owns_client and self._client is not None:
+            await self._client.close()
+
     async def propose(self, ctx: DirectorContext, *, repair: RepairNote | None = None) -> DirectorDraft:
         if not self.configured:
-            raise DirectorError('DIRECTOR_NOT_CONFIGURED', f'OpenAI Director is not configured: {self.not_configured_reason}.')
+            raise DirectorError('DIRECTOR_NOT_CONFIGURED', f'OpenRouter Director is not configured: {self.not_configured_reason}.')
         request = dict(
             model=self.model, instructions=SYSTEM_PROMPT,
             input=[{'role': 'user', 'content': build_user_input(ctx, repair)}],
@@ -665,13 +673,25 @@ def _seal_owner(ctx: DirectorContext) -> object:
     return ctx.facts.get('seal.owner')
 
 
+def director_from_env(env: Mapping[str, str] | None = None) -> 'OpenAIDirector | FakeDirector':
+    """The configured Director. Default: OpenAI-compatible provider. `DARWIN_DIRECTOR=rehearsal`
+    (explicit, never the default) selects the scripted rehearsal FakeDirector, which health labels `mock`."""
+    env = os.environ if env is None else env
+    choice = (_env_value(env, ENV_DIRECTOR) or 'openai').lower()
+    if choice == 'openai':
+        return OpenAIDirector.from_env(env)
+    if choice == 'rehearsal':
+        logger.warning('DARWIN_DIRECTOR=rehearsal: using the scripted FakeDirector (labelled mock; no model calls).')
+        return FakeDirector.rehearsal()
+    raise ValueError(f'{ENV_DIRECTOR} must be "openai" or "rehearsal".')
+
+
 def rehearsal_drafts(ctx: DirectorContext, repair: RepairNote | None = None) -> DirectorDraft:
     """Scripted ruin_v1 drafts mirroring the MOCK fixture. Titles are labelled [scripted]."""
     socket = ctx.sockets[0]
     events = sorted(ctx.known_event_ids())[-4:]
     bridge_entity = {'entity_id': socket.entity_id, 'template': 'bridge', 'position': list(socket.position), 'yaw': 0.0}
-    bridge_scene = {'template': 'bridge', 'template_version': 1, 'dimensions_m': [socket.span_m, 0.4, socket.deck_width_m],
-                    'detail': 'railings'}
+    bridge_scene = {'template': 'bridge', 'template_version': 1, 'dimensions_m': [socket.span_m, 0.4, socket.deck_width_m], 'detail': 'railings'}
     patch = {'activate_region_ids': list(socket.activates_region_ids), 'barrier_updates': []}
     ring = {'interaction_id': f'ring_{BELL_ID}', 'entity_id': BELL_ID, 'type': 'ring', 'parameters': {'target_entity_id': DRAGON_ID}}
     pickup = {'interaction_id': f'pickup_{SEAL_ID}', 'entity_id': SEAL_ID, 'type': 'pickup', 'parameters': {'item_id': SEAL_ID}}
@@ -930,7 +950,6 @@ async def propose_candidates(
     branch_id: str,
     id_factory: Callable[[str], str],
     validate: Callable[[list[CandidatePlan]], list[str]] | None = None,
-    total_timeout_s: float = TOTAL_DEADLINE_S,
 ) -> ProposalOutcome:
     """Ask for two candidates; check them; repair at most once; never fabricate.
 
@@ -940,37 +959,21 @@ async def propose_candidates(
     both drafts converted to contract plans. Provider failures other than DIRECTOR_MALFORMED
     (not configured, timeout, unavailable, refused) propagate as DirectorError: the generation
     failed rather than being rejected.
-
-    One outer deadline (`total_timeout_s`, default 30 s) bounds BOTH attempts together: a slow first
-    call cannot leave a full budget for the repair. Expiry cancels the in-flight call and raises
-    DIRECTOR_TIMEOUT; no third call and no fabricated proposal.
     """
-    try:
-        async with asyncio.timeout(total_timeout_s):
-            return await _attempts(provider, ctx, source_revision=source_revision, branch_id=branch_id,
-                                   id_factory=id_factory, validate=validate)
-    except TimeoutError:
-        logger.warning('director.deadline provider=%s total_timeout_s=%g', provider.name, total_timeout_s)
-        raise DirectorError('DIRECTOR_TIMEOUT', f'No accepted Director proposal within the {total_timeout_s:g} s total deadline.') from None
-
-
-async def _attempts(
-    provider: DirectorProvider,
-    ctx: DirectorContext,
-    *,
-    source_revision: int,
-    branch_id: str,
-    id_factory: Callable[[str], str],
-    validate: Callable[[list[CandidatePlan]], list[str]] | None,
-) -> ProposalOutcome:
     rejected: list[str] = []
     raw: list[dict] = []
     error_codes: list[str] = []
     repair: RepairNote | None = None
+    deadline = asyncio.get_running_loop().time() + TOTAL_PROPOSAL_TIMEOUT_S
     for attempt in range(1, MAX_ATTEMPTS + 1):
         previous: dict | None = None
         try:
-            draft = await provider.propose(ctx, repair=repair)
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise DirectorError('DIRECTOR_TIMEOUT', 'Proposal and repair exceeded the total deadline.')
+            draft = await asyncio.wait_for(provider.propose(ctx, repair=repair), timeout=remaining)
+        except asyncio.TimeoutError:
+            raise DirectorError('DIRECTOR_TIMEOUT', 'Proposal and repair exceeded the total deadline.') from None
         except DirectorError as error:
             if error.code != 'DIRECTOR_MALFORMED':
                 logger.warning('director.failed provider=%s attempt=%d code=%s', provider.name, attempt, error.code)

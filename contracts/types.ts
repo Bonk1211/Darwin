@@ -24,8 +24,8 @@ export type GenerationStatus = 'planning' | 'selecting' | 'awaiting_client' | 'a
 export type SceneStatus = 'awaiting_client' | 'active' | 'failed' | 'superseded';
 export type SceneTemplate = 'bridge' | 'bell';
 /** Bounded, allowlisted reasons a browser may report for a failed scene preparation. */
-export type SceneClientErrorCode =
-  | 'UNSUPPORTED_TEMPLATE' | 'UNSUPPORTED_TEMPLATE_VERSION' | 'INVALID_RECIPE' | 'BUDGET_EXCEEDED'
+export type SceneErrorCode =
+  | 'UNSUPPORTED_TEMPLATE' | 'UNSUPPORTED_VERSION' | 'UNSUPPORTED_TEMPLATE_VERSION' | 'INVALID_RECIPE' | 'BUDGET_EXCEEDED'
   | 'WEBGL_UNAVAILABLE' | 'WEBGL_CONTEXT_LOST' | 'RENDER_FAILED';
 export type OutcomeKind =
   | 'gate_opened' | 'gate_closed' | 'dragon_distracted' | 'dragon_alerted' | 'dragon_calmed'
@@ -103,7 +103,7 @@ export interface SceneRecipe {
   scene_id: Id; generation_id: Id; candidate_id: Id; branch_id: Id; source_revision: number; entity_id: Id; spec: SceneSpec;
 }
 /** Recipe identity/content never change; status and error_code (failed only) do. */
-export interface SceneRecord { recipe: SceneRecipe; status: SceneStatus; error_code: Id | null }
+export interface SceneRecord { recipe: SceneRecipe; status: SceneStatus; error_code: SceneErrorCode | null }
 export interface SceneSummary { scene_id: Id; generation_id: Id; status: SceneStatus }
 export interface GenerationSummary { generation_id: Id; parent_generation_id: Id | null; status: GenerationStatus; selected_candidate_id: Id | null }
 export interface WorldSnapshot {
@@ -136,7 +136,7 @@ export interface CommandReceipt {
   revision: number; movement_seq: number; movement: Movement | null; rejection: CommandRejection | null;
 }
 /** Browser readiness for a prepared scene: ready requires error_code null; failed requires an allowlisted code. Idempotent by command_id. */
-export interface SceneClientResult { command_id: Id; client_id: Id; generation_id: Id; status: 'ready' | 'failed'; error_code: SceneClientErrorCode | null }
+export interface SceneClientResult { command_id: Id; client_id: Id; generation_id: Id; status: 'ready' | 'failed'; error_code: SceneErrorCode | null }
 export interface InterventionRequest { command_id: Id; expected_revision: number; fact_key: FactKey; value: FactValue }
 export interface ReplayRequest { command_id: Id; generation_id: Id; fact_key: FactKey; value: FactValue }
 export interface ReplayResponse { session_id: Id }
@@ -155,7 +155,7 @@ export type EngineEvent = EventBase & (
   | { type: 'selection.completed'; payload: { selected_candidate_id: Id } }
   | { type: 'generation.rejected'; payload: { generation_id: Id; reason: string } }
   | { type: 'scene.prepared'; payload: { generation_id: Id; scene_id: Id } }
-  | { type: 'scene.failed'; payload: { generation_id: Id; scene_id: Id; code: Id } }
+  | { type: 'scene.failed'; payload: { generation_id: Id; scene_id: Id; code: SceneErrorCode } }
   /** scene_id null: prepared reuse (no new geometry, no browser readiness). */
   | { type: 'scene.activated'; payload: { generation_id: Id; scene_id: Id | null } }
   | { type: 'objective.completed'; payload: { objective_id: Id } }

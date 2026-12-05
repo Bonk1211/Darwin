@@ -12,9 +12,9 @@ const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowL
 const unreachable = 'That place is not reachable.';
 
 const graphicsUnavailable = 'The 3D view is unavailable. Your local run and reset controls are still available.';
-type GraphicsStatus = 'loading' | 'ready' | 'lost' | 'failed';
+export type GraphicsStatus = 'loading' | 'ready' | 'lost' | 'failed';
 
-class GraphicsBoundary extends Component<{ children: ReactNode; onFailed: () => void }, { failed: boolean }> {
+export class GraphicsBoundary extends Component<{ children: ReactNode; onFailed: () => void }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -30,7 +30,7 @@ class GraphicsBoundary extends Component<{ children: ReactNode; onFailed: () => 
   }
 }
 
-function WatchGraphics({ onStatus }: { onStatus: (status: GraphicsStatus) => void }) {
+export function WatchGraphics({ onStatus }: { onStatus: (status: GraphicsStatus) => void }) {
   const canvas = useThree(state => state.gl.domElement);
   useEffect(() => {
     const lose = (event: Event) => {

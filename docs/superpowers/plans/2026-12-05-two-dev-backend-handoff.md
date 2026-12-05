@@ -10,6 +10,10 @@
 
 **Spec:** [Supabase and Three.js design](../specs/2026-12-05-supabase-backend-design.md). Read the [shared handoff](2026-12-05-two-dev-backend-handoff.md) with either developer plan. Revised 5 December 2026 for the user's Three.js-only direction.
 
+## Implementation status — 5 December 2026
+
+The current implementation branch provides contract v3, Supabase-compatible Postgres persistence, explicit OpenRouter routing to `openai/` models, live Three.js input and procedural scene readiness/activation. See [verification evidence](../../../tests/INTEGRATION.md). The task checklists below preserve the original planned work; they are not a claim that hosted rollout and performance acceptance have passed. Fill `backend/.env` and apply the reviewed migration before hosted testing. Replay of checkpoints already containing generated entities is explicitly unavailable; initial authored checkpoints remain supported.
+
 ## Global Constraints
 
 - Python ≥3.11, FastAPI, Pydantic v2, Psycopg 3 and Supabase Postgres; React, TypeScript, Three.js and existing React Three Fiber frontend.

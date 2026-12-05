@@ -1,0 +1,241 @@
+import { Canvas, useFrame } from '@react-three/fiber';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { Entity, SceneErrorCode, SceneRecord, SceneSummary, Vec3, WorldSnapshot } from '../../../contracts/types';
+import { api } from '../shared/api';
+import { useRuntime } from '../shared/runtime';
+import type { InputIntent } from '../shared/liveCommands';
+import { keyDirection } from './input';
+import { ScenarioScene, type ScenePresentation } from './ScenarioScene';
+import { GeneratedScene } from './GeneratedScene';
+import { ScenePreparationError, validateSceneRecipe } from './sceneRecipes';
+import { GraphicsBoundary, WatchGraphics, type GraphicsStatus } from './PlayableWorld';
+
+const camera = { manual: true, zoom: 12, near: .1, far: 100 };
+const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+type Report = (sceneId: string, status: 'ready' | 'failed', errorCode: SceneErrorCode | null) => void;
+
+function SceneLoader({ snapshot, summary, report, onUse }: {
+  snapshot: WorldSnapshot; summary: SceneSummary; report: Report; onUse: (entityId: string) => void;
+}) {
+  const [prepared, setPrepared] = useState<{ record: SceneRecord; entity: Entity } | null>(null);
+  const onResult = useRef(report); onResult.current = report;
+  useEffect(() => {
+    const controller = new AbortController();
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    async function load() {
+      try {
+        const record = await api.scene(snapshot.session_id, summary.scene_id, controller.signal);
+        const recipe = validateSceneRecipe(record.recipe);
+        if (recipe.scene_id !== summary.scene_id || recipe.generation_id !== summary.generation_id || recipe.branch_id !== snapshot.branch_id) {
+          throw new ScenePreparationError('INVALID_RECIPE', 'Scene identity does not match the session.');
+        }
+        const generation = await api.generation(snapshot.session_id, recipe.generation_id, controller.signal);
+        const candidate = generation.candidates.find(candidate => candidate.candidate_id === recipe.candidate_id);
+        const entity = candidate?.entities.find(entity => entity.entity_id === recipe.entity_id);
+        if (!candidate || !entity || generation.branch_id !== recipe.branch_id || generation.scene_id !== recipe.scene_id
+          || generation.selection?.selected_candidate_id !== recipe.candidate_id || candidate.source_revision !== recipe.source_revision
+          || entity.template !== recipe.spec.template || !entity.position.every(Number.isFinite) || !Number.isFinite(entity.yaw)
+          || candidate.scene_spec?.template !== recipe.spec.template || candidate.scene_spec?.template_version !== recipe.spec.template_version
+          || candidate.scene_spec?.detail !== recipe.spec.detail || candidate.scene_spec?.dimensions_m.some((value, index) => value !== recipe.spec.dimensions_m[index])) {
+          throw new ScenePreparationError('INVALID_RECIPE', 'Scene does not match its selected candidate.');
+        }
+        if (!controller.signal.aborted) setPrepared({ record: { ...record, recipe }, entity });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (error instanceof ScenePreparationError) {
+          onResult.current(summary.scene_id, 'failed', error.code);
+        } else retry = setTimeout(load, 2000);
+      }
+    }
+    void load();
+    return () => { controller.abort(); clearTimeout(retry); };
+  }, [snapshot.session_id, snapshot.branch_id, summary.scene_id, summary.generation_id]);
+  if (!prepared) return null;
+  const entity = snapshot.entities.find(entity => entity.entity_id === prepared.entity.entity_id) ?? prepared.entity;
+  const active = summary.status === 'active' && entity.status === 'active';
+  return <>
+    <GeneratedScene record={{ ...prepared.record, status: summary.status }} entity={entity} onResult={report} />
+    {active && entity.interactions.length > 0 && <mesh position={[entity.position[0], entity.position[1] + .8, entity.position[2]]}
+      onClick={event => { event.stopPropagation(); onUse(entity.entity_id); }}>
+      <boxGeometry args={[1, 1.6, 1]} /><meshBasicMaterial visible={false} />
+    </mesh>}
+  </>;
+}
+
+function LiveScene({ snapshot, report, onUse, onGroundClick }: {
+  snapshot: WorldSnapshot; report: Report; onUse: (entityId: string) => void; onGroundClick: (point: Vec3) => void;
+}) {
+  const [position, setPosition] = useState(snapshot.player.position);
+  const positionRef = useRef(position);
+  const tick = useRef(0);
+  useFrame((_, delta) => {
+    const target = snapshot.player.position;
+    const current = positionRef.current;
+    const amount = 1 - Math.exp(-24 * Math.min(delta, .1));
+    if (Math.hypot(...current.map((value, index) => value - target[index])) < .001) return;
+    // Presentation follows committed samples; it never predicts collisions or changes gameplay facts.
+    const next = current.map((value, index) => value + (target[index] - value) * amount) as Vec3;
+    positionRef.current = next; tick.current++; setPosition(next);
+  });
+  const state: ScenePresentation = {
+    runId: snapshot.session_id, tick: tick.current,
+    player: { position, inventory: snapshot.player.inventory },
+    gateOpen: snapshot.facts['gate.open'] === true,
+    dragon: snapshot.facts['dragon.distracted'] ? 'distracted' : snapshot.facts['dragon.alert'] ? 'alert' : 'idle',
+    sealOwned: snapshot.player.inventory.includes('seal_1'), bridge: snapshot.facts['bridge.active'] ? 'active' : 'absent',
+  };
+  return <ScenarioScene state={state} snapshot={snapshot} onUse={() => {}} onLiveUse={onUse} onGroundClick={onGroundClick}>
+    {snapshot.scene_summaries.filter(scene => scene.status === 'active' || scene.status === 'awaiting_client').map(summary =>
+      <SceneLoader key={summary.scene_id} snapshot={snapshot} summary={summary} report={report} onUse={onUse} />)}
+  </ScenarioScene>;
+}
+
+function GraphicsUnavailable({ fail }: { fail: () => void }) {
+  useEffect(fail, [fail]);
+  return <p role="alert">This browser cannot create the 3D view. The server world is retained.</p>;
+}
+
+export function LivePlayableWorld() {
+  const runtime = useRuntime();
+  const { snapshot, connection } = runtime;
+  const latest = useRef(runtime); latest.current = runtime;
+  const surface = useRef<HTMLDivElement>(null);
+  const held = useRef(new Set<string>());
+  const heartbeat = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const moving = useRef(false);
+  const mounted = useRef(true);
+  const callbacks = useRef(new Map<string, { status: 'ready' | 'failed'; code: SceneErrorCode | null; timer?: ReturnType<typeof setTimeout>; done?: boolean }>());
+  const [notice, setNotice] = useState('Explore the courtyard and upper ruins.');
+  const [graphics, setGraphics] = useState<GraphicsStatus>('loading');
+  const [viewKey, setViewKey] = useState(0);
+  const canPlay = graphics === 'ready' && connection === 'connected';
+
+  const clearKeys = useCallback(() => { held.current.clear(); clearInterval(heartbeat.current); heartbeat.current = undefined; }, []);
+  const send = useCallback((intent: InputIntent) => {
+    moving.current = intent.type === 'move_to' || intent.type === 'move_input' || intent.type === 'interact' && intent.payload.approach;
+    void latest.current.sendInput(intent).then(receipt => {
+      if (receipt.status === 'rejected') setNotice(receipt.rejection?.message ?? 'The server rejected this action.');
+      else if (intent.type === 'interact') setNotice('Approaching and using the selected object.');
+    }).catch(error => setNotice(error instanceof Error ? error.message : 'Command could not be confirmed.'));
+  }, []);
+  const suspend = useCallback(() => {
+    clearKeys();
+    if ((moving.current || latest.current.snapshot?.movement) && latest.current.snapshot) send({ type: 'stop', payload: {} });
+  }, [clearKeys, send]);
+  const setGraphicsStatus = useCallback((status: GraphicsStatus) => { setGraphics(status); if (status !== 'ready') suspend(); }, [suspend]);
+  const graphicsFailed = useCallback(() => setGraphicsStatus('failed'), [setGraphicsStatus]);
+  useEffect(() => {
+    const visibility = () => { if (document.hidden) suspend(); };
+    window.addEventListener('blur', suspend); document.addEventListener('visibilitychange', visibility);
+    return () => { window.removeEventListener('blur', suspend); document.removeEventListener('visibilitychange', visibility); suspend(); };
+  }, [suspend]);
+  useEffect(() => { if (connection !== 'connected') suspend(); }, [connection, suspend]);
+
+  const report = useCallback<Report>((sceneId, status, code) => {
+    if (!mounted.current) return;
+    if (status === 'failed') {
+      setNotice(`Scene could not be prepared (${code}). The existing world is retained.`);
+      if (latest.current.snapshot?.scene_summaries.some(scene => scene.scene_id === sceneId && scene.status === 'active')) {
+        graphicsFailed();
+        return;
+      }
+    }
+    if (callbacks.current.has(sceneId)) return;
+    const result = { status, code, done: false, timer: undefined as ReturnType<typeof setTimeout> | undefined };
+    callbacks.current.set(sceneId, result);
+    async function deliver() {
+      if (!mounted.current) return;
+      const summary = latest.current.snapshot?.scene_summaries.find(scene => scene.scene_id === sceneId);
+      if (!summary || summary.status !== 'awaiting_client') return;
+      try {
+        await latest.current.reportScene(sceneId, summary.generation_id, result.status, result.code);
+        result.done = true;
+        if (result.status === 'failed') setNotice(`Scene could not be prepared (${result.code}). The existing world is retained.`);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : 'Scene readiness has not been confirmed.');
+        if (mounted.current) result.timer = setTimeout(deliver, 2000);
+      }
+    }
+    void deliver();
+  }, [graphicsFailed]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; for (const result of callbacks.current.values()) clearTimeout(result.timer); callbacks.current.clear(); };
+  }, []);
+  useEffect(() => {
+    if (graphics !== 'lost' && graphics !== 'failed') return;
+    for (const scene of snapshot?.scene_summaries ?? []) if (scene.status === 'awaiting_client') {
+      report(scene.scene_id, 'failed', graphics === 'lost' ? 'WEBGL_CONTEXT_LOST' : 'WEBGL_UNAVAILABLE');
+    }
+  }, [graphics, snapshot?.scene_summaries, report]);
+
+  function sendDirection() {
+    const direction = keyDirection(held.current);
+    send(direction.some(Boolean) ? { type: 'move_input', payload: { direction } } : { type: 'stop', payload: {} });
+  }
+  const onUse = useCallback((entityId: string) => {
+    const entity = latest.current.snapshot?.entities.find(entity => entity.entity_id === entityId && entity.status !== 'pending' && entity.status !== 'carried');
+    const interaction = entity?.interactions.find(item => item.type !== 'inspect') ?? entity?.interactions[0];
+    if (!interaction) return;
+    clearKeys(); surface.current?.focus({ preventScroll: true });
+    send({ type: 'interact', payload: { entity_id: entityId, interaction_id: interaction.interaction_id, approach: true } });
+  }, [clearKeys, send]);
+  function keyDown(event: KeyboardEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    if (target.isContentEditable || target.matches('input, textarea, select') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code === 'Escape') { event.preventDefault(); suspend(); return; }
+    if (!canPlay) return;
+    if (event.code === 'KeyE' && !event.repeat && snapshot) {
+      const nearby = snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried' && entity.interactions.length
+        && Math.abs(entity.position[1] - snapshot.player.position[1]) <= .5)
+        .map(entity => ({ entity, distance: Math.hypot(entity.position[0] - snapshot.player.position[0], entity.position[2] - snapshot.player.position[2]) }))
+        .filter(item => item.distance <= 1.25).sort((a, b) => a.distance - b.distance)[0];
+      if (nearby) { event.preventDefault(); onUse(nearby.entity.entity_id); }
+    }
+    if (!movementKeys.has(event.code)) return;
+    event.preventDefault();
+    if (event.repeat || held.current.has(event.code)) return;
+    held.current.add(event.code); sendDirection();
+    if (heartbeat.current === undefined) heartbeat.current = setInterval(sendDirection, 100);
+  }
+  function keyUp(event: KeyboardEvent<HTMLElement>) {
+    if (!held.current.delete(event.code)) return;
+    event.preventDefault(); sendDirection();
+    if (!held.current.size) clearKeys();
+  }
+  if (!snapshot) return <section className="world"><p role="status">Waiting for the live server session…</p></section>;
+  return <section className="world local-world" aria-labelledby="live-world-title" onKeyDown={keyDown} onKeyUp={keyUp}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) suspend(); }}>
+    <div className="ruin-stage">
+      <div ref={surface} className="canvas-wrap local-surface" role="group" tabIndex={0} aria-label="Live playable ruins" aria-describedby="live-controls"
+        onPointerDown={() => surface.current?.focus({ preventScroll: true })}>
+        <GraphicsBoundary key={viewKey} onFailed={graphicsFailed}>
+          <Canvas orthographic shadows camera={camera} dpr={[1, 1.5]} onCreated={() => setGraphicsStatus('ready')}
+            fallback={<GraphicsUnavailable fail={graphicsFailed} />}>
+            <WatchGraphics onStatus={setGraphicsStatus} />
+            <LiveScene snapshot={snapshot} report={report} onUse={entityId => { if (canPlay) onUse(entityId); }} onGroundClick={destination => {
+              if (!canPlay) return;
+              clearKeys(); send({ type: 'move_to', payload: { destination } });
+            }} />
+          </Canvas>
+        </GraphicsBoundary>
+      </div>
+      {(graphics === 'lost' || graphics === 'failed') && <div className="ruin-graphics-message"><p role="alert">The 3D view is unavailable. The server world is retained.</p>
+        <button onClick={() => { setGraphicsStatus('loading'); setViewKey(key => key + 1); }}>Reload view</button></div>}
+    </div>
+    <div className="ruin-objective"><h2 id="live-world-title">{snapshot.active_objective?.description ?? 'Explore the ruins'}</h2>
+      <span>Royal seal <strong>{snapshot.player.inventory.includes('seal_1') ? '1' : '0'} / 1</strong></span></div>
+    <div className="world-footer ruin-hud"><div className="ruin-feedback"><p role="status">{notice}</p>
+      <div className="local-actions" role="group" aria-label="Live world actions">
+        {snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried' && entity.interactions.length > 0).map(entity => {
+          const interaction = entity.interactions.find(item => item.type !== 'inspect') ?? entity.interactions[0];
+          return <button key={entity.entity_id} disabled={!canPlay} onClick={() => onUse(entity.entity_id)}>
+            {interaction.type === 'toggle' ? snapshot.facts['gate.open'] ? 'Close' : 'Open' : interaction.type} {entity.template}
+          </button>;
+        })}
+        <button disabled={!snapshot.movement} onClick={suspend}>Cancel walk</button>
+      </div></div>
+      <div className="ruin-help"><p id="live-controls">WASD / arrows · Click to walk · E to use · Esc to cancel</p><span>Live server · {snapshot.player.region_id}</span></div>
+    </div>
+  </section>;
+}

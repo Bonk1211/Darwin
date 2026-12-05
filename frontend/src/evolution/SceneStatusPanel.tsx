@@ -6,7 +6,7 @@ import { useRuntime } from '../shared/runtime';
 type SceneDetails = { record?: SceneRecord; error?: string };
 
 export function SceneStatusPanel() {
-  const { snapshot, generation, events, dataMode, mockScenes } = useRuntime();
+  const { snapshot, generation, events, dataMode, mockScenes, connection } = useRuntime();
   const validGeneration = generation?.branch_id === snapshot?.branch_id ? generation : null;
   const summaries = snapshot?.scene_summaries.filter(scene => scene.generation_id === validGeneration?.generation_id) ?? [];
   const sceneIds = [...new Set([...summaries.map(scene => scene.scene_id), ...(validGeneration?.scene_id ? [validGeneration.scene_id] : [])])];
@@ -15,6 +15,7 @@ export function SceneStatusPanel() {
   const details = loaded.key === key ? loaded.details : {};
 
   useEffect(() => {
+    if (dataMode !== 'mock' && connection !== 'connected') return;
     setLoaded({ key, details: {} });
     if (!snapshot || !validGeneration || !sceneIds.length) return;
     const controller = new AbortController();
@@ -35,7 +36,7 @@ export function SceneStatusPanel() {
       if (!controller.signal.aborted) setLoaded({ key, details: Object.fromEntries(entries) });
     });
     return () => controller.abort();
-  }, [key, snapshot?.last_event_id, dataMode, mockScenes]);
+  }, [key, snapshot?.last_event_id, dataMode, mockScenes, connection]);
 
   const selected = validGeneration?.candidates.find(candidate => candidate.candidate_id === validGeneration.selection?.selected_candidate_id);
   const reuse = selected?.scene_spec === null && validGeneration?.scene_id === null;

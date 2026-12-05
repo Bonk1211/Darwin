@@ -9,6 +9,11 @@ def test_member4_cycle_fixtures_use_unmodified_contract():
     assert len(frames) == 3
     for frame in frames:
         assert frame.label == 'MOCK'
+        assert [e.event_id for e in frame.events] == list(range(1, len(frame.events) + 1))
+        for event in frame.events:
+            if event.type in ('scene.failed', 'scene.activated'):
+                record = next(g for g in frame.generations if g.generation_id == event.generation_id)
+                assert event.event_id in record.outcome_event_ids
         assert frame.snapshot.facts['seal.owner'] == frame.snapshot.player.entity_id
         assert frame.snapshot.facts['dragon.alive'] is True
         assert frame.generations[-1].parent_generation_id == frame.generations[0].generation_id

@@ -5,7 +5,7 @@ setup:
 	npm --prefix frontend ci
 
 backend:
-	uv --directory backend run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+	uv --directory backend run --locked uvicorn app.main:app --env-file .env --host 127.0.0.1 --port 8000
 
 frontend:
 	npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173

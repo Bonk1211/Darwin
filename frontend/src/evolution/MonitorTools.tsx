@@ -1,24 +1,34 @@
 import { EntityInspector } from './EntityInspector';
 import { useRuntime } from '../shared/runtime';
-import { JudgeControls } from './JudgeControls';
 import { Captions } from './Narration';
 import { SceneStatusPanel } from './SceneStatusPanel';
 
-export function MonitorTools() {
-  const { snapshot, generation, events, connection, historyUnavailable, selectedGenerationId, selectGeneration } = useRuntime();
-  const scoped = events.filter(e => e.session_id === snapshot?.session_id && e.branch_id === snapshot.branch_id);
-  const original = new URLSearchParams(window.location.search).get('original');
-  const originalUrl = new URL(window.location.href);
-  originalUrl.searchParams.delete('original');
-  if (original) originalUrl.searchParams.set('session', original);
-  return <section className="monitor-tools" aria-label="Generation history and scene status">
-    <p role="status">Connection: {connection}. {connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : 'The world continues independently of this dashboard.'}</p>
-    {original && <p className="notice">Replay session · <a href={originalUrl.href}>Return to original session</a></p>}
+export function GenerationPicker() {
+  const { selectedGenerationId, selectGeneration, snapshot } = useRuntime();
+  return <>
     <label htmlFor="generation-select">Inspect generation</label>{' '}
     <select id="generation-select" value={selectedGenerationId ?? ''} onChange={e => selectGeneration(e.target.value || null)}>
       <option value="">Follow latest</option>
       {snapshot?.generation_summaries.map(g => <option key={g.generation_id} value={g.generation_id}>{g.generation_id} · {g.status}</option>)}
     </select>
+  </>;
+}
+
+export function ReplayNotice() {
+  const original = new URLSearchParams(window.location.search).get('original');
+  const originalUrl = new URL(window.location.href);
+  originalUrl.searchParams.delete('original');
+  if (original) originalUrl.searchParams.set('session', original);
+  return original && <p className="notice">Replay session · <a href={originalUrl.href}>Return to original session</a></p>;
+}
+
+export function MonitorTools() {
+  const { snapshot, generation, events, connection, historyUnavailable } = useRuntime();
+  const scoped = events.filter(e => e.session_id === snapshot?.session_id && e.branch_id === snapshot.branch_id);
+  return <section className="monitor-tools" aria-label="Generation history and scene status">
+    <p role="status">Connection: {connection}. {connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : 'The world continues independently of this dashboard.'}</p>
+    <ReplayNotice />
+    <GenerationPicker />
     <SceneStatusPanel />
     <details><summary>Source and outcome references</summary>
       <p>Trigger: {generation?.trigger.kind ?? 'Not recorded'} · milestones: {generation?.trigger.milestone_ids.join(', ') || 'None'}</p>
@@ -39,7 +49,6 @@ export function MonitorTools() {
       }) : <p>No outcome references recorded.</p>}
     </details>
     <EntityInspector />
-    <JudgeControls key={snapshot?.session_id} />
     <Captions />
   </section>;
 }

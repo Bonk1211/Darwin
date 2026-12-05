@@ -252,7 +252,6 @@ def test_patch_rules():
     ({'entities': [{**BRIDGE_ENTITY, 'yaw': 1.5707963}]}, 'does not keep the span along X'),
     ({'entities': [{**BRIDGE_ENTITY, 'entity_id': 'bridge_9'}]}, 'must use a reserved socket entity ID'),
     ({'entities': [{**BRIDGE_ENTITY, 'status': 'active'}]}, 'must stay pending until activation'),
-    ({'entities': [BRIDGE_ENTITY, {**BRIDGE_ENTITY, 'entity_id': 'bridge_2'}]}, 'at most 1 is allowed'),
 ])
 def test_bridge_socket_fit_rejections(change, expected):
     state = base_state()
@@ -470,7 +469,10 @@ def test_darwin_module_is_pure():
         assert not any(name in line for name in ('sqlite3', 'fastapi', 'random', 'time', 'datetime', 'os', 'openai')), line
 
 
-# --- contract v3 scene specs ----------------------------------------------------------------------------
+def test_second_new_entity_is_rejected_at_contract_boundary():
+    with pytest.raises(ValidationError):
+        bridge_plan(entities=[BRIDGE_ENTITY, {**BRIDGE_ENTITY, 'entity_id': 'bridge_2'}])
+
 
 def test_scene_spec_limits():
     """Unknown template/version, invalid dimensions and unsafe socket reject; valid bridge/bell accepted."""

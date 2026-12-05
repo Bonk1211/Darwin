@@ -23,8 +23,7 @@ def bridge_far(*preconditions, dialogue=(), title='[test] Bridge the gap to the 
             'entities': [{'entity_id': SOCKET.entity_id, 'template': 'bridge', 'position': list(SOCKET.position), 'yaw': 0.0}],
             'interactions': [],
             'navigation_patch': {'activate_region_ids': list(SOCKET.activates_region_ids), 'barrier_updates': []},
-            'scene_spec': {'template': 'bridge', 'template_version': 1, 'dimensions_m': [SOCKET.span_m, 0.4, SOCKET.deck_width_m],
-                           'detail': 'railings'},
+            'scene_spec': {'template': 'bridge', 'template_version': 1, 'dimensions_m': [SOCKET.span_m, 0.4, SOCKET.deck_width_m], 'detail': 'railings'},
             'dialogue': list(dialogue), 'intent_matches': []}
 
 
@@ -43,7 +42,7 @@ def prepared_bell():
 
 
 def built_bell(position=(2.5, 0.0, 2.5)):
-    """A new bell scene (1 preparation unit) that serves a sound distraction."""
+    """A generated bell (1 build unit) that serves a sound distraction."""
     ring = {'interaction_id': 'ring_bell_2', 'entity_id': 'bell_2', 'type': 'ring', 'parameters': {'target_entity_id': 'dragon_1'}}
     return {'title': '[test] Hang a new bell by the gate', 'grounded_in_event_ids': [], 'objective': RETRIEVE,
             'mechanic_tags': ['sound_distraction', 'item_retrieval'],

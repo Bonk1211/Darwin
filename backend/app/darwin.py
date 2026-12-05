@@ -9,8 +9,8 @@ when every check passes. Among eligible plans the declared policy (PRD §1) rank
    stated *goal* tag (``retrieve_seal``, ``escape``) that the plan claims and that was verified;
 2. ``preference_match``: one per applicable stated *preference* tag (``no_harm``) that the plan
    claims and that was verified;
-3. lower ``preparation_units`` (``PREPARATION_UNITS``: prepared reuse 0, bell 1, bridge 2; a
-   deterministic complexity estimate for the trusted scene template, not measured time);
+3. lower ``preparation_units`` (``PREPARATION_UNITS``: prepared reuse 0, bell 1, bridge 2; a workload heuristic,
+   not measured time);
 4. original candidate order.
 
 "Applicable" stated intents are the non-superseded ones in the SelectionContext. With no unfinished
@@ -36,9 +36,8 @@ Check codes (stable):
   every location target is reachable by path and every interaction target is within reach.
 * ``PATCH_ALLOWED``: only reserved regions (with their socket's bridge) are activated, only gate
   barriers change, and nothing removes support under, closes a barrier on, or cuts off the player.
-* ``SCENE_SPEC_FIT``: at most one new entity, rendered by a supported trusted template/version
-  (bridge/bell, template_version 1) and pending until activation; bridges fit the reserved socket
-  (span, width, anchors, regions); bells stand on free ground within template bounds.
+* ``SCENE_SPEC_FIT``: at most one new generated scene (bridge/bell), pending until activation;
+  bridges fit the reserved socket (span, width, anchors, regions); bells stand on free ground.
 * ``INTENT_CLAIMS_VERIFIED``: each claimed intent tag holds for the plan's actual content.
 * ``DISTINCT_MECHANISM`` (validate_all only): a later candidate repeating an earlier candidate's
   mechanic tag set is not a real alternative and fails; the earlier one passes.
@@ -54,7 +53,7 @@ from typing import get_args
 
 from app import navigation as nav_lib
 from app.contracts import (
-    CandidatePlan, CandidateValidation, Entity, Interaction, IntentTag, MechanicTag, Navigation,
+    SceneLimits, CandidatePlan, CandidateValidation, Entity, Interaction, IntentTag, MechanicTag, Navigation,
     NavigationPatch, Objective, SelectionRanking, SelectionResult, ValidationCheck,
 )
 from app.scenario import SCENARIO, SEAL_ID, BridgeSocket
@@ -67,7 +66,7 @@ SUPPORTED_MECHANICS: frozenset[str] = frozenset(get_args(MechanicTag))
 GOAL_INTENTS: frozenset[str] = frozenset({'retrieve_seal', 'escape'})
 PREFERENCE_INTENTS: frozenset[str] = frozenset({'no_harm'})
 GENERATED_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
-SUPPORTED_TEMPLATE_VERSIONS: dict[str, tuple[int, ...]] = {'bridge': (1,), 'bell': (1,)}
+SUPPORTED_TEMPLATE_VERSIONS = {'bridge': (1,), 'bell': (1,)}
 MAX_NEW_ENTITIES = 1
 MAX_CANDIDATES = 2
 # Placement tolerances and template bounds are proposed defaults, not measured limits.
@@ -118,10 +117,12 @@ class SelectionContext:
     completed_objective_ids: frozenset[str]
     stated_intents: tuple[StatedIntent, ...]
     supported_mechanics: frozenset[MechanicTag]
+    scene_limits: SceneLimits | None = None
 
 
 def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = (),
-                 supported_mechanics: Iterable[str] = SUPPORTED_MECHANICS) -> SelectionContext:
+                 supported_mechanics: Iterable[str] = SUPPORTED_MECHANICS,
+                 scene_limits: SceneLimits | None = None) -> SelectionContext:
     """Convenience: derive the unfinished objective and completed IDs from the state."""
     completed = frozenset(state.completed_objective_ids)
     objective = state.active_objective
@@ -130,7 +131,7 @@ def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = 
     return SelectionContext(
         unfinished_objective=objective.model_copy(deep=True) if objective else None,
         completed_objective_ids=completed, stated_intents=tuple(stated_intents),
-        supported_mechanics=frozenset(supported_mechanics),
+        supported_mechanics=frozenset(supported_mechanics), scene_limits=scene_limits,
     )
 
 
@@ -591,7 +592,7 @@ def _check_consistent(a: _Analysis) -> ValidationCheck:
         if bridges and activates:
             backing.append(f'{bridges[0].entity_id} activates {", ".join(c.navigation_patch.activate_region_ids)}')
     elif bridges or activates or (c.scene_spec is not None and c.scene_spec.template == 'bridge'):
-        problems.append('the plan adds or activates a bridge crossing but bridge_crossing is not declared')
+        problems.append('the plan prepares or activates a bridge crossing but bridge_crossing is not declared')
 
     gate_updates = [u for u in c.navigation_patch.barrier_updates
                     if any(b.barrier_id == u.barrier_id and b.kind == 'gate' for b in state.navigation.barriers)]
@@ -765,8 +766,6 @@ def _rect_overlaps(ax: tuple[float, float], az: tuple[float, float], bx: Sequenc
 
 
 def bridge_fit_problems(entity: Entity, c: CandidatePlan) -> list[str]:
-    """Why a bridge entity + scene_spec does not fit its authored socket (empty = fits). Candidate-only:
-    shared with scenes.prepare_scene, which revalidates the selected candidate independently."""
     spec = c.scene_spec
     problems: list[str] = []
     socket = _socket_for_entity(entity.entity_id)
@@ -806,7 +805,9 @@ def _bell_fit(entity: Entity, c: CandidatePlan, state: WorldState) -> list[str]:
     spec = c.scene_spec
     nav = state.navigation
     w, h, d = spec.dimensions_m
-    problems: list[str] = bell_dimension_problems(spec.dimensions_m)
+    problems = bell_dimension_problems(spec.dimensions_m)
+    if _socket_for_entity(entity.entity_id) is not None:
+        problems.append(f'{entity.entity_id} is a reserved bridge socket')
     x, y, z = entity.position
     region = nav_lib.region_at(x, z, nav)
     if region is None or region.requires_bridge:
@@ -1026,7 +1027,7 @@ def _reason(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValid
     if _goal_applicable(ctx) is None and not _applicable_tags(ctx):
         parts.append('No unfinished objective or stated intent applies, so goal and preference scores are neutral (0).')
     parts.append('Scores (goal/preference/preparation units): ' + '; '.join(_triple(r) for r in ranking) + '.')
-    parts.append('Preparation units are a deterministic complexity estimate (prepared 0, bell 1, bridge 2), not measured time.')
+    parts.append('Preparation units are an estimated preparation complexity (prepared 0, bell 1, bridge 2), not measured time.')
     return _clip(' '.join(parts))
 
 

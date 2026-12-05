@@ -1,8 +1,8 @@
-"""Shared fixtures for API tests: temp SQLite DB, FakeClock, deterministic IDs, no real Director.
+"""Shared fixtures for API tests: disposable local Postgres, FakeClock, deterministic IDs, no real Director .
 
 Apps are built with `autorun=False`: engine work (Director calls) waits until a test calls
-`api.drain()`, so event order is deterministic and tests never sleep. Contract v3 has no builder:
-a test plays the browser by posting scene readiness (`Api.scene_result`)."""
+`api.drain()`, so event order is deterministic and tests never sleep."""
+import os
 import itertools
 from dataclasses import dataclass, field
 
@@ -26,8 +26,18 @@ def build_app(settings: Settings, clock: FakeClock, director=None):
 
 
 @pytest.fixture
-def settings(tmp_path) -> Settings:
-    return Settings(db_path=tmp_path / 'runtime' / 'darwin.sqlite3', demo_tools_enabled=False, sse_heartbeat_s=0.05)
+def test_database():
+    url = os.environ.get('DARWIN_TEST_DB_URL')
+    if not url:
+        pytest.skip('Real Postgres integration requires loopback-only DARWIN_TEST_DB_URL.')
+    from postgres_support import isolated_database
+    with isolated_database(url) as database:
+        yield database
+
+
+@pytest.fixture
+def settings(test_database):
+    return Settings(db_url=test_database.runtime_url, demo_tools_enabled=False, sse_heartbeat_s=0.05)
 
 
 @pytest.fixture
@@ -124,20 +134,11 @@ class Api:
         return self.client.app.state.engine
 
     def drain(self) -> None:
-        """Run all deferred engine work (Director calls, late proposals) to quiescence."""
+        """Run all deferred engine work to quiescence."""
         self.run(self.engine.drain)
 
-    def scene_result(self, scene_id: str, generation_id: str, *, status: str = 'ready', command_id: str = 'cmd_ready',
-                     client_id: str = 'client_1', error_code: str | None = None):
-        """The browser's readiness callback for a prepared scene (the test plays the Three.js client)."""
-        if status == 'failed' and error_code is None:
-            error_code = 'RENDER_FAILED'
-        body = {'command_id': command_id, 'client_id': client_id, 'generation_id': generation_id, 'status': status,
-                'error_code': error_code}
-        return self.client.post(f'{self.base}/scenes/{scene_id}/client-result', json=body)
-
     def events(self, after: int = 0) -> list[dict]:
-        return [event.model_dump(mode='json') for event in self.store.events_after(self.sid, after, 10_000)]
+        return [event.model_dump(mode='json') for event in self.run(self.store.events_after, self.sid, after, 10_000)]
 
 
 @pytest.fixture

@@ -4,8 +4,7 @@ import type {
   ReplayResponse, SceneClientResult, SceneRecord, WorldSnapshot,
 } from '../../../contracts/types';
 
-/** Contract v3 (scene recipes). Older payloads are rejected, never reinterpreted. */
-export const CONTRACT_VERSION = 3;
+export const CONTRACT_VERSION = 3 satisfies WorldSnapshot['contract_version'];
 
 export class ApiError extends Error {
   readonly code: string;
@@ -21,19 +20,26 @@ const prefix = '/api/v1';
 const id = encodeURIComponent;
 
 async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${prefix}${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body), signal,
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new ApiError(response.status, data.error?.code ?? 'HTTP_ERROR', data.error?.message ?? `Request failed (${response.status}).`);
+  const encoded = body === undefined ? undefined : JSON.stringify(body);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const timeout = AbortSignal.timeout(5000);
+      const response = await fetch(`${prefix}${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: encoded, signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new ApiError(response.status, data.error?.code ?? 'HTTP_ERROR', data.error?.message ?? `Request failed (${response.status}).`);
+      if (!data || typeof data !== 'object') throw new ApiError(502, 'INVALID_RESPONSE', 'The backend returned an invalid response.');
+      if ('contract_version' in data && data.contract_version !== CONTRACT_VERSION) throw new ApiError(422, 'CONTRACT_VERSION', 'Unsupported API contract version; expected v3.');
+      return data as T;
+    } catch (error) {
+      // Retrying the exact command body preserves backend idempotency after an uncertain response.
+      if (attempt >= 2 || signal?.aborted || error instanceof ApiError && error.status < 500) throw error;
+      await new Promise(resolve => setTimeout(resolve, 200 * 2 ** attempt));
+    }
   }
-  if ('contract_version' in data && data.contract_version !== CONTRACT_VERSION) {
-    throw new ApiError(response.status, 'CONTRACT_VERSION', 'Unsupported API contract version.');
-  }
-  return data as T;
 }
 
 export const api = {
@@ -43,7 +49,7 @@ export const api = {
   command: (session: string, body: Command) => request<CommandReceipt>(`/sessions/${id(session)}/commands`, body),
   generation: (session: string, generation: string, signal?: AbortSignal) => request<GenerationRecord>(`/sessions/${id(session)}/generations/${id(generation)}`, undefined, signal),
   scene: (session: string, scene: string, signal?: AbortSignal) => request<SceneRecord>(`/sessions/${id(session)}/scenes/${id(scene)}`, undefined, signal),
-  sceneClientResult: (session: string, scene: string, body: SceneClientResult) => request<CommandReceipt>(`/sessions/${id(session)}/scenes/${id(scene)}/client-result`, body),
+  clientResult: (session: string, scene: string, body: SceneClientResult) => request<CommandReceipt>(`/sessions/${id(session)}/scenes/${id(scene)}/client-result`, body),
   intervene: (session: string, body: InterventionRequest) => request<CommandReceipt>(`/sessions/${id(session)}/interventions`, body),
   replay: (session: string, body: ReplayRequest) => request<ReplayResponse>(`/sessions/${id(session)}/replays`, body),
 };

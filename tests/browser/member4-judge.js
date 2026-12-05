@@ -1,6 +1,6 @@
 async (page) => {
   // Controlled contract-v3 UI regression, NOT a live judge/model rehearsal.
-  // Requires the monitor dev server on 5174; all test-session API/SSE traffic is stubbed.
+  // Requires the live game on 5173 and monitor on 5174; all test-session API/SSE traffic is stubbed.
   const context = await page.context().browser().newContext();
   const p = await context.newPage();
   p.setDefaultTimeout(10000);
@@ -11,6 +11,7 @@ async (page) => {
   let seed, record, generation, snapshot;
   let demoEnabled = true;
   let loseReplayResponse = true;
+  let generationUnavailable = false;
   let stage = 'setup';
   function setStatus(status) {
     generation = { ...generation, status, selection: status === 'planning' ? null : record.selection };
@@ -28,7 +29,7 @@ async (page) => {
     seed = fixture.snapshot;
     record = fixture.generations.find(g => g.generation_id === seed.generation_summaries.at(-1).generation_id);
     generation = { ...record, status: 'active' };
-    snapshot = { ...seed, active_generation_id: record.generation_id };
+    snapshot = { ...seed, scene_summaries: [], active_generation_id: record.generation_id }; // Judge UI only; no scene preparation in this controlled test.
     await p.addInitScript(() => {
       window.EventSource = class {
         constructor() { setTimeout(() => this.onopen?.({}), 10); }
@@ -47,20 +48,26 @@ async (page) => {
         }
         if (path.endsWith('/replays')) {
           if (loseReplayResponse) { loseReplayResponse = false; return route.abort('connectionreset'); }
-          return route.fulfill({ status: 201, json: { session_id: 'session_replay_test' } });
+          return route.fulfill({ status: 201, json: { contract_version: 3, session_id: 'session_replay_test', branch_id: 'branch_replay_test' } });
         }
         throw new Error(`Unexpected mutation: ${path}`);
       }
       if (path.endsWith('/health')) return route.fulfill({ json: {
-        contract_version: seed.contract_version, status: 'ok', renderer: 'threejs', demo_tools_enabled: demoEnabled, director_status: 'not_configured',
+        contract_version: 3, status: 'ok', renderer: 'threejs', director_status: 'not_configured', demo_tools_enabled: demoEnabled,
       } });
       if (path.includes('/scenes/')) return route.fulfill({ json: fixture.scenes.find(scene => path.endsWith('/' + scene.recipe.scene_id)) });
-      if (path.includes('/generations/')) return route.fulfill({ json: generation });
+      if (path.includes('/generations/')) {
+        if (generationUnavailable && path.endsWith('/' + generation.generation_id)) {
+          return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Generation temporarily unavailable.' } } });
+        }
+        const requested = fixture.generations.find(item => path.endsWith('/' + item.generation_id));
+        return route.fulfill({ json: requested?.generation_id === generation.generation_id ? generation : requested });
+      }
       return route.fulfill({ json: snapshot });
     });
     async function open() {
-      await p.goto('http://127.0.0.1:5174/?session=session_mock');
-      await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+      await p.goto('http://127.0.0.1:5173/?session=session_mock');
+      await p.locator('.header-actions .pill').filter({ hasText: /^connected$/ }).waitFor();
       const details = p.locator('details').filter({ has: p.locator('summary', { hasText: /^Judge controls$/ }) });
       if (!await details.evaluate(node => node.open)) await details.locator('summary').click();
       return details;
@@ -68,8 +75,6 @@ async (page) => {
     stage = 'active replay';
     let controls = await open();
     const replay = controls.getByRole('button', { name: 'Create pre-selection replay' });
-    await replay.click();
-    await controls.getByRole('status').filter({ hasText: /fetch/i }).waitFor();
     await replay.click();
     const link = controls.getByRole('link', { name: 'Open labelled replay' });
     await link.waitFor();
@@ -93,14 +98,28 @@ async (page) => {
     await controls.getByRole('button', { name: 'Create pre-selection replay' }).waitFor();
     check(!(await controls.innerText()).includes('World revision changed'), 'An active-encounter refusal is not a stale revision');
 
+    stage = 'generation read recovers at the same cursor';
+    generationUnavailable = true;
+    controls = await open();
+    await p.getByRole('alert').filter({ hasText: 'Generation temporarily unavailable.' }).waitFor();
+    check(await controls.getByRole('button').isDisabled(), 'Judge controls require a loaded generation');
+    const cursorBeforeRecovery = snapshot.last_event_id;
+    generationUnavailable = false;
+    await p.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await p.locator('.header-actions .pill').filter({ hasText: /^offline$/ }).waitFor();
+    await p.locator('.header-actions .pill').filter({ hasText: /^connected$/ }).waitFor();
+    const recoveredReplay = controls.getByRole('button', { name: 'Create pre-selection replay' });
+    await recoveredReplay.waitFor();
+    check(await recoveredReplay.isEnabled() && snapshot.last_event_id === cursorBeforeRecovery, 'Reconnect must restore judge actions at the same cursor');
+
     stage = 'backend gate';
     demoEnabled = false;
     controls = await open();
     check(await controls.getByRole('button').isDisabled() && await controls.getByLabel('Dragon can hear').isDisabled(), 'Backend gate must disable judge inputs');
     check(mutations.length === 3, 'Reloads or disabled controls issued extra mutations');
     check(errors.length === 0, errors.join('; '));
-    return { scope: 'Controlled contract-v3 UI regression', active_replay: true, retry_idempotency: true,
-      planning_disabled: true, activation_race: true, backend_gate: true, page_errors: errors };
+    return { scope: 'Controlled contract-v3 game judge UI regression', active_replay: true, retry_idempotency: true,
+      planning_disabled: true, activation_race: true, unchanged_cursor_recovery: true, backend_gate: true, page_errors: errors };
   } catch (error) {
     throw new Error(`${stage}: ${error.message}`);
   } finally {

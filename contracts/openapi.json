@@ -228,7 +228,7 @@
             "items": {
               "$ref": "#/components/schemas/Entity"
             },
-            "maxItems": 4,
+            "maxItems": 1,
             "title": "Entities",
             "type": "array"
           },
@@ -2307,7 +2307,6 @@
       },
       "SceneClientResult": {
         "additionalProperties": false,
-        "description": "Browser readiness for one prepared scene. `ready` is rendering evidence only: activation still\nrequires the server's identity and legality recheck. Idempotent by command_id.",
         "properties": {
           "client_id": {
             "maxLength": 100,
@@ -2328,9 +2327,10 @@
               {
                 "enum": [
                   "UNSUPPORTED_TEMPLATE",
+                  "UNSUPPORTED_VERSION",
                   "UNSUPPORTED_TEMPLATE_VERSION",
-                  "INVALID_RECIPE",
                   "BUDGET_EXCEEDED",
+                  "INVALID_RECIPE",
                   "WEBGL_UNAVAILABLE",
                   "WEBGL_CONTEXT_LOST",
                   "RENDER_FAILED"
@@ -2371,7 +2371,6 @@
       },
       "SceneRecipe": {
         "additionalProperties": false,
-        "description": "Immutable, server-generated recipe for one selected candidate's new content. Every value is\ncopied from a validated candidate; the renderer dispatches on (spec.template, spec.template_version).",
         "properties": {
           "branch_id": {
             "maxLength": 100,
@@ -2432,14 +2431,20 @@
       },
       "SceneRecord": {
         "additionalProperties": false,
-        "description": "A stored recipe and its mutable preparation status. The recipe never changes once stored.",
         "properties": {
           "error_code": {
             "anyOf": [
               {
-                "maxLength": 100,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9_-]+$",
+                "enum": [
+                  "UNSUPPORTED_TEMPLATE",
+                  "UNSUPPORTED_VERSION",
+                  "UNSUPPORTED_TEMPLATE_VERSION",
+                  "BUDGET_EXCEEDED",
+                  "INVALID_RECIPE",
+                  "WEBGL_UNAVAILABLE",
+                  "WEBGL_CONTEXT_LOST",
+                  "RENDER_FAILED"
+                ],
                 "type": "string"
               },
               {
@@ -2472,7 +2477,6 @@
       },
       "SceneSpec": {
         "additionalProperties": false,
-        "description": "Bounded input for one trusted, versioned Three.js template (metres, Y-up, bridge span along X,\nunit scale). Position, yaw and entity ID come from the candidate's validated entity; materials\ncome from the authored palette. No URLs, colours, code or mesh data are accepted.",
         "properties": {
           "detail": {
             "enum": [
@@ -2521,8 +2525,8 @@
         },
         "required": [
           "template",
-          "template_version",
           "dimensions_m",
+          "template_version",
           "detail"
         ],
         "title": "SceneSpec",
@@ -3055,7 +3059,7 @@
     }
   },
   "info": {
-    "description": "Authoritative Darwin Engine backend (contract v3): durable sessions, deterministic commands, Three.js scene recipes and SSE.",
+    "description": "Authoritative Darwin Engine backend (contract v3): durable sessions, deterministic commands and SSE.",
     "title": "Darwin Engine API",
     "version": "3.0.0"
   },
@@ -3858,7 +3862,6 @@
     },
     "/api/v1/sessions/{session_id}/scenes/{scene_id}": {
       "get": {
-        "description": "The immutable scene recipe and its preparation status (awaiting_client/active/failed/superseded).",
         "operationId": "scene_api_v1_sessions__session_id__scenes__scene_id__get",
         "parameters": [
           {
@@ -3957,8 +3960,7 @@
     },
     "/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result": {
       "post": {
-        "description": "Browser readiness for a prepared scene. Necessary but not sufficient: `ready` activates only\nafter the backend rechecks identity and legality against the latest state. Idempotent by command_id.",
-        "operationId": "scene_client_result_api_v1_sessions__session_id__scenes__scene_id__client_result_post",
+        "operationId": "client_result_api_v1_sessions__session_id__scenes__scene_id__client_result_post",
         "parameters": [
           {
             "in": "path",
@@ -4061,7 +4063,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Scene Client Result"
+        "summary": "Client Result"
       }
     }
   }
