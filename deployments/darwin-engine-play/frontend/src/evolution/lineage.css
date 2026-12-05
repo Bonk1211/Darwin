@@ -1,0 +1,39 @@
+.lineage { --paper: #151e19; --wire: #738579; --green: #b1da98; margin-bottom: 16px; border: 1px solid #35483c; border-radius: 8px; overflow: hidden; background: var(--paper); }
+.lineage header, .lineage footer { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.lineage header { justify-content: space-between; flex-wrap: wrap; border-bottom: 1px solid #304035; }
+.lineage h2 { margin: 0; font-size: 17px; }
+.lineage-actions { display: flex; gap: 8px; }
+.lineage header button { padding: 8px 12px; font-size: 12px; }
+.lineage-viewport { overflow: auto; }
+.lineage-viewport:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.lineage-plot { position: relative; }
+.lineage-wires { position: absolute; inset: 0; pointer-events: none; }
+.lineage-wires path { fill: none; stroke: var(--wire); stroke-width: 1.5; }
+.lineage-wires .proposal-wire { stroke-dasharray: 3 4; }
+.lineage .lineage-item { position: absolute; width: 225px; height: 84px; display: block; text-align: left; background: transparent; color: #e0eae1; border: 1px solid transparent; border-radius: 8px; padding: 0; }
+.lineage button.lineage-item:is(:hover, :focus-visible, [aria-pressed="true"]) { --paper: #223226; background: var(--paper); border-color: #485e4d; }
+.lineage-label, .lineage-caption { position: absolute; left: 28px; background: var(--paper); max-width: calc(100% - 32px); }
+.lineage-label { bottom: 29px; }
+.lineage-label small { display: block; font-family: inherit; font-size: 12px; line-height: 1.4; color: #9bb7a3; }
+.lineage-label strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 18px; }
+.lineage-viewport:not(.lineage-list) .lineage-id { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.lineage-caption { top: 64px; color: #b4c6b9; font-size: 12px; line-height: 1.4; }
+.lineage-mark { position: absolute; left: 4px; top: 50px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #abb9ad; background: var(--paper); }
+.mark-origin { border-radius: 2px; transform: rotate(45deg) scale(.78); }
+.mark-generation { background: #afc6b3; border-color: #afc6b3; }
+.lineage-item[aria-pressed="true"] .mark-generation { outline: 1px solid var(--green); outline-offset: 3px; }
+.mark-chosen { background: var(--green); border-color: var(--green); }
+.mark-pending { border-style: dotted; border-color: #e6ca87; }
+.mark-blocked { border-color: #e8a498; background: linear-gradient(135deg, transparent 42%, #e8a498 43% 56%, transparent 57%), var(--paper); }
+.lineage footer { border-top: 1px solid #304035; color: #aec1b3; font-size: 12px; gap: 20px; }
+.lineage footer span { display: inline-flex; align-items: center; gap: 8px; }
+.lineage footer i { width: 19px; border-top: 2px solid var(--wire); }
+.lineage footer .dashed { border-top-style: dashed; }
+.lineage-list .lineage-plot { width: auto !important; height: auto !important; padding: 12px; }
+.lineage-list .lineage-item { position: relative; left: auto !important; top: auto !important; margin-left: min(calc(var(--depth) * 12px), 48px); width: calc(100% - min(calc(var(--depth) * 12px), 48px)); height: auto; min-height: 80px; padding: 12px 12px 12px 32px; }
+.lineage-list .lineage-label, .lineage-list .lineage-caption { position: static; display: block; max-width: none; background: transparent; }
+.lineage-list .lineage-label strong { display: block; overflow: visible; }
+.lineage-list .lineage-caption { margin-top: 4px; }
+.lineage-list .lineage-mark { top: 36px; }
+.lineage-list .lineage-item + .lineage-item { margin-top: 4px; }
+.candidate[data-candidate-id]:focus { outline: 2px solid #bada9f; outline-offset: 2px; }

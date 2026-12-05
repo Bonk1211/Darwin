@@ -14,3 +14,11 @@ __pycache__/
 /.playwright-mcp/
 
 /.superpowers/
+
+# Local browser captures and independently managed Sites checkouts
+/.playwright-cli/
+/output/playwright/
+/sites/
+# Published static pitch is source, not a generated app build
+!Darwin_Pitch/site/dist/
+!Darwin_Pitch/site/dist/**

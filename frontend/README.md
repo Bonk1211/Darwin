@@ -48,6 +48,8 @@ During generation, decorative bricks orbit near the player while planning is pen
 
 ## Generation history and judge controls
 
+The evolution tree restores all persisted generation proposals, including completed, failed and superseded scenarios. Solid paths continue through the selected proposal; dashed paths preserve alternatives and rejected proposals. Click any proposal to inspect its recorded evidence. Agent context includes compact summaries of the latest 20 decisions on the current branch, distinguishing selection from committed objective completion; the full visual history remains in Postgres.
+
 The read-only monitor can follow the latest generation or pin one per session. It shows recorded route decisions, proposals, persisted scene records, outcome references and gaps in retained event history. Scene details are loaded through the scene endpoint, including a generation’s referenced scene when it is absent from the bounded snapshot summaries. Failed scene reasons come from persisted records; failed/rejected generation reasons come from linked retained events. Missing data is explicit. Prepared-world reuse is shown only when the selected candidate has `scene_spec: null`.
 
 The live game's **Judge controls** require a connected backend with `demo_tools_enabled`. A judge can select a generation. Selected pending work allows direct intervention. Active, completed and historical encounters can open a separate replay backed by the pre-selection snapshot. On conflict, the runtime refreshes the world and reloads the inspected and latest generation records as the event cursor advances.

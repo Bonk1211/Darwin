@@ -94,11 +94,7 @@ try{
  await monitor.goto(monitorURL+'/?session='+session);
  await monitor.getByRole('tab',{name:'Overview',exact:true}).click();
  await monitor.locator('#generation-select').selectOption(scene.generation_id);
- if(expectedMode==='team'){
-  await monitor.getByRole('heading',{name:'Agent team contributions'}).waitFor();
-  for(const role of ['router','director','builder','narrative'])await until(async()=>await monitor.locator('[data-agent-role="'+role+'"]').count(),role+' contribution');
-  await monitor.getByRole('heading',{name:'Agent team contributions'}).scrollIntoViewIfNeeded();
- }
+ assert.equal(await monitor.getByRole('heading',{name:'Agent team contributions'}).count(),0,'Overview omits agent contributions');
  await monitor.screenshot({path:evidence+'.dashboard.png',fullPage:true});
  await monitor.setViewportSize({width:390,height:844});
  assert.ok(await monitor.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'narrow dashboard has no horizontal overflow');
@@ -110,4 +106,4 @@ try{
  result.status='passed';result.position=final.player.position;result.monitor_posts=monitorPosts;
  console.log('PASS',JSON.stringify({session,generation:result.generation,position:result.position}));
 }catch(e){result.error=e.message;console.error(e.message);if(session){result.last_snapshot=await snap().catch(()=>null);}process.exitCode=1;}
-finally{result.events=await page.evaluate(()=>window.__darwinEvents??[]).catch(()=>[]);result.ended_at=new Date().toISOString();result.readiness=requests.filter(r=>r.url.endsWith('/client-result'));await writeFile(evidence,JSON.stringify(result,null,2));await browser.close();}
+finally{result.events=await page.evaluate(()=>window.__darwinEvents??[]).catch(()=>[]);result.ended_at=new Date().toISOString();result.readiness=requests.filter(r=>r.url.endsWith('/client-result'));result.commands=requests.filter(r=>r.url.endsWith('/commands'));await writeFile(evidence,JSON.stringify(result,null,2));await browser.close();}

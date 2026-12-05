@@ -1,0 +1,4287 @@
+[
+  {
+    "label": "MOCK",
+    "snapshot": {
+      "contract_version": 3,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "scenario_id": "ruin_v1",
+      "revision": 5,
+      "movement_seq": 4,
+      "last_input_seq": 4,
+      "last_event_id": 27,
+      "simulated_at": "2026-12-05T10:00:40Z",
+      "active_generation_id": null,
+      "player": {
+        "entity_id": "player_1",
+        "position": [
+          11.5,
+          2,
+          12.5
+        ],
+        "cell": [
+          11,
+          12
+        ],
+        "region_id": "seal_terrace",
+        "inventory": [
+          "seal_1"
+        ]
+      },
+      "entities": [
+        {
+          "entity_id": "dragon_1",
+          "template": "dragon",
+          "position": [
+            9,
+            2,
+            11
+          ],
+          "yaw": 3.141592653589793,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "inspect_dragon_1",
+              "entity_id": "dragon_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "bell_1",
+          "template": "bell",
+          "position": [
+            7.5,
+            0,
+            4.5
+          ],
+          "yaw": 0,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "ring_bell_1",
+              "entity_id": "bell_1",
+              "type": "ring",
+              "parameters": {
+                "target_entity_id": "dragon_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_bell_1",
+              "entity_id": "bell_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "gate_1",
+          "template": "gate",
+          "position": [
+            1.5,
+            0,
+            5.5
+          ],
+          "yaw": 0,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "toggle_gate_1",
+              "entity_id": "gate_1",
+              "type": "toggle",
+              "parameters": {
+                "target_entity_id": "gate_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_gate_1",
+              "entity_id": "gate_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "seal_1",
+          "template": "seal",
+          "position": [
+            10.5,
+            2,
+            12.5
+          ],
+          "yaw": 0,
+          "status": "carried",
+          "interactions": [
+            {
+              "interaction_id": "pickup_seal_1",
+              "entity_id": "seal_1",
+              "type": "pickup",
+              "parameters": {
+                "item_id": "seal_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_seal_1",
+              "entity_id": "seal_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        }
+      ],
+      "facts": {
+        "dragon.alive": true,
+        "dragon.can_hear": true,
+        "dragon.distracted": false,
+        "dragon.alert": false,
+        "gate.open": true,
+        "seal.owner": "player_1",
+        "route.side_entered": true,
+        "bridge.active": false,
+        "player.region": "seal_terrace"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev_gate_opened",
+          "source_event_id": 6,
+          "kind": "observed",
+          "text": "player_1 opened gate_1 from the courtyard.",
+          "predicates": [
+            {
+              "type": "interaction_activated",
+              "parameters": {
+                "interaction_id": "toggle_gate_1"
+              }
+            }
+          ],
+          "superseded": false
+        },
+        {
+          "evidence_id": "ev_side_route",
+          "source_event_id": 9,
+          "kind": "observed",
+          "text": "player_1 entered the side ramp through the open gate.",
+          "predicates": [],
+          "superseded": false
+        },
+        {
+          "evidence_id": "ev_seal_collected",
+          "source_event_id": 17,
+          "kind": "observed",
+          "text": "player_1 collected seal_1 while dragon_1 was alive and undistracted.",
+          "predicates": [
+            {
+              "type": "owns_item",
+              "parameters": {
+                "owner_id": "player_1",
+                "item_id": "seal_1"
+              }
+            }
+          ],
+          "superseded": false
+        }
+      ],
+      "active_objective": null,
+      "generation_summaries": [
+        {
+          "generation_id": "gen_initial",
+          "parent_generation_id": null,
+          "status": "superseded",
+          "selected_candidate_id": "cand_bell"
+        },
+        {
+          "generation_id": "gen_continuation",
+          "parent_generation_id": "gen_initial",
+          "status": "awaiting_client",
+          "selected_candidate_id": "cand_far_bridge"
+        }
+      ],
+      "navigation": {
+        "regions": [
+          {
+            "region_id": "courtyard",
+            "x": [
+              0,
+              9
+            ],
+            "z": [
+              0,
+              6
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "main_stairs",
+            "x": [
+              5,
+              8
+            ],
+            "z": [
+              6,
+              10
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0.5,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "side_ramp",
+            "x": [
+              0,
+              3
+            ],
+            "z": [
+              6,
+              10
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0.5,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "side_landing",
+            "x": [
+              0,
+              4
+            ],
+            "z": [
+              10,
+              13
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "seal_terrace",
+            "x": [
+              4,
+              13
+            ],
+            "z": [
+              10,
+              15
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "bridge_deck",
+            "x": [
+              13,
+              16
+            ],
+            "z": [
+              11,
+              14
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": true,
+            "active": false
+          },
+          {
+            "region_id": "far_landing",
+            "x": [
+              16,
+              20
+            ],
+            "z": [
+              10,
+              15
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": true,
+            "active": false
+          }
+        ],
+        "solid_footprints": [
+          {
+            "footprint_id": "bell_base",
+            "entity_id": "bell_1",
+            "x": [
+              7,
+              8
+            ],
+            "z": [
+              4,
+              5
+            ]
+          },
+          {
+            "footprint_id": "seal_plinth",
+            "entity_id": "seal_1",
+            "x": [
+              10,
+              11
+            ],
+            "z": [
+              12,
+              13
+            ]
+          },
+          {
+            "footprint_id": "dragon_body",
+            "entity_id": "dragon_1",
+            "x": [
+              8,
+              10
+            ],
+            "z": [
+              10,
+              12
+            ]
+          }
+        ],
+        "barriers": [
+          {
+            "barrier_id": "gate_edge",
+            "kind": "gate",
+            "entity_id": "gate_1",
+            "segment": [
+              [
+                0,
+                6
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "open": true
+          },
+          {
+            "barrier_id": "guard_edge",
+            "kind": "guard",
+            "entity_id": "dragon_1",
+            "segment": [
+              [
+                5,
+                10
+              ],
+              [
+                8,
+                10
+              ]
+            ],
+            "open": false
+          }
+        ]
+      },
+      "movement": null,
+      "scene_summaries": [
+        {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "status": "awaiting_client"
+        }
+      ]
+    },
+    "generations": [
+      {
+        "contract_version": 3,
+        "generation_id": "gen_initial",
+        "parent_generation_id": null,
+        "branch_id": "branch_mock",
+        "trigger": {
+          "kind": "session_start",
+          "milestone_ids": [],
+          "source_event_ids": []
+        },
+        "source_revision": 0,
+        "pre_selection_revision": 0,
+        "source_event_ids": [],
+        "inherited_facts": {
+          "dragon.alive": true,
+          "dragon.can_hear": true,
+          "dragon.distracted": false,
+          "dragon.alert": false,
+          "gate.open": false,
+          "seal.owner": "seal_plinth",
+          "route.side_entered": false,
+          "bridge.active": false,
+          "player.region": "courtyard"
+        },
+        "evidence_ids": [],
+        "candidates": [
+          {
+            "candidate_id": "cand_bell",
+            "title": "Ring the bell to lure the dragon off the stairs",
+            "source_revision": 0,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "retrieve_seal",
+              "description": "Retrieve the royal seal",
+              "all_of": [
+                {
+                  "type": "owns_item",
+                  "parameters": {
+                    "owner_id": "player_1",
+                    "item_id": "seal_1"
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "sound_distraction",
+              "item_retrieval"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.can_hear",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "dragon.distracted",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "seal_plinth"
+              }
+            ],
+            "entities": [],
+            "interactions": [
+              {
+                "interaction_id": "ring_bell_1",
+                "entity_id": "bell_1",
+                "type": "ring",
+                "parameters": {
+                  "target_entity_id": "dragon_1"
+                }
+              },
+              {
+                "interaction_id": "pickup_seal_1",
+                "entity_id": "seal_1",
+                "type": "pickup",
+                "parameters": {
+                  "item_id": "seal_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [],
+              "barrier_updates": []
+            },
+            "scene_spec": null,
+            "dialogue": [],
+            "intent_matches": [
+              "retrieve_seal",
+              "no_harm"
+            ]
+          },
+          {
+            "candidate_id": "cand_bridge_seal",
+            "title": "Span the eastern gap to approach the seal",
+            "source_revision": 0,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "retrieve_seal",
+              "description": "Retrieve the royal seal",
+              "all_of": [
+                {
+                  "type": "owns_item",
+                  "parameters": {
+                    "owner_id": "player_1",
+                    "item_id": "seal_1"
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "bridge_crossing",
+              "item_retrieval"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "seal_plinth"
+              },
+              {
+                "fact_key": "bridge.active",
+                "op": "eq",
+                "value": false
+              }
+            ],
+            "entities": [
+              {
+                "entity_id": "bridge_1",
+                "template": "bridge",
+                "position": [
+                  14.5,
+                  2,
+                  12.5
+                ],
+                "yaw": 0,
+                "status": "pending",
+                "interactions": []
+              }
+            ],
+            "interactions": [
+              {
+                "interaction_id": "pickup_seal_1",
+                "entity_id": "seal_1",
+                "type": "pickup",
+                "parameters": {
+                  "item_id": "seal_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [
+                "bridge_deck",
+                "far_landing"
+              ],
+              "barrier_updates": []
+            },
+            "scene_spec": {
+              "template": "bridge",
+              "template_version": 1,
+              "dimensions_m": [
+                3,
+                0.4,
+                3
+              ],
+              "detail": "railings"
+            },
+            "dialogue": [],
+            "intent_matches": [
+              "retrieve_seal",
+              "no_harm"
+            ]
+          }
+        ],
+        "validation": [
+          {
+            "candidate_id": "cand_bell",
+            "eligible": true,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 is alive, can hear and is not distracted; seal_1 is on its plinth."
+              },
+              {
+                "code": "PLAN_ADDS_ROUTE",
+                "passed": true,
+                "detail": "Ringing bell_1 opens guard_edge, so the main stairs reach the seal terrace."
+              },
+              {
+                "code": "PREPARED_REUSE",
+                "passed": true,
+                "detail": "Uses prepared bell_1; no build is required."
+              }
+            ]
+          },
+          {
+            "candidate_id": "cand_bridge_seal",
+            "eligible": false,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 is alive; seal_1 is on its plinth; bridge_1 is inactive."
+              },
+              {
+                "code": "PLAN_ADDS_ROUTE",
+                "passed": false,
+                "detail": "Socket bridge_1 joins seal_terrace to far_landing only; it adds no approach to seal_1."
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "selected_candidate_id": "cand_bell",
+          "ranking": [
+            {
+              "candidate_id": "cand_bell",
+              "goal_match": 1,
+              "preference_match": 0,
+              "preparation_units": 0
+            }
+          ],
+          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 build units)."
+        },
+        "status": "superseded",
+        "superseded_reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete.",
+        "outcome_event_ids": [
+          3,
+          4,
+          23
+        ],
+        "scene_id": null
+      },
+      {
+        "contract_version": 3,
+        "generation_id": "gen_continuation",
+        "parent_generation_id": "gen_initial",
+        "branch_id": "branch_mock",
+        "trigger": {
+          "kind": "milestone",
+          "milestone_ids": [
+            "ms_gate_opened",
+            "ms_route_side_entered",
+            "ms_seal_collected",
+            "ms_objective_retrieve_seal"
+          ],
+          "source_event_ids": [
+            7,
+            10,
+            20,
+            21
+          ]
+        },
+        "source_revision": 5,
+        "pre_selection_revision": 5,
+        "source_event_ids": [
+          6,
+          9,
+          17,
+          18
+        ],
+        "inherited_facts": {
+          "dragon.alive": true,
+          "dragon.can_hear": true,
+          "dragon.distracted": false,
+          "dragon.alert": false,
+          "gate.open": true,
+          "seal.owner": "player_1",
+          "route.side_entered": true,
+          "bridge.active": false,
+          "player.region": "seal_terrace"
+        },
+        "evidence_ids": [
+          "ev_gate_opened",
+          "ev_side_route",
+          "ev_seal_collected"
+        ],
+        "candidates": [
+          {
+            "candidate_id": "cand_far_bridge",
+            "title": "Bridge the gap to the far landing",
+            "source_revision": 5,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "reach_far_landing",
+              "description": "Reach the far landing",
+              "all_of": [
+                {
+                  "type": "at_cell",
+                  "parameters": {
+                    "entity_id": "player_1",
+                    "cell": [
+                      18,
+                      12
+                    ]
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "bridge_crossing"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "player_1"
+              },
+              {
+                "fact_key": "bridge.active",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              }
+            ],
+            "entities": [
+              {
+                "entity_id": "bridge_1",
+                "template": "bridge",
+                "position": [
+                  14.5,
+                  2,
+                  12.5
+                ],
+                "yaw": 0,
+                "status": "pending",
+                "interactions": []
+              }
+            ],
+            "interactions": [],
+            "navigation_patch": {
+              "activate_region_ids": [
+                "bridge_deck",
+                "far_landing"
+              ],
+              "barrier_updates": []
+            },
+            "scene_spec": {
+              "template": "bridge",
+              "template_version": 1,
+              "dimensions_m": [
+                3,
+                0.4,
+                3
+              ],
+              "detail": "railings"
+            },
+            "dialogue": [],
+            "intent_matches": [
+              "no_harm"
+            ]
+          },
+          {
+            "candidate_id": "cand_bell_descent",
+            "title": "Ring the bell and carry the seal down the main stairs",
+            "source_revision": 5,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "return_to_courtyard",
+              "description": "Carry the seal back to the courtyard",
+              "all_of": [
+                {
+                  "type": "at_cell",
+                  "parameters": {
+                    "entity_id": "player_1",
+                    "cell": [
+                      4,
+                      2
+                    ]
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "sound_distraction"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.can_hear",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "player_1"
+              }
+            ],
+            "entities": [],
+            "interactions": [
+              {
+                "interaction_id": "ring_bell_1",
+                "entity_id": "bell_1",
+                "type": "ring",
+                "parameters": {
+                  "target_entity_id": "dragon_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [],
+              "barrier_updates": []
+            },
+            "scene_spec": null,
+            "dialogue": [],
+            "intent_matches": [
+              "no_harm"
+            ]
+          }
+        ],
+        "validation": [
+          {
+            "candidate_id": "cand_far_bridge",
+            "eligible": true,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "seal_1 is owned by player_1, bridge_1 is inactive and dragon_1 is alive."
+              },
+              {
+                "code": "SOCKET_FIT",
+                "passed": true,
+                "detail": "A 3 m bridge along +X fits socket bridge_1 (entry [13,2,12.5], exit [16,2,12.5])."
+              },
+              {
+                "code": "REACHABLE_WITH_PATCH",
+                "passed": true,
+                "detail": "With bridge_deck and far_landing active, cell [18,12] is reachable from player_1."
+              },
+              {
+                "code": "NEW_OBJECTIVE",
+                "passed": true,
+                "detail": "reach_far_landing has not been completed."
+              }
+            ]
+          },
+          {
+            "candidate_id": "cand_bell_descent",
+            "eligible": false,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 can hear; seal_1 is owned by player_1."
+              },
+              {
+                "code": "OBJECTIVE_ALREADY_REACHABLE",
+                "passed": false,
+                "detail": "player_1 can already reach cell [4,2] through the open side route; the plan adds no new progress."
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "selected_candidate_id": "cand_far_bridge",
+          "ranking": [
+            {
+              "candidate_id": "cand_far_bridge",
+              "goal_match": 0,
+              "preference_match": 0,
+              "preparation_units": 2
+            }
+          ],
+          "reason": "cand_bell_descent fails a hard check (its objective is already reachable without it). cand_far_bridge is the only eligible continuation and extends play onto the reserved far landing."
+        },
+        "status": "awaiting_client",
+        "superseded_reason": null,
+        "outcome_event_ids": [
+          26,
+          27
+        ],
+        "scene_id": "scene_bridge_1"
+      }
+    ],
+    "events": [
+      {
+        "contract_version": 3,
+        "event_id": 1,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "generation.started",
+        "timestamp": "2026-12-05T10:00:01Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 2,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "candidates.proposed",
+        "timestamp": "2026-12-05T10:00:04Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 3,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "selection.completed",
+        "timestamp": "2026-12-05T10:00:05Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "selected_candidate_id": "cand_bell"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 4,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "scene.activated",
+        "timestamp": "2026-12-05T10:00:05Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial",
+          "scene_id": null
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 5,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "command.committed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "command_id": "cmd_open_gate"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 6,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "gate_opened",
+          "entity_id": "gate_1",
+          "region_id": null,
+          "detail": "player_1 opened gate_1 from the courtyard."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 7,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_gate_opened",
+          "kind": "gate_opened",
+          "source_event_ids": [
+            5,
+            6
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 8,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 1
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 9,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "route_side_entered",
+          "entity_id": "player_1",
+          "region_id": "side_ramp",
+          "detail": "player_1 crossed the open gate onto the side ramp."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 10,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_route_side_entered",
+          "kind": "route_side_entered",
+          "source_event_ids": [
+            9
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 11,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 2
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 12,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 3,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:17Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "region_entered",
+          "entity_id": "player_1",
+          "region_id": "side_landing",
+          "detail": "player_1 reached the side landing."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 13,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 3,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:17Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 3
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 14,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 4,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:18Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "region_entered",
+          "entity_id": "player_1",
+          "region_id": "seal_terrace",
+          "detail": "player_1 reached the seal terrace from the side landing."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 15,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 4,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:18Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 4
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 16,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "command.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "command_id": "cmd_take_seal"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 17,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "seal_collected",
+          "entity_id": "seal_1",
+          "region_id": null,
+          "detail": "player_1 collected seal_1; dragon_1 is alive and undistracted."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 18,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "objective_completed",
+          "entity_id": "player_1",
+          "region_id": null,
+          "detail": "Objective retrieve_seal completed."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 19,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "objective.completed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "objective_id": "retrieve_seal"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 20,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_seal_collected",
+          "kind": "seal_collected",
+          "source_event_ids": [
+            16,
+            17
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 21,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_objective_retrieve_seal",
+          "kind": "objective_completed",
+          "source_event_ids": [
+            18,
+            19
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 22,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 5
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 23,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "generation.superseded",
+        "timestamp": "2026-12-05T10:00:23Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial",
+          "reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 24,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "generation.started",
+        "timestamp": "2026-12-05T10:00:23Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 25,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "candidates.proposed",
+        "timestamp": "2026-12-05T10:00:27Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 26,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "selection.completed",
+        "timestamp": "2026-12-05T10:00:28Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "selected_candidate_id": "cand_far_bridge"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 27,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "scene.prepared",
+        "timestamp": "2026-12-05T10:00:40Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
+        "payload": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation"
+        }
+      }
+    ],
+    "phases": [
+      {
+        "phase_id": "initial_proposals",
+        "title": "Session start: two internal retrieval proposals; the prepared bell plan is selected.",
+        "event_ids": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "phase_id": "player_discovery",
+        "title": "No goal text: the player opens gate_1, takes the side route and collects seal_1 with the dragon alive and undistracted.",
+        "event_ids": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22
+        ]
+      },
+      {
+        "phase_id": "supersession",
+        "title": "The obsolete retrieval plan is superseded with a concrete reason.",
+        "event_ids": [
+          23
+        ]
+      },
+      {
+        "phase_id": "fresh_continuation",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), awaiting browser readiness.",
+        "event_ids": [
+          24,
+          25,
+          26,
+          27
+        ]
+      }
+    ],
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "awaiting_client",
+        "error_code": null
+      }
+    ]
+  },
+  {
+    "label": "MOCK",
+    "snapshot": {
+      "contract_version": 3,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "scenario_id": "ruin_v1",
+      "revision": 5,
+      "movement_seq": 4,
+      "last_input_seq": 4,
+      "last_event_id": 28,
+      "simulated_at": "2026-12-05T10:00:40Z",
+      "active_generation_id": null,
+      "player": {
+        "entity_id": "player_1",
+        "position": [
+          11.5,
+          2,
+          12.5
+        ],
+        "cell": [
+          11,
+          12
+        ],
+        "region_id": "seal_terrace",
+        "inventory": [
+          "seal_1"
+        ]
+      },
+      "entities": [
+        {
+          "entity_id": "dragon_1",
+          "template": "dragon",
+          "position": [
+            9,
+            2,
+            11
+          ],
+          "yaw": 3.141592653589793,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "inspect_dragon_1",
+              "entity_id": "dragon_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "bell_1",
+          "template": "bell",
+          "position": [
+            7.5,
+            0,
+            4.5
+          ],
+          "yaw": 0,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "ring_bell_1",
+              "entity_id": "bell_1",
+              "type": "ring",
+              "parameters": {
+                "target_entity_id": "dragon_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_bell_1",
+              "entity_id": "bell_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "gate_1",
+          "template": "gate",
+          "position": [
+            1.5,
+            0,
+            5.5
+          ],
+          "yaw": 0,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "toggle_gate_1",
+              "entity_id": "gate_1",
+              "type": "toggle",
+              "parameters": {
+                "target_entity_id": "gate_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_gate_1",
+              "entity_id": "gate_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "seal_1",
+          "template": "seal",
+          "position": [
+            10.5,
+            2,
+            12.5
+          ],
+          "yaw": 0,
+          "status": "carried",
+          "interactions": [
+            {
+              "interaction_id": "pickup_seal_1",
+              "entity_id": "seal_1",
+              "type": "pickup",
+              "parameters": {
+                "item_id": "seal_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_seal_1",
+              "entity_id": "seal_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        }
+      ],
+      "facts": {
+        "dragon.alive": true,
+        "dragon.can_hear": true,
+        "dragon.distracted": false,
+        "dragon.alert": false,
+        "gate.open": true,
+        "seal.owner": "player_1",
+        "route.side_entered": true,
+        "bridge.active": false,
+        "player.region": "seal_terrace"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev_gate_opened",
+          "source_event_id": 6,
+          "kind": "observed",
+          "text": "player_1 opened gate_1 from the courtyard.",
+          "predicates": [
+            {
+              "type": "interaction_activated",
+              "parameters": {
+                "interaction_id": "toggle_gate_1"
+              }
+            }
+          ],
+          "superseded": false
+        },
+        {
+          "evidence_id": "ev_side_route",
+          "source_event_id": 9,
+          "kind": "observed",
+          "text": "player_1 entered the side ramp through the open gate.",
+          "predicates": [],
+          "superseded": false
+        },
+        {
+          "evidence_id": "ev_seal_collected",
+          "source_event_id": 17,
+          "kind": "observed",
+          "text": "player_1 collected seal_1 while dragon_1 was alive and undistracted.",
+          "predicates": [
+            {
+              "type": "owns_item",
+              "parameters": {
+                "owner_id": "player_1",
+                "item_id": "seal_1"
+              }
+            }
+          ],
+          "superseded": false
+        }
+      ],
+      "active_objective": null,
+      "generation_summaries": [
+        {
+          "generation_id": "gen_initial",
+          "parent_generation_id": null,
+          "status": "superseded",
+          "selected_candidate_id": "cand_bell"
+        },
+        {
+          "generation_id": "gen_continuation",
+          "parent_generation_id": "gen_initial",
+          "status": "failed",
+          "selected_candidate_id": "cand_far_bridge"
+        }
+      ],
+      "navigation": {
+        "regions": [
+          {
+            "region_id": "courtyard",
+            "x": [
+              0,
+              9
+            ],
+            "z": [
+              0,
+              6
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "main_stairs",
+            "x": [
+              5,
+              8
+            ],
+            "z": [
+              6,
+              10
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0.5,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "side_ramp",
+            "x": [
+              0,
+              3
+            ],
+            "z": [
+              6,
+              10
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0.5,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "side_landing",
+            "x": [
+              0,
+              4
+            ],
+            "z": [
+              10,
+              13
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "seal_terrace",
+            "x": [
+              4,
+              13
+            ],
+            "z": [
+              10,
+              15
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "bridge_deck",
+            "x": [
+              13,
+              16
+            ],
+            "z": [
+              11,
+              14
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": true,
+            "active": false
+          },
+          {
+            "region_id": "far_landing",
+            "x": [
+              16,
+              20
+            ],
+            "z": [
+              10,
+              15
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": true,
+            "active": false
+          }
+        ],
+        "solid_footprints": [
+          {
+            "footprint_id": "bell_base",
+            "entity_id": "bell_1",
+            "x": [
+              7,
+              8
+            ],
+            "z": [
+              4,
+              5
+            ]
+          },
+          {
+            "footprint_id": "seal_plinth",
+            "entity_id": "seal_1",
+            "x": [
+              10,
+              11
+            ],
+            "z": [
+              12,
+              13
+            ]
+          },
+          {
+            "footprint_id": "dragon_body",
+            "entity_id": "dragon_1",
+            "x": [
+              8,
+              10
+            ],
+            "z": [
+              10,
+              12
+            ]
+          }
+        ],
+        "barriers": [
+          {
+            "barrier_id": "gate_edge",
+            "kind": "gate",
+            "entity_id": "gate_1",
+            "segment": [
+              [
+                0,
+                6
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "open": true
+          },
+          {
+            "barrier_id": "guard_edge",
+            "kind": "guard",
+            "entity_id": "dragon_1",
+            "segment": [
+              [
+                5,
+                10
+              ],
+              [
+                8,
+                10
+              ]
+            ],
+            "open": false
+          }
+        ]
+      },
+      "movement": null,
+      "scene_summaries": [
+        {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "status": "failed"
+        }
+      ]
+    },
+    "generations": [
+      {
+        "contract_version": 3,
+        "generation_id": "gen_initial",
+        "parent_generation_id": null,
+        "branch_id": "branch_mock",
+        "trigger": {
+          "kind": "session_start",
+          "milestone_ids": [],
+          "source_event_ids": []
+        },
+        "source_revision": 0,
+        "pre_selection_revision": 0,
+        "source_event_ids": [],
+        "inherited_facts": {
+          "dragon.alive": true,
+          "dragon.can_hear": true,
+          "dragon.distracted": false,
+          "dragon.alert": false,
+          "gate.open": false,
+          "seal.owner": "seal_plinth",
+          "route.side_entered": false,
+          "bridge.active": false,
+          "player.region": "courtyard"
+        },
+        "evidence_ids": [],
+        "candidates": [
+          {
+            "candidate_id": "cand_bell",
+            "title": "Ring the bell to lure the dragon off the stairs",
+            "source_revision": 0,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "retrieve_seal",
+              "description": "Retrieve the royal seal",
+              "all_of": [
+                {
+                  "type": "owns_item",
+                  "parameters": {
+                    "owner_id": "player_1",
+                    "item_id": "seal_1"
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "sound_distraction",
+              "item_retrieval"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.can_hear",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "dragon.distracted",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "seal_plinth"
+              }
+            ],
+            "entities": [],
+            "interactions": [
+              {
+                "interaction_id": "ring_bell_1",
+                "entity_id": "bell_1",
+                "type": "ring",
+                "parameters": {
+                  "target_entity_id": "dragon_1"
+                }
+              },
+              {
+                "interaction_id": "pickup_seal_1",
+                "entity_id": "seal_1",
+                "type": "pickup",
+                "parameters": {
+                  "item_id": "seal_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [],
+              "barrier_updates": []
+            },
+            "scene_spec": null,
+            "dialogue": [],
+            "intent_matches": [
+              "retrieve_seal",
+              "no_harm"
+            ]
+          },
+          {
+            "candidate_id": "cand_bridge_seal",
+            "title": "Span the eastern gap to approach the seal",
+            "source_revision": 0,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "retrieve_seal",
+              "description": "Retrieve the royal seal",
+              "all_of": [
+                {
+                  "type": "owns_item",
+                  "parameters": {
+                    "owner_id": "player_1",
+                    "item_id": "seal_1"
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "bridge_crossing",
+              "item_retrieval"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "seal_plinth"
+              },
+              {
+                "fact_key": "bridge.active",
+                "op": "eq",
+                "value": false
+              }
+            ],
+            "entities": [
+              {
+                "entity_id": "bridge_1",
+                "template": "bridge",
+                "position": [
+                  14.5,
+                  2,
+                  12.5
+                ],
+                "yaw": 0,
+                "status": "pending",
+                "interactions": []
+              }
+            ],
+            "interactions": [
+              {
+                "interaction_id": "pickup_seal_1",
+                "entity_id": "seal_1",
+                "type": "pickup",
+                "parameters": {
+                  "item_id": "seal_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [
+                "bridge_deck",
+                "far_landing"
+              ],
+              "barrier_updates": []
+            },
+            "scene_spec": {
+              "template": "bridge",
+              "template_version": 1,
+              "dimensions_m": [
+                3,
+                0.4,
+                3
+              ],
+              "detail": "railings"
+            },
+            "dialogue": [],
+            "intent_matches": [
+              "retrieve_seal",
+              "no_harm"
+            ]
+          }
+        ],
+        "validation": [
+          {
+            "candidate_id": "cand_bell",
+            "eligible": true,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 is alive, can hear and is not distracted; seal_1 is on its plinth."
+              },
+              {
+                "code": "PLAN_ADDS_ROUTE",
+                "passed": true,
+                "detail": "Ringing bell_1 opens guard_edge, so the main stairs reach the seal terrace."
+              },
+              {
+                "code": "PREPARED_REUSE",
+                "passed": true,
+                "detail": "Uses prepared bell_1; no build is required."
+              }
+            ]
+          },
+          {
+            "candidate_id": "cand_bridge_seal",
+            "eligible": false,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 is alive; seal_1 is on its plinth; bridge_1 is inactive."
+              },
+              {
+                "code": "PLAN_ADDS_ROUTE",
+                "passed": false,
+                "detail": "Socket bridge_1 joins seal_terrace to far_landing only; it adds no approach to seal_1."
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "selected_candidate_id": "cand_bell",
+          "ranking": [
+            {
+              "candidate_id": "cand_bell",
+              "goal_match": 1,
+              "preference_match": 0,
+              "preparation_units": 0
+            }
+          ],
+          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 build units)."
+        },
+        "status": "superseded",
+        "superseded_reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete.",
+        "outcome_event_ids": [
+          3,
+          4,
+          23
+        ],
+        "scene_id": null
+      },
+      {
+        "contract_version": 3,
+        "generation_id": "gen_continuation",
+        "parent_generation_id": "gen_initial",
+        "branch_id": "branch_mock",
+        "trigger": {
+          "kind": "milestone",
+          "milestone_ids": [
+            "ms_gate_opened",
+            "ms_route_side_entered",
+            "ms_seal_collected",
+            "ms_objective_retrieve_seal"
+          ],
+          "source_event_ids": [
+            7,
+            10,
+            20,
+            21
+          ]
+        },
+        "source_revision": 5,
+        "pre_selection_revision": 5,
+        "source_event_ids": [
+          6,
+          9,
+          17,
+          18
+        ],
+        "inherited_facts": {
+          "dragon.alive": true,
+          "dragon.can_hear": true,
+          "dragon.distracted": false,
+          "dragon.alert": false,
+          "gate.open": true,
+          "seal.owner": "player_1",
+          "route.side_entered": true,
+          "bridge.active": false,
+          "player.region": "seal_terrace"
+        },
+        "evidence_ids": [
+          "ev_gate_opened",
+          "ev_side_route",
+          "ev_seal_collected"
+        ],
+        "candidates": [
+          {
+            "candidate_id": "cand_far_bridge",
+            "title": "Bridge the gap to the far landing",
+            "source_revision": 5,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "reach_far_landing",
+              "description": "Reach the far landing",
+              "all_of": [
+                {
+                  "type": "at_cell",
+                  "parameters": {
+                    "entity_id": "player_1",
+                    "cell": [
+                      18,
+                      12
+                    ]
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "bridge_crossing"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "player_1"
+              },
+              {
+                "fact_key": "bridge.active",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              }
+            ],
+            "entities": [
+              {
+                "entity_id": "bridge_1",
+                "template": "bridge",
+                "position": [
+                  14.5,
+                  2,
+                  12.5
+                ],
+                "yaw": 0,
+                "status": "pending",
+                "interactions": []
+              }
+            ],
+            "interactions": [],
+            "navigation_patch": {
+              "activate_region_ids": [
+                "bridge_deck",
+                "far_landing"
+              ],
+              "barrier_updates": []
+            },
+            "scene_spec": {
+              "template": "bridge",
+              "template_version": 1,
+              "dimensions_m": [
+                3,
+                0.4,
+                3
+              ],
+              "detail": "railings"
+            },
+            "dialogue": [],
+            "intent_matches": [
+              "no_harm"
+            ]
+          },
+          {
+            "candidate_id": "cand_bell_descent",
+            "title": "Ring the bell and carry the seal down the main stairs",
+            "source_revision": 5,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "return_to_courtyard",
+              "description": "Carry the seal back to the courtyard",
+              "all_of": [
+                {
+                  "type": "at_cell",
+                  "parameters": {
+                    "entity_id": "player_1",
+                    "cell": [
+                      4,
+                      2
+                    ]
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "sound_distraction"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.can_hear",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "player_1"
+              }
+            ],
+            "entities": [],
+            "interactions": [
+              {
+                "interaction_id": "ring_bell_1",
+                "entity_id": "bell_1",
+                "type": "ring",
+                "parameters": {
+                  "target_entity_id": "dragon_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [],
+              "barrier_updates": []
+            },
+            "scene_spec": null,
+            "dialogue": [],
+            "intent_matches": [
+              "no_harm"
+            ]
+          }
+        ],
+        "validation": [
+          {
+            "candidate_id": "cand_far_bridge",
+            "eligible": true,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "seal_1 is owned by player_1, bridge_1 is inactive and dragon_1 is alive."
+              },
+              {
+                "code": "SOCKET_FIT",
+                "passed": true,
+                "detail": "A 3 m bridge along +X fits socket bridge_1 (entry [13,2,12.5], exit [16,2,12.5])."
+              },
+              {
+                "code": "REACHABLE_WITH_PATCH",
+                "passed": true,
+                "detail": "With bridge_deck and far_landing active, cell [18,12] is reachable from player_1."
+              },
+              {
+                "code": "NEW_OBJECTIVE",
+                "passed": true,
+                "detail": "reach_far_landing has not been completed."
+              }
+            ]
+          },
+          {
+            "candidate_id": "cand_bell_descent",
+            "eligible": false,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 can hear; seal_1 is owned by player_1."
+              },
+              {
+                "code": "OBJECTIVE_ALREADY_REACHABLE",
+                "passed": false,
+                "detail": "player_1 can already reach cell [4,2] through the open side route; the plan adds no new progress."
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "selected_candidate_id": "cand_far_bridge",
+          "ranking": [
+            {
+              "candidate_id": "cand_far_bridge",
+              "goal_match": 0,
+              "preference_match": 0,
+              "preparation_units": 2
+            }
+          ],
+          "reason": "cand_bell_descent fails a hard check (its objective is already reachable without it). cand_far_bridge is the only eligible continuation and extends play onto the reserved far landing."
+        },
+        "status": "failed",
+        "superseded_reason": null,
+        "outcome_event_ids": [
+          26,
+          27,
+          28
+        ],
+        "scene_id": "scene_bridge_1"
+      }
+    ],
+    "events": [
+      {
+        "contract_version": 3,
+        "event_id": 1,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "generation.started",
+        "timestamp": "2026-12-05T10:00:01Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 2,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "candidates.proposed",
+        "timestamp": "2026-12-05T10:00:04Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 3,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "selection.completed",
+        "timestamp": "2026-12-05T10:00:05Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "selected_candidate_id": "cand_bell"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 4,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "scene.activated",
+        "timestamp": "2026-12-05T10:00:05Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial",
+          "scene_id": null
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 5,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "command.committed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "command_id": "cmd_open_gate"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 6,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "gate_opened",
+          "entity_id": "gate_1",
+          "region_id": null,
+          "detail": "player_1 opened gate_1 from the courtyard."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 7,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_gate_opened",
+          "kind": "gate_opened",
+          "source_event_ids": [
+            5,
+            6
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 8,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 1
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 9,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "route_side_entered",
+          "entity_id": "player_1",
+          "region_id": "side_ramp",
+          "detail": "player_1 crossed the open gate onto the side ramp."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 10,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_route_side_entered",
+          "kind": "route_side_entered",
+          "source_event_ids": [
+            9
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 11,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 2
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 12,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 3,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:17Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "region_entered",
+          "entity_id": "player_1",
+          "region_id": "side_landing",
+          "detail": "player_1 reached the side landing."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 13,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 3,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:17Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 3
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 14,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 4,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:18Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "region_entered",
+          "entity_id": "player_1",
+          "region_id": "seal_terrace",
+          "detail": "player_1 reached the seal terrace from the side landing."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 15,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 4,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:18Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 4
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 16,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "command.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "command_id": "cmd_take_seal"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 17,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "seal_collected",
+          "entity_id": "seal_1",
+          "region_id": null,
+          "detail": "player_1 collected seal_1; dragon_1 is alive and undistracted."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 18,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "objective_completed",
+          "entity_id": "player_1",
+          "region_id": null,
+          "detail": "Objective retrieve_seal completed."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 19,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "objective.completed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "objective_id": "retrieve_seal"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 20,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_seal_collected",
+          "kind": "seal_collected",
+          "source_event_ids": [
+            16,
+            17
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 21,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_objective_retrieve_seal",
+          "kind": "objective_completed",
+          "source_event_ids": [
+            18,
+            19
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 22,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 5
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 23,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "generation.superseded",
+        "timestamp": "2026-12-05T10:00:23Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial",
+          "reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 24,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "generation.started",
+        "timestamp": "2026-12-05T10:00:23Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 25,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "candidates.proposed",
+        "timestamp": "2026-12-05T10:00:27Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 26,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "selection.completed",
+        "timestamp": "2026-12-05T10:00:28Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "selected_candidate_id": "cand_far_bridge"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 27,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "scene.prepared",
+        "timestamp": "2026-12-05T10:00:40Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
+        "payload": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 28,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "scene.failed",
+        "timestamp": "2026-12-05T10:00:40Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
+        "payload": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "code": "RENDER_FAILED"
+        }
+      }
+    ],
+    "phases": [
+      {
+        "phase_id": "initial_proposals",
+        "title": "Session start: two internal retrieval proposals; the prepared bell plan is selected.",
+        "event_ids": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "phase_id": "player_discovery",
+        "title": "No goal text: the player opens gate_1, takes the side route and collects seal_1 with the dragon alive and undistracted.",
+        "event_ids": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22
+        ]
+      },
+      {
+        "phase_id": "supersession",
+        "title": "The obsolete retrieval plan is superseded with a concrete reason.",
+        "event_ids": [
+          23
+        ]
+      },
+      {
+        "phase_id": "fresh_continuation",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), browser preparation failed.",
+        "event_ids": [
+          24,
+          25,
+          26,
+          27,
+          28
+        ]
+      }
+    ],
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "failed",
+        "error_code": "RENDER_FAILED"
+      }
+    ]
+  },
+  {
+    "label": "MOCK",
+    "snapshot": {
+      "contract_version": 3,
+      "session_id": "session_mock",
+      "branch_id": "branch_mock",
+      "scenario_id": "ruin_v1",
+      "revision": 6,
+      "movement_seq": 4,
+      "last_input_seq": 4,
+      "last_event_id": 28,
+      "simulated_at": "2026-12-05T10:00:40Z",
+      "active_generation_id": "gen_continuation",
+      "player": {
+        "entity_id": "player_1",
+        "position": [
+          11.5,
+          2,
+          12.5
+        ],
+        "cell": [
+          11,
+          12
+        ],
+        "region_id": "seal_terrace",
+        "inventory": [
+          "seal_1"
+        ]
+      },
+      "entities": [
+        {
+          "entity_id": "dragon_1",
+          "template": "dragon",
+          "position": [
+            9,
+            2,
+            11
+          ],
+          "yaw": 3.141592653589793,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "inspect_dragon_1",
+              "entity_id": "dragon_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "bell_1",
+          "template": "bell",
+          "position": [
+            7.5,
+            0,
+            4.5
+          ],
+          "yaw": 0,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "ring_bell_1",
+              "entity_id": "bell_1",
+              "type": "ring",
+              "parameters": {
+                "target_entity_id": "dragon_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_bell_1",
+              "entity_id": "bell_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "gate_1",
+          "template": "gate",
+          "position": [
+            1.5,
+            0,
+            5.5
+          ],
+          "yaw": 0,
+          "status": "prepared",
+          "interactions": [
+            {
+              "interaction_id": "toggle_gate_1",
+              "entity_id": "gate_1",
+              "type": "toggle",
+              "parameters": {
+                "target_entity_id": "gate_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_gate_1",
+              "entity_id": "gate_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "seal_1",
+          "template": "seal",
+          "position": [
+            10.5,
+            2,
+            12.5
+          ],
+          "yaw": 0,
+          "status": "carried",
+          "interactions": [
+            {
+              "interaction_id": "pickup_seal_1",
+              "entity_id": "seal_1",
+              "type": "pickup",
+              "parameters": {
+                "item_id": "seal_1"
+              }
+            },
+            {
+              "interaction_id": "inspect_seal_1",
+              "entity_id": "seal_1",
+              "type": "inspect",
+              "parameters": {}
+            }
+          ]
+        },
+        {
+          "entity_id": "bridge_1",
+          "template": "bridge",
+          "position": [
+            14.5,
+            2,
+            12.5
+          ],
+          "yaw": 0,
+          "status": "active",
+          "interactions": []
+        }
+      ],
+      "facts": {
+        "dragon.alive": true,
+        "dragon.can_hear": true,
+        "dragon.distracted": false,
+        "dragon.alert": false,
+        "gate.open": true,
+        "seal.owner": "player_1",
+        "route.side_entered": true,
+        "bridge.active": true,
+        "player.region": "seal_terrace"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev_gate_opened",
+          "source_event_id": 6,
+          "kind": "observed",
+          "text": "player_1 opened gate_1 from the courtyard.",
+          "predicates": [
+            {
+              "type": "interaction_activated",
+              "parameters": {
+                "interaction_id": "toggle_gate_1"
+              }
+            }
+          ],
+          "superseded": false
+        },
+        {
+          "evidence_id": "ev_side_route",
+          "source_event_id": 9,
+          "kind": "observed",
+          "text": "player_1 entered the side ramp through the open gate.",
+          "predicates": [],
+          "superseded": false
+        },
+        {
+          "evidence_id": "ev_seal_collected",
+          "source_event_id": 17,
+          "kind": "observed",
+          "text": "player_1 collected seal_1 while dragon_1 was alive and undistracted.",
+          "predicates": [
+            {
+              "type": "owns_item",
+              "parameters": {
+                "owner_id": "player_1",
+                "item_id": "seal_1"
+              }
+            }
+          ],
+          "superseded": false
+        }
+      ],
+      "active_objective": {
+        "objective_id": "reach_far_landing",
+        "description": "Reach the far landing",
+        "all_of": [
+          {
+            "type": "at_cell",
+            "parameters": {
+              "entity_id": "player_1",
+              "cell": [
+                18,
+                12
+              ]
+            }
+          }
+        ]
+      },
+      "generation_summaries": [
+        {
+          "generation_id": "gen_initial",
+          "parent_generation_id": null,
+          "status": "superseded",
+          "selected_candidate_id": "cand_bell"
+        },
+        {
+          "generation_id": "gen_continuation",
+          "parent_generation_id": "gen_initial",
+          "status": "active",
+          "selected_candidate_id": "cand_far_bridge"
+        }
+      ],
+      "navigation": {
+        "regions": [
+          {
+            "region_id": "courtyard",
+            "x": [
+              0,
+              9
+            ],
+            "z": [
+              0,
+              6
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "main_stairs",
+            "x": [
+              5,
+              8
+            ],
+            "z": [
+              6,
+              10
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0.5,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "side_ramp",
+            "x": [
+              0,
+              3
+            ],
+            "z": [
+              6,
+              10
+            ],
+            "height_at_z0": 0,
+            "grade_z": 0.5,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "side_landing",
+            "x": [
+              0,
+              4
+            ],
+            "z": [
+              10,
+              13
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "seal_terrace",
+            "x": [
+              4,
+              13
+            ],
+            "z": [
+              10,
+              15
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": false,
+            "active": true
+          },
+          {
+            "region_id": "bridge_deck",
+            "x": [
+              13,
+              16
+            ],
+            "z": [
+              11,
+              14
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": true,
+            "active": true
+          },
+          {
+            "region_id": "far_landing",
+            "x": [
+              16,
+              20
+            ],
+            "z": [
+              10,
+              15
+            ],
+            "height_at_z0": 2,
+            "grade_z": 0,
+            "requires_bridge": true,
+            "active": true
+          }
+        ],
+        "solid_footprints": [
+          {
+            "footprint_id": "bell_base",
+            "entity_id": "bell_1",
+            "x": [
+              7,
+              8
+            ],
+            "z": [
+              4,
+              5
+            ]
+          },
+          {
+            "footprint_id": "seal_plinth",
+            "entity_id": "seal_1",
+            "x": [
+              10,
+              11
+            ],
+            "z": [
+              12,
+              13
+            ]
+          },
+          {
+            "footprint_id": "dragon_body",
+            "entity_id": "dragon_1",
+            "x": [
+              8,
+              10
+            ],
+            "z": [
+              10,
+              12
+            ]
+          }
+        ],
+        "barriers": [
+          {
+            "barrier_id": "gate_edge",
+            "kind": "gate",
+            "entity_id": "gate_1",
+            "segment": [
+              [
+                0,
+                6
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "open": true
+          },
+          {
+            "barrier_id": "guard_edge",
+            "kind": "guard",
+            "entity_id": "dragon_1",
+            "segment": [
+              [
+                5,
+                10
+              ],
+              [
+                8,
+                10
+              ]
+            ],
+            "open": false
+          }
+        ]
+      },
+      "movement": null,
+      "scene_summaries": [
+        {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "status": "active"
+        }
+      ]
+    },
+    "generations": [
+      {
+        "contract_version": 3,
+        "generation_id": "gen_initial",
+        "parent_generation_id": null,
+        "branch_id": "branch_mock",
+        "trigger": {
+          "kind": "session_start",
+          "milestone_ids": [],
+          "source_event_ids": []
+        },
+        "source_revision": 0,
+        "pre_selection_revision": 0,
+        "source_event_ids": [],
+        "inherited_facts": {
+          "dragon.alive": true,
+          "dragon.can_hear": true,
+          "dragon.distracted": false,
+          "dragon.alert": false,
+          "gate.open": false,
+          "seal.owner": "seal_plinth",
+          "route.side_entered": false,
+          "bridge.active": false,
+          "player.region": "courtyard"
+        },
+        "evidence_ids": [],
+        "candidates": [
+          {
+            "candidate_id": "cand_bell",
+            "title": "Ring the bell to lure the dragon off the stairs",
+            "source_revision": 0,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "retrieve_seal",
+              "description": "Retrieve the royal seal",
+              "all_of": [
+                {
+                  "type": "owns_item",
+                  "parameters": {
+                    "owner_id": "player_1",
+                    "item_id": "seal_1"
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "sound_distraction",
+              "item_retrieval"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.can_hear",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "dragon.distracted",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "seal_plinth"
+              }
+            ],
+            "entities": [],
+            "interactions": [
+              {
+                "interaction_id": "ring_bell_1",
+                "entity_id": "bell_1",
+                "type": "ring",
+                "parameters": {
+                  "target_entity_id": "dragon_1"
+                }
+              },
+              {
+                "interaction_id": "pickup_seal_1",
+                "entity_id": "seal_1",
+                "type": "pickup",
+                "parameters": {
+                  "item_id": "seal_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [],
+              "barrier_updates": []
+            },
+            "scene_spec": null,
+            "dialogue": [],
+            "intent_matches": [
+              "retrieve_seal",
+              "no_harm"
+            ]
+          },
+          {
+            "candidate_id": "cand_bridge_seal",
+            "title": "Span the eastern gap to approach the seal",
+            "source_revision": 0,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "retrieve_seal",
+              "description": "Retrieve the royal seal",
+              "all_of": [
+                {
+                  "type": "owns_item",
+                  "parameters": {
+                    "owner_id": "player_1",
+                    "item_id": "seal_1"
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "bridge_crossing",
+              "item_retrieval"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "seal_plinth"
+              },
+              {
+                "fact_key": "bridge.active",
+                "op": "eq",
+                "value": false
+              }
+            ],
+            "entities": [
+              {
+                "entity_id": "bridge_1",
+                "template": "bridge",
+                "position": [
+                  14.5,
+                  2,
+                  12.5
+                ],
+                "yaw": 0,
+                "status": "pending",
+                "interactions": []
+              }
+            ],
+            "interactions": [
+              {
+                "interaction_id": "pickup_seal_1",
+                "entity_id": "seal_1",
+                "type": "pickup",
+                "parameters": {
+                  "item_id": "seal_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [
+                "bridge_deck",
+                "far_landing"
+              ],
+              "barrier_updates": []
+            },
+            "scene_spec": {
+              "template": "bridge",
+              "template_version": 1,
+              "dimensions_m": [
+                3,
+                0.4,
+                3
+              ],
+              "detail": "railings"
+            },
+            "dialogue": [],
+            "intent_matches": [
+              "retrieve_seal",
+              "no_harm"
+            ]
+          }
+        ],
+        "validation": [
+          {
+            "candidate_id": "cand_bell",
+            "eligible": true,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 is alive, can hear and is not distracted; seal_1 is on its plinth."
+              },
+              {
+                "code": "PLAN_ADDS_ROUTE",
+                "passed": true,
+                "detail": "Ringing bell_1 opens guard_edge, so the main stairs reach the seal terrace."
+              },
+              {
+                "code": "PREPARED_REUSE",
+                "passed": true,
+                "detail": "Uses prepared bell_1; no build is required."
+              }
+            ]
+          },
+          {
+            "candidate_id": "cand_bridge_seal",
+            "eligible": false,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 is alive; seal_1 is on its plinth; bridge_1 is inactive."
+              },
+              {
+                "code": "PLAN_ADDS_ROUTE",
+                "passed": false,
+                "detail": "Socket bridge_1 joins seal_terrace to far_landing only; it adds no approach to seal_1."
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "selected_candidate_id": "cand_bell",
+          "ranking": [
+            {
+              "candidate_id": "cand_bell",
+              "goal_match": 1,
+              "preference_match": 0,
+              "preparation_units": 0
+            }
+          ],
+          "reason": "cand_bridge_seal fails a hard check (the bridge socket adds no approach to the seal). cand_bell is eligible and reuses the prepared bell (0 build units)."
+        },
+        "status": "superseded",
+        "superseded_reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete.",
+        "outcome_event_ids": [
+          3,
+          4,
+          23
+        ],
+        "scene_id": null
+      },
+      {
+        "contract_version": 3,
+        "generation_id": "gen_continuation",
+        "parent_generation_id": "gen_initial",
+        "branch_id": "branch_mock",
+        "trigger": {
+          "kind": "milestone",
+          "milestone_ids": [
+            "ms_gate_opened",
+            "ms_route_side_entered",
+            "ms_seal_collected",
+            "ms_objective_retrieve_seal"
+          ],
+          "source_event_ids": [
+            7,
+            10,
+            20,
+            21
+          ]
+        },
+        "source_revision": 5,
+        "pre_selection_revision": 5,
+        "source_event_ids": [
+          6,
+          9,
+          17,
+          18
+        ],
+        "inherited_facts": {
+          "dragon.alive": true,
+          "dragon.can_hear": true,
+          "dragon.distracted": false,
+          "dragon.alert": false,
+          "gate.open": true,
+          "seal.owner": "player_1",
+          "route.side_entered": true,
+          "bridge.active": false,
+          "player.region": "seal_terrace"
+        },
+        "evidence_ids": [
+          "ev_gate_opened",
+          "ev_side_route",
+          "ev_seal_collected"
+        ],
+        "candidates": [
+          {
+            "candidate_id": "cand_far_bridge",
+            "title": "Bridge the gap to the far landing",
+            "source_revision": 5,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "reach_far_landing",
+              "description": "Reach the far landing",
+              "all_of": [
+                {
+                  "type": "at_cell",
+                  "parameters": {
+                    "entity_id": "player_1",
+                    "cell": [
+                      18,
+                      12
+                    ]
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "bridge_crossing"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "player_1"
+              },
+              {
+                "fact_key": "bridge.active",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "fact_key": "dragon.alive",
+                "op": "eq",
+                "value": true
+              }
+            ],
+            "entities": [
+              {
+                "entity_id": "bridge_1",
+                "template": "bridge",
+                "position": [
+                  14.5,
+                  2,
+                  12.5
+                ],
+                "yaw": 0,
+                "status": "pending",
+                "interactions": []
+              }
+            ],
+            "interactions": [],
+            "navigation_patch": {
+              "activate_region_ids": [
+                "bridge_deck",
+                "far_landing"
+              ],
+              "barrier_updates": []
+            },
+            "scene_spec": {
+              "template": "bridge",
+              "template_version": 1,
+              "dimensions_m": [
+                3,
+                0.4,
+                3
+              ],
+              "detail": "railings"
+            },
+            "dialogue": [],
+            "intent_matches": [
+              "no_harm"
+            ]
+          },
+          {
+            "candidate_id": "cand_bell_descent",
+            "title": "Ring the bell and carry the seal down the main stairs",
+            "source_revision": 5,
+            "branch_id": "branch_mock",
+            "objective": {
+              "objective_id": "return_to_courtyard",
+              "description": "Carry the seal back to the courtyard",
+              "all_of": [
+                {
+                  "type": "at_cell",
+                  "parameters": {
+                    "entity_id": "player_1",
+                    "cell": [
+                      4,
+                      2
+                    ]
+                  }
+                }
+              ]
+            },
+            "mechanic_tags": [
+              "sound_distraction"
+            ],
+            "preconditions": [
+              {
+                "fact_key": "dragon.can_hear",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact_key": "seal.owner",
+                "op": "eq",
+                "value": "player_1"
+              }
+            ],
+            "entities": [],
+            "interactions": [
+              {
+                "interaction_id": "ring_bell_1",
+                "entity_id": "bell_1",
+                "type": "ring",
+                "parameters": {
+                  "target_entity_id": "dragon_1"
+                }
+              }
+            ],
+            "navigation_patch": {
+              "activate_region_ids": [],
+              "barrier_updates": []
+            },
+            "scene_spec": null,
+            "dialogue": [],
+            "intent_matches": [
+              "no_harm"
+            ]
+          }
+        ],
+        "validation": [
+          {
+            "candidate_id": "cand_far_bridge",
+            "eligible": true,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "seal_1 is owned by player_1, bridge_1 is inactive and dragon_1 is alive."
+              },
+              {
+                "code": "SOCKET_FIT",
+                "passed": true,
+                "detail": "A 3 m bridge along +X fits socket bridge_1 (entry [13,2,12.5], exit [16,2,12.5])."
+              },
+              {
+                "code": "REACHABLE_WITH_PATCH",
+                "passed": true,
+                "detail": "With bridge_deck and far_landing active, cell [18,12] is reachable from player_1."
+              },
+              {
+                "code": "NEW_OBJECTIVE",
+                "passed": true,
+                "detail": "reach_far_landing has not been completed."
+              }
+            ]
+          },
+          {
+            "candidate_id": "cand_bell_descent",
+            "eligible": false,
+            "checks": [
+              {
+                "code": "PRECONDITIONS_MET",
+                "passed": true,
+                "detail": "dragon_1 can hear; seal_1 is owned by player_1."
+              },
+              {
+                "code": "OBJECTIVE_ALREADY_REACHABLE",
+                "passed": false,
+                "detail": "player_1 can already reach cell [4,2] through the open side route; the plan adds no new progress."
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "selected_candidate_id": "cand_far_bridge",
+          "ranking": [
+            {
+              "candidate_id": "cand_far_bridge",
+              "goal_match": 0,
+              "preference_match": 0,
+              "preparation_units": 2
+            }
+          ],
+          "reason": "cand_bell_descent fails a hard check (its objective is already reachable without it). cand_far_bridge is the only eligible continuation and extends play onto the reserved far landing."
+        },
+        "status": "active",
+        "superseded_reason": null,
+        "outcome_event_ids": [
+          26,
+          27,
+          28
+        ],
+        "scene_id": "scene_bridge_1"
+      }
+    ],
+    "events": [
+      {
+        "contract_version": 3,
+        "event_id": 1,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "generation.started",
+        "timestamp": "2026-12-05T10:00:01Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 2,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "candidates.proposed",
+        "timestamp": "2026-12-05T10:00:04Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 3,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "selection.completed",
+        "timestamp": "2026-12-05T10:00:05Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "selected_candidate_id": "cand_bell"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 4,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 0,
+        "type": "scene.activated",
+        "timestamp": "2026-12-05T10:00:05Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial",
+          "scene_id": null
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 5,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "command.committed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "command_id": "cmd_open_gate"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 6,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "gate_opened",
+          "entity_id": "gate_1",
+          "region_id": null,
+          "detail": "player_1 opened gate_1 from the courtyard."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 7,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_gate_opened",
+          "kind": "gate_opened",
+          "source_event_ids": [
+            5,
+            6
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 8,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 1,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:12Z",
+        "command_id": "cmd_open_gate",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 1
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 9,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "route_side_entered",
+          "entity_id": "player_1",
+          "region_id": "side_ramp",
+          "detail": "player_1 crossed the open gate onto the side ramp."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 10,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_route_side_entered",
+          "kind": "route_side_entered",
+          "source_event_ids": [
+            9
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 11,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 2,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:15Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 2
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 12,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 3,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:17Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "region_entered",
+          "entity_id": "player_1",
+          "region_id": "side_landing",
+          "detail": "player_1 reached the side landing."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 13,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 3,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:17Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 3
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 14,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 4,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:18Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "region_entered",
+          "entity_id": "player_1",
+          "region_id": "seal_terrace",
+          "detail": "player_1 reached the seal terrace from the side landing."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 15,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 4,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:18Z",
+        "command_id": "cmd_walk_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 4
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 16,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "command.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "command_id": "cmd_take_seal"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 17,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "seal_collected",
+          "entity_id": "seal_1",
+          "region_id": null,
+          "detail": "player_1 collected seal_1; dragon_1 is alive and undistracted."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 18,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "outcome.committed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "kind": "objective_completed",
+          "entity_id": "player_1",
+          "region_id": null,
+          "detail": "Objective retrieve_seal completed."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 19,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "objective.completed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "objective_id": "retrieve_seal"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 20,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_seal_collected",
+          "kind": "seal_collected",
+          "source_event_ids": [
+            16,
+            17
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 21,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "milestone.recorded",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "milestone_id": "ms_objective_retrieve_seal",
+          "kind": "objective_completed",
+          "source_event_ids": [
+            18,
+            19
+          ]
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 22,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "world.changed",
+        "timestamp": "2026-12-05T10:00:22Z",
+        "command_id": "cmd_take_seal",
+        "generation_id": null,
+        "scene_id": null,
+        "payload": {
+          "revision": 5
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 23,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "generation.superseded",
+        "timestamp": "2026-12-05T10:00:23Z",
+        "command_id": null,
+        "generation_id": "gen_initial",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_initial",
+          "reason": "player_1 collected seal_1 through the side route (gate_1 opened, dragon_1 alive and undistracted) without ringing bell_1. Objective retrieve_seal is complete, so this retrieval plan is obsolete."
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 24,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "generation.started",
+        "timestamp": "2026-12-05T10:00:23Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 25,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "candidates.proposed",
+        "timestamp": "2026-12-05T10:00:27Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 26,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "selection.completed",
+        "timestamp": "2026-12-05T10:00:28Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": null,
+        "payload": {
+          "selected_candidate_id": "cand_far_bridge"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 27,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "scene.prepared",
+        "timestamp": "2026-12-05T10:00:40Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
+        "payload": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 28,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 6,
+        "type": "scene.activated",
+        "timestamp": "2026-12-05T10:00:40Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
+        "payload": {
+          "generation_id": "gen_continuation",
+          "scene_id": "scene_bridge_1"
+        }
+      }
+    ],
+    "phases": [
+      {
+        "phase_id": "initial_proposals",
+        "title": "Session start: two internal retrieval proposals; the prepared bell plan is selected.",
+        "event_ids": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "phase_id": "player_discovery",
+        "title": "No goal text: the player opens gate_1, takes the side route and collects seal_1 with the dragon alive and undistracted.",
+        "event_ids": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22
+        ]
+      },
+      {
+        "phase_id": "supersession",
+        "title": "The obsolete retrieval plan is superseded with a concrete reason.",
+        "event_ids": [
+          23
+        ]
+      },
+      {
+        "phase_id": "fresh_continuation",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), activated after browser readiness.",
+        "event_ids": [
+          24,
+          25,
+          26,
+          27,
+          28
+        ]
+      }
+    ],
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "active",
+        "error_code": null
+      }
+    ]
+  }
+]

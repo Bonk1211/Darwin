@@ -1,0 +1,26 @@
+/* Shared interface font is loaded by src/styles.css. */
+
+.monitor-page {
+  font-family: 'Montserrat Variable', system-ui, sans-serif;
+}
+
+.monitor-page h1,
+.monitor-page h2 {
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+.monitor-page select,
+.monitor-page .lineage-label small,
+.monitor-page .lineage-caption {
+  font-family: inherit;
+}
+
+.monitor-page .lineage-label small {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.monitor-page .lineage-caption {
+  font-size: 12px;
+}

@@ -1,0 +1,4905 @@
+{
+  "components": {
+    "schemas": {
+      "AgentRunRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "mode": {
+            "const": "team",
+            "default": "team",
+            "title": "Mode",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "source_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Source Revision",
+            "type": "integer"
+          },
+          "status": {
+            "default": "running",
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AgentTaskRecord"
+            },
+            "maxItems": 24,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generation_id",
+          "branch_id",
+          "source_revision"
+        ],
+        "title": "AgentRunRecord",
+        "type": "object"
+      },
+      "AgentTaskRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Model"
+          },
+          "attempt": {
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "input_artifact": {
+            "additionalProperties": true,
+            "title": "Input Artifact",
+            "type": "object"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_artifact": {
+            "additionalProperties": true,
+            "title": "Output Artifact",
+            "type": "object"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "parent_task_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Task Id"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "requested_model": {
+            "title": "Requested Model",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "router",
+              "director",
+              "builder",
+              "narrative",
+              "composer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "failed",
+              "skipped",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "validation_errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Validation Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_id",
+          "role",
+          "attempt",
+          "status",
+          "requested_model"
+        ],
+        "title": "AgentTaskRecord",
+        "type": "object"
+      },
+      "ApiError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "current_revision": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Revision"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "title": "ApiError",
+        "type": "object"
+      },
+      "AtCellParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "cell": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Cell",
+            "type": "array"
+          },
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "cell"
+        ],
+        "title": "AtCellParameters",
+        "type": "object"
+      },
+      "AtCellPredicate": {
+        "additionalProperties": false,
+        "properties": {
+          "parameters": {
+            "$ref": "#/components/schemas/AtCellParameters"
+          },
+          "type": {
+            "const": "at_cell",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "parameters"
+        ],
+        "title": "AtCellPredicate",
+        "type": "object"
+      },
+      "Barrier": {
+        "additionalProperties": false,
+        "description": "Axis-aligned edge segment [[x,z],[x,z]]. While closed it blocks crossing in both directions\nand the player disc may not overlap it. `entity_id` controls it (gate_1 or the guarding dragon).",
+        "properties": {
+          "barrier_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Barrier Id",
+            "type": "string"
+          },
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "gate",
+              "guard"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "segment": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 1000.0,
+                    "minimum": -1000.0,
+                    "type": "number"
+                  },
+                  {
+                    "maximum": 1000.0,
+                    "minimum": -1000.0,
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 1000.0,
+                    "minimum": -1000.0,
+                    "type": "number"
+                  },
+                  {
+                    "maximum": 1000.0,
+                    "minimum": -1000.0,
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "title": "Segment",
+            "type": "array"
+          }
+        },
+        "required": [
+          "barrier_id",
+          "kind",
+          "entity_id",
+          "segment",
+          "open"
+        ],
+        "title": "Barrier",
+        "type": "object"
+      },
+      "BarrierUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "barrier_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Barrier Id",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "barrier_id",
+          "open"
+        ],
+        "title": "BarrierUpdate",
+        "type": "object"
+      },
+      "CandidatePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "dialogue": {
+            "items": {
+              "$ref": "#/components/schemas/Dialogue"
+            },
+            "maxItems": 4,
+            "title": "Dialogue",
+            "type": "array"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            },
+            "maxItems": 1,
+            "title": "Entities",
+            "type": "array"
+          },
+          "intent_matches": {
+            "items": {
+              "enum": [
+                "retrieve_seal",
+                "no_harm",
+                "escape"
+              ],
+              "type": "string"
+            },
+            "title": "Intent Matches",
+            "type": "array"
+          },
+          "interactions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "inspect": "#/components/schemas/InspectInteraction",
+                  "pickup": "#/components/schemas/PickupInteraction",
+                  "place": "#/components/schemas/PlaceInteraction",
+                  "release": "#/components/schemas/ReleaseInteraction",
+                  "ring": "#/components/schemas/RingInteraction",
+                  "toggle": "#/components/schemas/ToggleInteraction"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PickupInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/PlaceInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/RingInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/ReleaseInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/ToggleInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/InspectInteraction"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "title": "Interactions",
+            "type": "array"
+          },
+          "mechanic_tags": {
+            "items": {
+              "enum": [
+                "sound_distraction",
+                "bridge_crossing",
+                "switch_door",
+                "item_retrieval",
+                "guardian_rescue"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Mechanic Tags",
+            "type": "array"
+          },
+          "navigation_patch": {
+            "$ref": "#/components/schemas/NavigationPatch"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Objective"
+          },
+          "preconditions": {
+            "items": {
+              "$ref": "#/components/schemas/Precondition"
+            },
+            "maxItems": 10,
+            "title": "Preconditions",
+            "type": "array"
+          },
+          "scene_spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Source Revision",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "title",
+          "source_revision",
+          "branch_id",
+          "objective",
+          "mechanic_tags",
+          "preconditions",
+          "entities",
+          "interactions",
+          "navigation_patch",
+          "scene_spec",
+          "dialogue",
+          "intent_matches"
+        ],
+        "title": "CandidatePlan",
+        "type": "object"
+      },
+      "CandidateValidation": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "eligible",
+          "checks"
+        ],
+        "title": "CandidateValidation",
+        "type": "object"
+      },
+      "CommandReceipt": {
+        "additionalProperties": false,
+        "description": "`accepted` is not committed success. `movement` is the movement plan after this command\n(null = standing still) at `movement_seq`. A `duplicate` replays the original receipt's data.",
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "movement": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "direction": "#/components/schemas/DirectionMovement",
+                    "route": "#/components/schemas/RouteMovement"
+                  },
+                  "propertyName": "mode"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RouteMovement"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DirectionMovement"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Movement"
+          },
+          "movement_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Movement Seq",
+            "type": "integer"
+          },
+          "rejection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommandRejection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "status": {
+            "enum": [
+              "accepted",
+              "duplicate",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "status",
+          "scene_id",
+          "revision",
+          "movement_seq",
+          "movement",
+          "rejection"
+        ],
+        "title": "CommandReceipt",
+        "type": "object"
+      },
+      "CommandRejection": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "STALE_INPUT",
+              "INVALID_TARGET",
+              "UNREACHABLE",
+              "OUT_OF_REACH",
+              "OBSTRUCTED",
+              "UNAVAILABLE",
+              "GATE_OCCUPIED"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "CommandRejection",
+        "type": "object"
+      },
+      "CreateSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "seed": {
+            "const": "dragon_demo",
+            "title": "Seed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "seed"
+        ],
+        "title": "CreateSessionRequest",
+        "type": "object"
+      },
+      "Dialogue": {
+        "additionalProperties": false,
+        "properties": {
+          "requires": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "at_cell": "#/components/schemas/AtCellPredicate",
+                  "interaction_activated": "#/components/schemas/InteractionActivatedPredicate",
+                  "owns_item": "#/components/schemas/OwnsItemPredicate"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AtCellPredicate"
+                },
+                {
+                  "$ref": "#/components/schemas/OwnsItemPredicate"
+                },
+                {
+                  "$ref": "#/components/schemas/InteractionActivatedPredicate"
+                }
+              ]
+            },
+            "title": "Requires",
+            "type": "array"
+          },
+          "speaker_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Speaker Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker_id",
+          "text",
+          "requires"
+        ],
+        "title": "Dialogue",
+        "type": "object"
+      },
+      "DirectionMovement": {
+        "additionalProperties": false,
+        "description": "Held keyboard input. Starts at `origin`, sweeps along unit world-space `direction` [dx, dz]\n(sliding along blockers) until `expires_at` unless refreshed by a newer move_input.",
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "direction": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              }
+            ],
+            "title": "Direction",
+            "type": "array"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "mode": {
+            "const": "direction",
+            "title": "Mode",
+            "type": "string"
+          },
+          "movement_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Movement Seq",
+            "type": "integer"
+          },
+          "origin": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Origin",
+            "type": "array"
+          },
+          "speed_mps": {
+            "exclusiveMinimum": 0.0,
+            "title": "Speed Mps",
+            "type": "number"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "movement_seq",
+          "command_id",
+          "origin",
+          "direction",
+          "speed_mps",
+          "started_at",
+          "expires_at"
+        ],
+        "title": "DirectionMovement",
+        "type": "object"
+      },
+      "EmptyParameters": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "EmptyParameters",
+        "type": "object"
+      },
+      "Entity": {
+        "additionalProperties": false,
+        "description": "A world entity. The player is not listed here; see WorldSnapshot.player.\n\n`carried` entities are held in an owner's inventory: they keep their last world position\nand are not rendered in the world.",
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interactions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "inspect": "#/components/schemas/InspectInteraction",
+                  "pickup": "#/components/schemas/PickupInteraction",
+                  "place": "#/components/schemas/PlaceInteraction",
+                  "release": "#/components/schemas/ReleaseInteraction",
+                  "ring": "#/components/schemas/RingInteraction",
+                  "toggle": "#/components/schemas/ToggleInteraction"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PickupInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/PlaceInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/RingInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/ReleaseInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/ToggleInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/InspectInteraction"
+                }
+              ]
+            },
+            "maxItems": 16,
+            "title": "Interactions",
+            "type": "array"
+          },
+          "position": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Position",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "prepared",
+              "pending",
+              "active",
+              "carried"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template": {
+            "enum": [
+              "player",
+              "dragon",
+              "seal",
+              "tunnel",
+              "terrain",
+              "npc",
+              "bridge",
+              "bell",
+              "gate",
+              "switch",
+              "shackle"
+            ],
+            "title": "Template",
+            "type": "string"
+          },
+          "yaw": {
+            "title": "Yaw",
+            "type": "number"
+          }
+        },
+        "required": [
+          "entity_id",
+          "template",
+          "position",
+          "yaw",
+          "status",
+          "interactions"
+        ],
+        "title": "Entity",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "observed",
+              "stated"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "predicates": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "at_cell": "#/components/schemas/AtCellPredicate",
+                  "interaction_activated": "#/components/schemas/InteractionActivatedPredicate",
+                  "owns_item": "#/components/schemas/OwnsItemPredicate"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AtCellPredicate"
+                },
+                {
+                  "$ref": "#/components/schemas/OwnsItemPredicate"
+                },
+                {
+                  "$ref": "#/components/schemas/InteractionActivatedPredicate"
+                }
+              ]
+            },
+            "title": "Predicates",
+            "type": "array"
+          },
+          "source_event_id": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Source Event Id",
+            "type": "integer"
+          },
+          "superseded": {
+            "title": "Superseded",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "source_event_id",
+          "kind",
+          "text",
+          "predicates",
+          "superseded"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "GenerationRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidatePlan"
+            },
+            "maxItems": 2,
+            "title": "Candidates",
+            "type": "array"
+          },
+          "contract_version": {
+            "const": 3,
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "evidence_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "inherited_facts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "dragon.freed",
+                "dragon.alive",
+                "dragon.can_hear",
+                "dragon.distracted",
+                "dragon.alert",
+                "gate.open",
+                "seal.owner",
+                "route.side_entered",
+                "bridge.active",
+                "player.region"
+              ]
+            },
+            "title": "Inherited Facts",
+            "type": "object"
+          },
+          "outcome_event_ids": {
+            "items": {
+              "maximum": 9007199254740991.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "title": "Outcome Event Ids",
+            "type": "array"
+          },
+          "parent_generation_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Generation Id"
+          },
+          "pre_selection_revision": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Selection Revision"
+          },
+          "reselection_route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReselectionRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_event_ids": {
+            "items": {
+              "maximum": 9007199254740991.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "title": "Source Event Ids",
+            "type": "array"
+          },
+          "source_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Source Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "planning",
+              "selecting",
+              "awaiting_client",
+              "active",
+              "completed",
+              "rejected",
+              "failed",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "superseded_reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded Reason"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/GenerationTrigger"
+          },
+          "validation": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateValidation"
+            },
+            "maxItems": 2,
+            "title": "Validation",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contract_version",
+          "generation_id",
+          "parent_generation_id",
+          "branch_id",
+          "trigger",
+          "source_revision",
+          "pre_selection_revision",
+          "source_event_ids",
+          "inherited_facts",
+          "evidence_ids",
+          "candidates",
+          "validation",
+          "selection",
+          "status",
+          "superseded_reason",
+          "outcome_event_ids",
+          "scene_id"
+        ],
+        "title": "GenerationRecord",
+        "type": "object"
+      },
+      "GenerationRouteMap": {
+        "additionalProperties": false,
+        "description": "Immutable planning geometry and a predicted walk for the recorded selection.",
+        "properties": {
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Id"
+          },
+          "checkpoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteMapCheckpoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract_version": {
+            "const": 3,
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "session_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_version",
+          "session_id",
+          "branch_id",
+          "generation_id",
+          "candidate_id",
+          "checkpoint",
+          "path"
+        ],
+        "title": "GenerationRouteMap",
+        "type": "object"
+      },
+      "GenerationSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "parent_generation_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Generation Id"
+          },
+          "selected_candidate_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Candidate Id"
+          },
+          "status": {
+            "enum": [
+              "planning",
+              "selecting",
+              "awaiting_client",
+              "active",
+              "completed",
+              "rejected",
+              "failed",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "generation_id",
+          "parent_generation_id",
+          "status",
+          "selected_candidate_id"
+        ],
+        "title": "GenerationSummary",
+        "type": "object"
+      },
+      "GenerationTrigger": {
+        "additionalProperties": false,
+        "description": "Why a generation started. `milestone` triggers list coalesced milestone IDs and the\n`milestone.recorded` event IDs that carried them.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "session_start",
+              "milestone",
+              "goal",
+              "intervention",
+              "replay"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "milestone_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Milestone Ids",
+            "type": "array"
+          },
+          "source_event_ids": {
+            "items": {
+              "maximum": 9007199254740991.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 32,
+            "title": "Source Event Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "milestone_ids",
+          "source_event_ids"
+        ],
+        "title": "GenerationTrigger",
+        "type": "object"
+      },
+      "GoalPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "GoalPayload",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_version": {
+            "const": 3,
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "demo_tools_enabled": {
+            "title": "Demo Tools Enabled",
+            "type": "boolean"
+          },
+          "director_status": {
+            "enum": [
+              "configured",
+              "not_configured"
+            ],
+            "title": "Director Status",
+            "type": "string"
+          },
+          "renderer": {
+            "const": "threejs",
+            "title": "Renderer",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "mock"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "contract_version",
+          "renderer",
+          "demo_tools_enabled",
+          "director_status"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "InspectInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/EmptyParameters"
+          },
+          "type": {
+            "const": "inspect",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id",
+          "entity_id",
+          "type",
+          "parameters"
+        ],
+        "title": "InspectInteraction",
+        "type": "object"
+      },
+      "InteractCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "input_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Input Seq",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/InteractPayload"
+          },
+          "type": {
+            "const": "interact",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "input_seq",
+          "type",
+          "payload"
+        ],
+        "title": "InteractCommand",
+        "type": "object"
+      },
+      "InteractPayload": {
+        "additionalProperties": false,
+        "description": "`approach=true`: if out of reach, the server routes to the nearest valid use position and\nrechecks the interaction on arrival. `approach=false`: reject when out of reach.",
+        "properties": {
+          "approach": {
+            "title": "Approach",
+            "type": "boolean"
+          },
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "interaction_id",
+          "approach"
+        ],
+        "title": "InteractPayload",
+        "type": "object"
+      },
+      "InteractionActivatedParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id"
+        ],
+        "title": "InteractionActivatedParameters",
+        "type": "object"
+      },
+      "InteractionActivatedPredicate": {
+        "additionalProperties": false,
+        "properties": {
+          "parameters": {
+            "$ref": "#/components/schemas/InteractionActivatedParameters"
+          },
+          "type": {
+            "const": "interaction_activated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "parameters"
+        ],
+        "title": "InteractionActivatedPredicate",
+        "type": "object"
+      },
+      "InteractionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "interaction_id"
+        ],
+        "title": "InteractionRef",
+        "type": "object"
+      },
+      "InterventionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "fact_key": {
+            "enum": [
+              "dragon.freed",
+              "dragon.alive",
+              "dragon.can_hear",
+              "dragon.distracted",
+              "dragon.alert",
+              "gate.open",
+              "seal.owner",
+              "route.side_entered",
+              "bridge.active",
+              "player.region"
+            ],
+            "title": "Fact Key",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "fact_key",
+          "value"
+        ],
+        "title": "InterventionRequest",
+        "type": "object"
+      },
+      "MoveInputCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "input_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Input Seq",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MoveInputPayload"
+          },
+          "type": {
+            "const": "move_input",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "input_seq",
+          "type",
+          "payload"
+        ],
+        "title": "MoveInputCommand",
+        "type": "object"
+      },
+      "MoveInputPayload": {
+        "additionalProperties": false,
+        "description": "World-space X/Z direction from held keys; each component in [-1, 1], not both zero. The server normalises it.",
+        "properties": {
+          "direction": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              }
+            ],
+            "title": "Direction",
+            "type": "array"
+          }
+        },
+        "required": [
+          "direction"
+        ],
+        "title": "MoveInputPayload",
+        "type": "object"
+      },
+      "MoveToCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "input_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Input Seq",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MoveToPayload"
+          },
+          "type": {
+            "const": "move_to",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "input_seq",
+          "type",
+          "payload"
+        ],
+        "title": "MoveToCommand",
+        "type": "object"
+      },
+      "MoveToPayload": {
+        "additionalProperties": false,
+        "description": "Destination in world metres. The server derives Y from the surface; the client's Y is advisory.",
+        "properties": {
+          "destination": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Destination",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination"
+        ],
+        "title": "MoveToPayload",
+        "type": "object"
+      },
+      "MusicReadyPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_url": {
+            "pattern": "^/assets/[A-Za-z0-9_-]+\\.mp3$",
+            "title": "Audio Url",
+            "type": "string"
+          },
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "music_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Music Id",
+            "type": "string"
+          },
+          "requires_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Requires Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "music_id",
+          "generation_id",
+          "branch_id",
+          "requires_revision",
+          "audio_url"
+        ],
+        "title": "MusicReadyPayload",
+        "type": "object"
+      },
+      "Navigation": {
+        "additionalProperties": false,
+        "properties": {
+          "barriers": {
+            "items": {
+              "$ref": "#/components/schemas/Barrier"
+            },
+            "maxItems": 16,
+            "title": "Barriers",
+            "type": "array"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Regions",
+            "type": "array"
+          },
+          "solid_footprints": {
+            "items": {
+              "$ref": "#/components/schemas/SolidFootprint"
+            },
+            "maxItems": 32,
+            "title": "Solid Footprints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "regions",
+          "solid_footprints",
+          "barriers"
+        ],
+        "title": "Navigation",
+        "type": "object"
+      },
+      "NavigationPatch": {
+        "additionalProperties": false,
+        "description": "Applied atomically with scene activation. Activates reserved regions and/or sets barrier state.",
+        "properties": {
+          "activate_region_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Activate Region Ids",
+            "type": "array"
+          },
+          "barrier_updates": {
+            "items": {
+              "$ref": "#/components/schemas/BarrierUpdate"
+            },
+            "maxItems": 8,
+            "title": "Barrier Updates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "activate_region_ids",
+          "barrier_updates"
+        ],
+        "title": "NavigationPatch",
+        "type": "object"
+      },
+      "Objective": {
+        "additionalProperties": false,
+        "properties": {
+          "all_of": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "at_cell": "#/components/schemas/AtCellPredicate",
+                  "interaction_activated": "#/components/schemas/InteractionActivatedPredicate",
+                  "owns_item": "#/components/schemas/OwnsItemPredicate"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AtCellPredicate"
+                },
+                {
+                  "$ref": "#/components/schemas/OwnsItemPredicate"
+                },
+                {
+                  "$ref": "#/components/schemas/InteractionActivatedPredicate"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "All Of",
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "objective_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Objective Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "objective_id",
+          "description",
+          "all_of"
+        ],
+        "title": "Objective",
+        "type": "object"
+      },
+      "OwnsItemParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Owner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id",
+          "item_id"
+        ],
+        "title": "OwnsItemParameters",
+        "type": "object"
+      },
+      "OwnsItemPredicate": {
+        "additionalProperties": false,
+        "properties": {
+          "parameters": {
+            "$ref": "#/components/schemas/OwnsItemParameters"
+          },
+          "type": {
+            "const": "owns_item",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "parameters"
+        ],
+        "title": "OwnsItemPredicate",
+        "type": "object"
+      },
+      "PickupInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/PickupParameters"
+          },
+          "type": {
+            "const": "pickup",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id",
+          "entity_id",
+          "type",
+          "parameters"
+        ],
+        "title": "PickupInteraction",
+        "type": "object"
+      },
+      "PickupParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "title": "PickupParameters",
+        "type": "object"
+      },
+      "PlaceInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/PlaceParameters"
+          },
+          "type": {
+            "const": "place",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id",
+          "entity_id",
+          "type",
+          "parameters"
+        ],
+        "title": "PlaceInteraction",
+        "type": "object"
+      },
+      "PlaceParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_cell": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Destination Cell",
+            "type": "array"
+          },
+          "item_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "destination_cell"
+        ],
+        "title": "PlaceParameters",
+        "type": "object"
+      },
+      "Player": {
+        "additionalProperties": false,
+        "description": "Authoritative player position (metres, Y-up) at WorldSnapshot.simulated_at.\n\n`cell` is derived: [floor(x), floor(z)]. `region_id` is the navigation region containing the position.",
+        "properties": {
+          "cell": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Cell",
+            "type": "array"
+          },
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "inventory": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Inventory",
+            "type": "array"
+          },
+          "position": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Position",
+            "type": "array"
+          },
+          "region_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Region Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "position",
+          "cell",
+          "region_id",
+          "inventory"
+        ],
+        "title": "Player",
+        "type": "object"
+      },
+      "Precondition": {
+        "additionalProperties": false,
+        "description": "Typed equality on one allowlisted fact. v2 removes `gte`: no numeric facts remain.",
+        "properties": {
+          "fact_key": {
+            "enum": [
+              "dragon.freed",
+              "dragon.alive",
+              "dragon.can_hear",
+              "dragon.distracted",
+              "dragon.alert",
+              "gate.open",
+              "seal.owner",
+              "route.side_entered",
+              "bridge.active",
+              "player.region"
+            ],
+            "title": "Fact Key",
+            "type": "string"
+          },
+          "op": {
+            "const": "eq",
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "fact_key",
+          "op",
+          "value"
+        ],
+        "title": "Precondition",
+        "type": "object"
+      },
+      "Region": {
+        "additionalProperties": false,
+        "description": "One authored walking surface. Bounds are half-open [min, max) on the metre grid.\n\nHeight at (x, z) is `height_at_z0 + grade_z * (z - z[0])`. Regions with `requires_bridge`\nare reserved: they support movement only while `active`; all other regions are always active.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "grade_z": {
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Grade Z",
+            "type": "number"
+          },
+          "height_at_z0": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Height At Z0",
+            "type": "number"
+          },
+          "region_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Region Id",
+            "type": "string"
+          },
+          "requires_bridge": {
+            "title": "Requires Bridge",
+            "type": "boolean"
+          },
+          "x": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              }
+            ],
+            "title": "X",
+            "type": "array"
+          },
+          "z": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              }
+            ],
+            "title": "Z",
+            "type": "array"
+          }
+        },
+        "required": [
+          "region_id",
+          "x",
+          "z",
+          "height_at_z0",
+          "grade_z",
+          "requires_bridge",
+          "active"
+        ],
+        "title": "Region",
+        "type": "object"
+      },
+      "ReleaseInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/RingParameters"
+          },
+          "type": {
+            "const": "release",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id",
+          "entity_id",
+          "type",
+          "parameters"
+        ],
+        "title": "ReleaseInteraction",
+        "type": "object"
+      },
+      "ReplayRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "fact_key": {
+            "enum": [
+              "dragon.freed",
+              "dragon.alive",
+              "dragon.can_hear",
+              "dragon.distracted",
+              "dragon.alert",
+              "gate.open",
+              "seal.owner",
+              "route.side_entered",
+              "bridge.active",
+              "player.region"
+            ],
+            "title": "Fact Key",
+            "type": "string"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "command_id",
+          "generation_id",
+          "fact_key",
+          "value"
+        ],
+        "title": "ReplayRequest",
+        "type": "object"
+      },
+      "ReplayResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "ReplayResponse",
+        "type": "object"
+      },
+      "ReselectionRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "candidate_id",
+          "path"
+        ],
+        "title": "ReselectionRoute",
+        "type": "object"
+      },
+      "RingInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/RingParameters"
+          },
+          "type": {
+            "const": "ring",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id",
+          "entity_id",
+          "type",
+          "parameters"
+        ],
+        "title": "RingInteraction",
+        "type": "object"
+      },
+      "RingParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "target_entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Target Entity Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_entity_id"
+        ],
+        "title": "RingParameters",
+        "type": "object"
+      },
+      "RouteMapCheckpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "navigation": {
+            "$ref": "#/components/schemas/Navigation"
+          },
+          "player_position": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Player Position",
+            "type": "array"
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "navigation",
+          "entities",
+          "player_position"
+        ],
+        "title": "RouteMapCheckpoint",
+        "type": "object"
+      },
+      "RouteMovement": {
+        "additionalProperties": false,
+        "description": "Click-to-move route. Waypoints carry authoritative surface heights; the player travels them\nat `speed_mps` from `started_at`. `pending_interaction` is attempted (and rechecked) on arrival.",
+        "properties": {
+          "arrives_at": {
+            "format": "date-time",
+            "title": "Arrives At",
+            "type": "string"
+          },
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "mode": {
+            "const": "route",
+            "title": "Mode",
+            "type": "string"
+          },
+          "movement_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Movement Seq",
+            "type": "integer"
+          },
+          "path": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 256,
+            "minItems": 2,
+            "title": "Path",
+            "type": "array"
+          },
+          "pending_interaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InteractionRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "speed_mps": {
+            "exclusiveMinimum": 0.0,
+            "title": "Speed Mps",
+            "type": "number"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "movement_seq",
+          "command_id",
+          "path",
+          "speed_mps",
+          "started_at",
+          "arrives_at",
+          "pending_interaction"
+        ],
+        "title": "RouteMovement",
+        "type": "object"
+      },
+      "SayCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SayPayload"
+          },
+          "type": {
+            "const": "say",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "type",
+          "payload"
+        ],
+        "title": "SayCommand",
+        "type": "object"
+      },
+      "SayPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "text"
+        ],
+        "title": "SayPayload",
+        "type": "object"
+      },
+      "SceneClientResult": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UNSUPPORTED_TEMPLATE",
+                  "UNSUPPORTED_VERSION",
+                  "UNSUPPORTED_TEMPLATE_VERSION",
+                  "BUDGET_EXCEEDED",
+                  "INVALID_RECIPE",
+                  "WEBGL_UNAVAILABLE",
+                  "WEBGL_CONTEXT_LOST",
+                  "RENDER_FAILED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "client_id",
+          "generation_id",
+          "status",
+          "error_code"
+        ],
+        "title": "SceneClientResult",
+        "type": "object"
+      },
+      "SceneRecipe": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "scene_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "source_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Source Revision",
+            "type": "integer"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/SceneSpec"
+          }
+        },
+        "required": [
+          "scene_id",
+          "generation_id",
+          "candidate_id",
+          "branch_id",
+          "source_revision",
+          "entity_id",
+          "spec"
+        ],
+        "title": "SceneRecipe",
+        "type": "object"
+      },
+      "SceneRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UNSUPPORTED_TEMPLATE",
+                  "UNSUPPORTED_VERSION",
+                  "UNSUPPORTED_TEMPLATE_VERSION",
+                  "BUDGET_EXCEEDED",
+                  "INVALID_RECIPE",
+                  "WEBGL_UNAVAILABLE",
+                  "WEBGL_CONTEXT_LOST",
+                  "RENDER_FAILED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/SceneRecipe"
+          },
+          "status": {
+            "enum": [
+              "awaiting_client",
+              "active",
+              "failed",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipe",
+          "status",
+          "error_code"
+        ],
+        "title": "SceneRecord",
+        "type": "object"
+      },
+      "SceneSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "enum": [
+              "none",
+              "railings"
+            ],
+            "title": "Detail",
+            "type": "string"
+          },
+          "dimensions_m": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maximum": 12.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "maximum": 12.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "maximum": 12.0,
+                "minimum": 0.1,
+                "type": "number"
+              }
+            ],
+            "title": "Dimensions M",
+            "type": "array"
+          },
+          "template": {
+            "enum": [
+              "bridge",
+              "bell",
+              "shackle"
+            ],
+            "title": "Template",
+            "type": "string"
+          },
+          "template_version": {
+            "const": 1,
+            "title": "Template Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "template",
+          "dimensions_m",
+          "template_version",
+          "detail"
+        ],
+        "title": "SceneSpec",
+        "type": "object"
+      },
+      "SceneSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "scene_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "awaiting_client",
+              "active",
+              "failed",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_id",
+          "generation_id",
+          "status"
+        ],
+        "title": "SceneSummary",
+        "type": "object"
+      },
+      "SelectionRanking": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "goal_match": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Goal Match",
+            "type": "integer"
+          },
+          "preference_match": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Preference Match",
+            "type": "integer"
+          },
+          "preparation_units": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Preparation Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "goal_match",
+          "preference_match",
+          "preparation_units"
+        ],
+        "title": "SelectionRanking",
+        "type": "object"
+      },
+      "SelectionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "ranking": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionRanking"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Ranking",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "selected_candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Selected Candidate Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selected_candidate_id",
+          "ranking",
+          "reason"
+        ],
+        "title": "SelectionResult",
+        "type": "object"
+      },
+      "SetGoalCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/GoalPayload"
+          },
+          "type": {
+            "const": "set_goal",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "type",
+          "payload"
+        ],
+        "title": "SetGoalCommand",
+        "type": "object"
+      },
+      "SolidFootprint": {
+        "additionalProperties": false,
+        "description": "Non-walkable footprint (e.g. bell base, plinth, dragon body). The player disc may not overlap it.",
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "footprint_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Footprint Id",
+            "type": "string"
+          },
+          "x": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              }
+            ],
+            "title": "X",
+            "type": "array"
+          },
+          "z": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "number"
+              }
+            ],
+            "title": "Z",
+            "type": "array"
+          }
+        },
+        "required": [
+          "footprint_id",
+          "entity_id",
+          "x",
+          "z"
+        ],
+        "title": "SolidFootprint",
+        "type": "object"
+      },
+      "StopCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "input_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Input Seq",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/EmptyParameters"
+          },
+          "type": {
+            "const": "stop",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "input_seq",
+          "type",
+          "payload"
+        ],
+        "title": "StopCommand",
+        "type": "object"
+      },
+      "ToggleInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/ToggleParameters"
+          },
+          "type": {
+            "const": "toggle",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id",
+          "entity_id",
+          "type",
+          "parameters"
+        ],
+        "title": "ToggleInteraction",
+        "type": "object"
+      },
+      "ToggleParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "target_entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Target Entity Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_entity_id"
+        ],
+        "title": "ToggleParameters",
+        "type": "object"
+      },
+      "ValidationCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Detail",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "passed",
+          "detail"
+        ],
+        "title": "ValidationCheck",
+        "type": "object"
+      },
+      "WorldSnapshot": {
+        "additionalProperties": false,
+        "description": "`revision` counts committed world changes; motion does not bump it. `movement_seq` counts\nchanges to the movement plan. `last_input_seq` is the highest accepted input sequence, so a\nreloaded client can continue above it. `simulated_at` is the server time the state was integrated to.",
+        "properties": {
+          "activated_interaction_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "title": "Activated Interaction Ids",
+            "type": "array"
+          },
+          "active_generation_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Generation Id"
+          },
+          "active_objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background_music": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicReadyPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "contract_version": {
+            "const": 3,
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            },
+            "maxItems": 64,
+            "title": "Entities",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "facts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "dragon.freed",
+                "dragon.alive",
+                "dragon.can_hear",
+                "dragon.distracted",
+                "dragon.alert",
+                "gate.open",
+                "seal.owner",
+                "route.side_entered",
+                "bridge.active",
+                "player.region"
+              ]
+            },
+            "title": "Facts",
+            "type": "object"
+          },
+          "generation_summaries": {
+            "items": {
+              "$ref": "#/components/schemas/GenerationSummary"
+            },
+            "title": "Generation Summaries",
+            "type": "array"
+          },
+          "last_event_id": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Last Event Id",
+            "type": "integer"
+          },
+          "last_input_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Last Input Seq",
+            "type": "integer"
+          },
+          "movement": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "direction": "#/components/schemas/DirectionMovement",
+                    "route": "#/components/schemas/RouteMovement"
+                  },
+                  "propertyName": "mode"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RouteMovement"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DirectionMovement"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Movement"
+          },
+          "movement_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Movement Seq",
+            "type": "integer"
+          },
+          "navigation": {
+            "$ref": "#/components/schemas/Navigation"
+          },
+          "player": {
+            "$ref": "#/components/schemas/Player"
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scenario_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "scene_summaries": {
+            "items": {
+              "$ref": "#/components/schemas/SceneSummary"
+            },
+            "maxItems": 64,
+            "title": "Scene Summaries",
+            "type": "array"
+          },
+          "session_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "simulated_at": {
+            "format": "date-time",
+            "title": "Simulated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_version",
+          "session_id",
+          "branch_id",
+          "scenario_id",
+          "revision",
+          "movement_seq",
+          "last_input_seq",
+          "last_event_id",
+          "simulated_at",
+          "active_generation_id",
+          "player",
+          "entities",
+          "facts",
+          "evidence",
+          "active_objective",
+          "scene_summaries",
+          "generation_summaries",
+          "navigation",
+          "movement"
+        ],
+        "title": "WorldSnapshot",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Authoritative Darwin Engine backend (contract v3): durable sessions, deterministic commands and SSE.",
+    "title": "Darwin Engine API",
+    "version": "3.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/v1/sessions": {
+      "post": {
+        "operationId": "create_session_api_v1_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Session"
+      }
+    },
+    "/api/v1/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_session_api_v1_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Session"
+      }
+    },
+    "/api/v1/sessions/{session_id}/commands": {
+      "post": {
+        "operationId": "command_api_v1_sessions__session_id__commands_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "interact": "#/components/schemas/InteractCommand",
+                    "move_input": "#/components/schemas/MoveInputCommand",
+                    "move_to": "#/components/schemas/MoveToCommand",
+                    "say": "#/components/schemas/SayCommand",
+                    "set_goal": "#/components/schemas/SetGoalCommand",
+                    "stop": "#/components/schemas/StopCommand"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MoveToCommand"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MoveInputCommand"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StopCommand"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InteractCommand"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetGoalCommand"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SayCommand"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Command"
+      }
+    },
+    "/api/v1/sessions/{session_id}/events": {
+      "get": {
+        "operationId": "events_api_v1_sessions__session_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Persisted events strictly after the cursor, then live events; heartbeat comments keep the stream open."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Events"
+      }
+    },
+    "/api/v1/sessions/{session_id}/generations/{generation_id}": {
+      "get": {
+        "operationId": "generation_api_v1_sessions__session_id__generations__generation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "generation_id",
+            "required": true,
+            "schema": {
+              "title": "Generation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Generation"
+      }
+    },
+    "/api/v1/sessions/{session_id}/generations/{generation_id}/agents": {
+      "get": {
+        "operationId": "agent_run_api_v1_sessions__session_id__generations__generation_id__agents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "generation_id",
+            "required": true,
+            "schema": {
+              "title": "Generation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentRunRecord"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Agent Run Api V1 Sessions  Session Id  Generations  Generation Id  Agents Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Agent Run"
+      }
+    },
+    "/api/v1/sessions/{session_id}/generations/{generation_id}/route-map": {
+      "get": {
+        "operationId": "generation_route_map_api_v1_sessions__session_id__generations__generation_id__route_map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "generation_id",
+            "required": true,
+            "schema": {
+              "title": "Generation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationRouteMap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Generation Route Map"
+      }
+    },
+    "/api/v1/sessions/{session_id}/interventions": {
+      "post": {
+        "description": "Judge/debug fact change (allowlist: dragon.can_hear). Revalidates the pending generation.",
+        "operationId": "intervention_api_v1_sessions__session_id__interventions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterventionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Intervention"
+      }
+    },
+    "/api/v1/sessions/{session_id}/replays": {
+      "post": {
+        "description": "Labelled replay in a NEW session from the generation's pre-selection snapshot.",
+        "operationId": "replay_api_v1_sessions__session_id__replays_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Replay"
+      }
+    },
+    "/api/v1/sessions/{session_id}/scenes/{scene_id}": {
+      "get": {
+        "operationId": "scene_api_v1_sessions__session_id__scenes__scene_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Scene"
+      }
+    },
+    "/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result": {
+      "post": {
+        "operationId": "client_result_api_v1_sessions__session_id__scenes__scene_id__client_result_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneClientResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Client Result"
+      }
+    },
+    "/assets/{asset_id}.mp3": {
+      "get": {
+        "operationId": "audio_asset_assets__asset_id__mp3_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Audio Asset"
+      }
+    }
+  }
+}

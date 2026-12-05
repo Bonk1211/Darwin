@@ -97,22 +97,28 @@ try {
   await emit('world.changed', { revision: snapshot.revision });
   await page.waitForFunction(() => !document.querySelector('section[aria-label="Narration and captions"] button').disabled);
   snapshot = { ...snapshot, branch_id: fixture.snapshot.branch_id };
+  agentRun.status = 'running';
   const monitor = await context.newPage();
   monitor.on('pageerror', e => errors.push(e.message));
   await monitor.goto(monitorURL + '/?session=' + snapshot.session_id);
   await monitor.getByRole('tab', { name: 'Overview', exact: true }).click();
-  const team = monitor.getByRole('region', { name: 'Agent team contributions' });
-  for (const role of roles) await team.locator('[data-agent-role="' + role + '"]').waitFor();
-  await team.getByRole('heading', { name: 'Music Composer · Background score · succeeded' }).waitFor();
+  assert.equal(await monitor.getByRole('region', { name: 'Agent team contributions' }).count(), 0, 'Overview omits agent contributions');
+  await monitor.getByRole('tab', { name: 'Agent Island', exact: true }).click();
+  await monitor.locator('[data-agent-bubble="director"]').waitFor();
+  assert.equal(await monitor.locator('[data-agent-bubble]').count(), 5, 'Every island agent has a bubble');
+  agentRun.tasks.find(task => task.role === 'director').output_artifact = { reason: 'Live objective update from the Director' };
+  await monitor.waitForFunction(() => document.querySelector('[data-agent-bubble="director"]').textContent.includes('Live objective update from the Director'));
+  await monitor.locator('[data-agent-bubble="director"]').click();
+  assert.equal(await monitor.locator('#island-role-name').textContent(), 'Director');
   for (const width of [1280, 390]) {
     await monitor.setViewportSize({ width, height: 900 });
-    assert.ok(await team.evaluate(el => el.scrollWidth <= el.clientWidth), 'Agent contributions fit at ' + width + 'px');
+    await monitor.screenshot({ path: '/private/tmp/island-bubbles-' + width + '.png', fullPage: true });
     assert.ok(await monitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Monitor fits at ' + width + 'px');
   }
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ autoplayGate: true, lateSpeech: true, noHistoricalReplay: true, musicLoop: true, speechDucking: true,
     mute: true, authoritativeMusicRemoval: true, musicEvent: true, supersessionStopsAudio: true, branchReset: true,
-    fiveAgentMonitor: true, narrowMonitor: true }));
+    overviewOmitsAgentContributions: true, narrowMonitor: true }));
 } finally {
   await context.close();
   await browser.close();

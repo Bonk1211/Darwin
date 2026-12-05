@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-05",
+  "code_commit": "f22d253",
+  "method": "Fresh sequential real OpenRouter + hosted Supabase sessions; actual pointer controls; no forced selection or state edits. Each pass asserts readiness, bridge crossing, objective completion, selected narrative delivery, read-only dashboard cards and reload persistence. Task times include initial evidence persistence. Transaction spans include full SQL transaction/network/lock time, not isolated COMMIT. Costs are provider reported, not billing verification. Five runs are demo evidence, not a production reliability estimate.",
+  "passed": 2,
+  "runs_completed": 2,
+  "activation_seconds": {
+    "count": 2,
+    "median": 20.5609185,
+    "max": 20.836744
+  },
+  "runs": [
+    {
+      "run": "run-1",
+      "status": "passed",
+      "error": null,
+      "session": "s_5cff6eb500ce44939503",
+      "generation": "gen_3e69a3fd791b4bedaa24",
+      "scene": "scene_5bbed8df4d4847e8af47",
+      "activation_seconds": 20.836744,
+      "proposal_seconds": 18.189134,
+      "readiness_seconds": 2.64761,
+      "database_transaction_ms": {
+        "count": 188,
+        "median": 306.843,
+        "max": 1320.665
+      },
+      "position": [
+        18.491407301306694,
+        2,
+        12.492304055834365
+      ],
+      "dialogue": "The bell turned me from the stairs, and you have the seal. Follow the bridge beyond the terrace to the far landing.",
+      "tasks": [
+        {
+          "role": "router",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna-decisions-20261006",
+          "duration_ms": 1352.0777919329703,
+          "input_tokens": 2451,
+          "output_tokens": 0,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "director",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 11861.863416968845,
+          "input_tokens": 4957,
+          "output_tokens": 1835,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "builder",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 2521.5273749781772,
+          "input_tokens": 4116,
+          "output_tokens": 182,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "narrative",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 6515.556708094664,
+          "input_tokens": 4158,
+          "output_tokens": 505,
+          "cost_usd": 0,
+          "validation_errors": []
+        }
+      ]
+    },
+    {
+      "run": "run-2",
+      "status": "passed",
+      "error": null,
+      "session": "s_67e7a04366cd4dd896d9",
+      "generation": "gen_155a8533cbd2423c9724",
+      "scene": "scene_744dc38cd78c4034b856",
+      "activation_seconds": 20.285093,
+      "proposal_seconds": 17.357467,
+      "readiness_seconds": 2.927626,
+      "database_transaction_ms": {
+        "count": 211,
+        "median": 336.207,
+        "max": 1661.023
+      },
+      "position": [
+        18.496551756054465,
+        2,
+        12.488453220105477
+      ],
+      "dialogue": "The bell drew me away from the stairs. When the span is ready, walk east from the terrace to the far landing.",
+      "tasks": [
+        {
+          "role": "router",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna-decisions-20261006",
+          "duration_ms": 1229.3877920601517,
+          "input_tokens": 2546,
+          "output_tokens": 0,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "director",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 12196.376250009052,
+          "input_tokens": 5053,
+          "output_tokens": 1826,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "builder",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 2100.617083022371,
+          "input_tokens": 4229,
+          "output_tokens": 213,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "narrative",
+          "attempt": 1,
+          "status": "succeeded",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 4674.394291942008,
+          "input_tokens": 4271,
+          "output_tokens": 487,
+          "cost_usd": 0,
+          "validation_errors": []
+        }
+      ]
+    }
+  ],
+  "earlier_debugging": "The first post-fix bridge generated successfully, but the keyboard-pulse harness failed after upstream input queue changes. Pointer debugging exposed an entity-hitbox overlap; clear ground waypoints subsequently traversed that existing bridge. Those checks are separate from these fresh-session gates."
+}
