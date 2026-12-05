@@ -774,7 +774,7 @@ def test_superseded_narrative_never_delivered(make):
 
 
 def test_team_uses_real_engine_selection_and_persists_all_roles(make):
-    from app.agents import BriefBatch, BuildBatch, NarrativeBatch
+    from app.agents import ActionBatch, BuildBatch, NarrativeBatch
     from app.agent_team import AgentTeam
     from app.model_client import ModelResponse
     from app.model_router import ModelPool
@@ -785,14 +785,14 @@ def test_team_uses_real_engine_selection_and_persists_all_roles(make):
         async def decide(self,payload,*,deadline): return answer()
         async def generate(self,model,instructions,payload,output_type,*,deadline):
             ctx=DirectorContext.model_validate(payload['context']); draft=rehearsal_drafts(ctx)
-            if output_type is BriefBatch:
+            if issubclass(output_type, ActionBatch):
                 items=[]
                 for key,c in zip(('a','b'),draft.candidates):
-                    x=c.model_dump(exclude={'entities','navigation_patch','scene_spec','dialogue'})
-                    x.update(key=key,geometry={'template':c.scene_spec.template,'socket_id':ctx.sockets[0].socket_id,'entity_id':c.entities[0].entity_id} if c.scene_spec else None,
+                    x=c.model_dump(exclude={'entities','navigation_patch','scene_spec','dialogue','interactions','mechanic_tags'})
+                    x.update(key=key,action_ids=[i.interaction_id for i in c.interactions]+(['cross_bridge_1'] if c.scene_spec else []),
                              narrative={'speaker_id':'dragon_1','purpose':'Guide player'})
                     items.append(x)
-                result=BriefBatch(candidates=items)
+                result=output_type(candidates=items)
             elif output_type is BuildBatch:
                 result=BuildBatch(items=[{'key':k,'entities':c.entities,'navigation_patch':c.navigation_patch,'scene_spec':c.scene_spec} for k,c in zip(('a','b'),draft.candidates) if c.scene_spec])
             else: result=NarrativeBatch(items=[{'key':k,'lines':[LINE_NOW]} for k in ('a','b')])

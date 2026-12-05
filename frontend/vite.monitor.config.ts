@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => ({
       allow: [
         fileURLToPath(new URL('./', import.meta.url)),
         fileURLToPath(new URL('../contracts/', import.meta.url)),
+        fileURLToPath(new URL('../slides materials/01-logo-branching-gateway.png', import.meta.url)),
       ],
     },
     proxy: { '/api': backendTarget(mode) },

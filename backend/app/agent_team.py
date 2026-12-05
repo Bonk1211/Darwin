@@ -6,7 +6,8 @@ import uuid
 from datetime import datetime, timezone
 
 from pydantic import ValidationError
-from app.agents import BriefBatch, BuildBatch, NarrativeBatch, ROLE_PROMPTS, assemble, brief_problems
+from app.agents import (BuildBatch, NarrativeBatch, ROLE_PROMPTS, assemble, available_actions,
+    action_batch_schema, resolve_briefs, brief_problems)
 from app.contracts import AgentTaskRecord
 from app.director import DirectorError, _redact, _secret_values, _predicate_reasons
 from app.model_client import ModelClient
@@ -51,6 +52,8 @@ class TeamJob:
         self.tasks=set()
         self.narrative_task=None
         self.briefs=None
+        self.action_choices=None
+        self.available_actions = available_actions(ctx)
         self.cancelled=False
         self.parent=None
         self.repair_used=False
@@ -92,11 +95,13 @@ class TeamJob:
             return result
         except asyncio.CancelledError:
             record=record.model_copy(update={'status':'cancelled'}); raise
+        except TimeoutError:
+            message = f'{role.capitalize()} attempt {record.attempt} exceeded the shared proposal deadline.'
+            record = record.model_copy(update={'status': 'failed', 'validation_errors': [message]})
+            raise DirectorError('DIRECTOR_TIMEOUT', message) from None
         except Exception as e:
-            message=('Agent team exceeded its shared 60-second deadline.' if isinstance(e,TimeoutError)
-                     else e.message if isinstance(e,DirectorError) else 'Agent output failed validation.')
+            message=e.message if isinstance(e,DirectorError) else 'Agent output failed validation.'
             record=record.model_copy(update={'status':'failed','validation_errors':[message]})
-            if isinstance(e,TimeoutError): raise DirectorError('DIRECTOR_TIMEOUT',message) from None
             raise
         finally:
             record=record.model_copy(update={'ended_at':datetime.now(timezone.utc),
@@ -113,6 +118,11 @@ class TeamJob:
     async def _generate(self,role,output_type,briefs=None,feedback=()):
         model=self.team.pool.model(self.choices[role].tier)
         payload={'context':self.ctx.model_dump(mode='json'),'repair_feedback':list(feedback)}
+        if role == 'director':
+            payload['available_actions'] = {key: action.model_dump(mode='json', exclude_none=True)
+                                            for key, action in self.available_actions.items()}
+            if feedback and self.action_choices is not None:
+                payload['previous_briefs'] = self.action_choices.model_dump(mode='json')
         if briefs is not None:
             field = 'geometry' if role == 'builder' else 'narrative'
             payload['briefs'] = {'candidates':[b.model_dump(mode='json') for b in briefs.candidates if getattr(b,field) is not None]}
@@ -144,6 +154,8 @@ class TeamJob:
         return batch
 
     async def proposals(self):
+        if len({action.mechanic for action in self.available_actions.values()}) < 2:
+            raise DirectorError('TEAM_REJECTED', 'The current world has fewer than two available mechanisms.')
         await self._route(('director','builder','narrative'),[])
         feedback=[]; redo_director=True
         for attempt in (1,2):
@@ -154,7 +166,9 @@ class TeamJob:
                     if self.narrative_task:
                         self.narrative_task.cancel()
                         await asyncio.gather(self.narrative_task,return_exceptions=True)
-                    self.briefs=await self._generate('director',BriefBatch,feedback=feedback)
+                    schema = action_batch_schema(tuple(self.available_actions))
+                    self.action_choices = await self._generate('director', schema, feedback=feedback)
+                    self.briefs = resolve_briefs(self.action_choices, self.available_actions)
                     problems=brief_problems(self.briefs,self.ctx)
                     if problems:
                         raise DirectorError('DIRECTOR_MALFORMED','; '.join(problems)[:1500])

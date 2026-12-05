@@ -1,7 +1,7 @@
 import asyncio
 import pytest
 from app.agent_team import AgentTeam
-from app.agents import BriefBatch, BuildBatch, NarrativeBatch
+from app.agents import ActionBatch, BuildBatch, NarrativeBatch
 from app.model_client import ModelResponse
 from app.model_router import ModelPool
 from test_agents import split_draft
@@ -19,10 +19,13 @@ class Client:
     async def generate(self,model,instructions,payload,output_type,*,deadline):
         self.calls.append((output_type,deadline))
         briefs,build=split_draft()
-        if output_type is BriefBatch:
+        if issubclass(output_type, ActionBatch):
             from app.agents import NarrativeBrief
             briefs.candidates[0].narrative=NarrativeBrief(speaker_id='dragon_1',purpose='Guide the crossing')
-            result=briefs
+            result=output_type(candidates=[dict(
+                **brief.model_dump(exclude={'mechanic_tags','interactions','geometry'}),
+                action_ids=[i.interaction_id for i in brief.interactions] + (['cross_bridge_1'] if brief.geometry else []),
+            ) for brief in briefs.candidates])
         elif output_type is BuildBatch:
             await self.started.wait(); result=build
         else:
@@ -68,7 +71,7 @@ async def test_director_repair_invalidates_dependents():
         return ['OBJECTIVE_REACHABLE: impossible goal'] if checks==1 else []
     job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=validate,report=report)
     await job.proposals()
-    assert sum(t is BriefBatch for t,_ in c.calls)==2
+    assert sum(issubclass(t, ActionBatch) for t,_ in c.calls)==2
     c.release.set(); await job.narrative(); await job.cancel()
 
 @pytest.mark.asyncio
@@ -133,7 +136,7 @@ async def test_director_grounding_errors_repair_director():
         return ['candidate[0]: grounded_in_event_ids cites unknown events [999].'] if checks==1 else []
     job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=validate,report=report)
     await job.proposals();await job.narrative();await job.cancel()
-    assert sum(t is BriefBatch for t,_ in c.calls)==2
+    assert sum(issubclass(t, ActionBatch) for t,_ in c.calls)==2
 
 @pytest.mark.asyncio
 async def test_specialists_receive_only_delegated_briefs():
@@ -150,17 +153,17 @@ async def test_invalid_director_brief_repairs_before_specialists():
     class InvalidFirst(Client):
         async def generate(self,model,instructions,payload,output_type,*,deadline):
             result=await super().generate(model,instructions,payload,output_type,deadline=deadline)
-            if output_type is BriefBatch and sum(t is BriefBatch for t,_ in self.calls)==1:
-                result.parsed.candidates[1].interactions=[]
+            if issubclass(output_type, ActionBatch) and sum(issubclass(t, ActionBatch) for t,_ in self.calls)==1:
+                result.parsed.candidates[1].grounded_in_event_ids=[99999]
             return result
     c=InvalidFirst();c.release.set();trace=[]
     async def capture(record): trace.append(record)
     job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=capture)
     await job.proposals();await job.narrative();await job.cancel()
-    assert sum(t is BriefBatch for t,_ in c.calls)==2
+    assert sum(issubclass(t, ActionBatch) for t,_ in c.calls)==2
     assert sum(t is BuildBatch for t,_ in c.calls)==1
     assert sum(t is NarrativeBatch for t,_ in c.calls)==1
-    assert any(t.role=='director' and t.status=='failed' and 'ring' in str(t.validation_errors) for t in trace)
+    assert any(t.role=='director' and t.status=='failed' and 'grounded_in_event_ids' in str(t.validation_errors) for t in trace)
 
 @pytest.mark.asyncio
 async def test_repair_budget_is_bounded_and_deadline_error_is_truthful():
@@ -175,3 +178,63 @@ async def test_repair_budget_is_bounded_and_deadline_error_is_truthful():
         await job.proposals()
     assert trace[-1].status=='failed' and 'deadline' in trace[-1].validation_errors[0]
     assert c.decisions<=1
+
+
+@pytest.mark.asyncio
+async def test_repair_unknown_action_before_dispatching_specialists():
+    class UnknownAction(Client):
+        async def generate(self, model, instructions, payload, output_type, *, deadline):
+            result = await super().generate(model, instructions, payload, output_type, deadline=deadline)
+            if issubclass(output_type, ActionBatch):
+                if not payload['repair_feedback']:
+                    candidate = result.parsed.candidates[1]
+                    candidate.action_ids = ['invented_action']
+                else:
+                    assert payload['repair_feedback'] == ['candidate b: select distinct IDs from available_actions.']
+                    assert payload['previous_briefs']['candidates'][1]['action_ids'] == ['invented_action']
+            return result
+
+    client = UnknownAction()
+    client.release.set()
+    job = AgentTeam(client, ModelPool()).start(seal_owned_ctx(), validate=lambda _: [], report=report)
+    await job.proposals()
+    await job.narrative()
+    assert all(issubclass(output, ActionBatch) for output, _ in client.calls[:2])
+    assert [output for output, _ in client.calls].count(BuildBatch) == 1
+    await job.cancel()
+
+
+@pytest.mark.asyncio
+async def test_timeout_records_role_and_attempt():
+    from app.director import DirectorError
+
+    records = []
+
+    async def capture(task):
+        records.append(task)
+
+    job = AgentTeam(Client(), ModelPool()).start(seal_owned_ctx(), validate=lambda _: [], report=capture)
+    job.attempt = 2
+    job.deadline = asyncio.get_running_loop().time()
+    with pytest.raises(DirectorError) as caught:
+        await job._call('director', 'test', {}, lambda: asyncio.sleep(5))
+    assert caught.value.code == 'DIRECTOR_TIMEOUT'
+    assert caught.value.message == 'Director attempt 2 exceeded the shared proposal deadline.'
+    assert records[-1].status == 'failed'
+    assert records[-1].validation_errors == [caught.value.message]
+
+
+
+@pytest.mark.asyncio
+async def test_completed_bridge_and_bell_stop_before_any_paid_calls():
+    from app.director import DirectorError
+
+    ctx = seal_owned_ctx()
+    ctx.facts.update({'bridge.active': True, 'dragon.distracted': True})
+    client = Client()
+    job = AgentTeam(client, ModelPool()).start(ctx, validate=lambda _: [], report=report)
+    with pytest.raises(DirectorError, match='fewer than two available mechanisms') as caught:
+        await job.proposals()
+    assert caught.value.code == 'TEAM_REJECTED'
+    assert client.decisions == 0
+    assert client.calls == []

@@ -15,6 +15,11 @@ async (page) => {
     if (request.url().includes('/api/v1/')) requests.push({ method: request.method(), url: request.url() });
   });
   const check = (condition, message) => { if (!condition) throw new Error(message); };
+  async function waitForTrail(eventId) {
+    await p.getByRole('tab', { name: 'Agent Island', exact: true }).click();
+    await p.getByText(`Event trail (${Math.min(100, eventId)})`, { exact: true }).waitFor();
+    await p.getByRole('tab', { name: 'Evidence', exact: true }).click();
+  }
   const results = [];
   let stage = 'health';
   try {
@@ -34,8 +39,9 @@ async (page) => {
       const requestStart = requests.length;
       await p.goto(`${origin}/?session=${encodeURIComponent(initial.session_id)}`);
       // An empty fresh session may flush proxy headers with the first 15-second heartbeat.
-      await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor({ timeout: 25000 });
+      await p.getByRole('status', { name: 'Connection: connected' }).waitFor({ timeout: 25000 });
       check(await p.evaluate(() => EventSource.toString().includes('[native code]')), 'EventSource must be native');
+      await p.getByRole('tab', { name: 'Evidence' }).click();
       let inputSeq = initial.last_input_seq;
       const timings = [];
       let lastCommand;
@@ -68,8 +74,8 @@ async (page) => {
       check(snapshot.facts['route.side_entered'] === (route === 'side_route'), 'Wrong route outcome');
       check(snapshot.facts['dragon.distracted'] === (route === 'distraction'), 'Wrong distraction outcome');
       check(!snapshot.evidence.some(item => item.kind === 'stated'), 'This run must not submit a stated goal');
-      await p.getByText(`Event trail (${snapshot.last_event_id})`, { exact: true }).waitFor();
-      const trail = await p.locator('.event-list li').allTextContents();
+      await waitForTrail(snapshot.last_event_id);
+      const trail = await p.locator('[data-disclosure-key="events"] .session-event-log li').allTextContents();
       check(trail.filter(text => text.includes('objective.completed')).length === 1, 'Objective completion duplicated');
       const beforeRefresh = await p.locator('.monitor-flow').innerText();
       const initialRequests = requests.slice(requestStart);
@@ -86,9 +92,9 @@ async (page) => {
       stage = `${route}: persisted refresh`;
       const reloadStart = requests.length;
       await p.reload();
-      await p.getByText(`Event trail (${afterRetry.last_event_id})`, { exact: true }).waitFor();
+      await waitForTrail(afterRetry.last_event_id);
       check(await p.locator('.monitor-flow').innerText() === beforeRefresh, 'Refresh changed the causal evidence');
-      check(JSON.stringify(await p.locator('.event-list li').allTextContents()) === JSON.stringify(trail), 'Refresh or retry duplicated events');
+      check(JSON.stringify(await p.locator('[data-disclosure-key="events"] .session-event-log li').allTextContents()) === JSON.stringify(trail), 'Refresh or retry duplicated events');
       const reloadRequests = requests.slice(reloadStart);
       check(reloadRequests.filter(request => request.url.includes('/events?')).length === 1, 'Refresh opened multiple streams');
       check(reloadRequests.every(request => request.method === 'GET'), 'Refresh issued a mutation');
@@ -100,7 +106,7 @@ async (page) => {
       if (route === 'side_route') {
         stage = `${route}: disconnected monitor`;
         await context.setOffline(true);
-        await p.getByRole('status').filter({ hasText: 'Displayed records may be stale.' }).waitFor();
+        await p.getByRole('status', { name: /Connection: (offline|reconnecting)/ }).waitFor();
         check(await p.locator('.monitor-flow').innerText() === beforeRefresh, 'Disconnect discarded the last committed state');
         // Submit through the supplied page's separate, online context while this monitor is offline.
         const response = await page.request.post(`${api}/commands`, { data: {
@@ -115,11 +121,11 @@ async (page) => {
         stage = `${route}: reconnect and replay`;
         await context.setOffline(false);
         await p.getByText('player_1 closed gate_1.', { exact: true }).waitFor({ timeout: 15000 });
-        await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+        await p.getByRole('status', { name: 'Connection: connected' }).waitFor();
         const recovered = await (await context.request.get(api)).json();
-        await p.getByText(`Event trail (${recovered.last_event_id})`, { exact: true }).waitFor();
+        await waitForTrail(recovered.last_event_id);
         check(recovered.facts['seal.owner'] === 'player_1' && recovered.active_objective === null, 'Reconnect lost completed achievement');
-        check((await p.locator('.event-list li').allTextContents()).filter(text => text.includes('objective.completed')).length === 1,
+        check((await p.locator('[data-disclosure-key="events"] .session-event-log li').allTextContents()).filter(text => text.includes('objective.completed')).length === 1,
           'Reconnect duplicated completion');
         check(requests.slice(requestStart).every(request => request.method === 'GET'), 'Reconnect issued a monitor mutation');
         reconnect = { event_count: recovered.last_event_id, missed_gate_close_replayed: true, seal_retained: true };

@@ -90,3 +90,75 @@ def test_brief_problems_rejects_unknown_references_before_building(problem):
     elif problem=='speaker': first.narrative=NarrativeBrief(speaker_id='player_1',purpose='Guide')
     else: briefs.candidates[1].interactions[0].interaction_id='invented_ring'
     assert brief_problems(briefs,seal_owned_ctx())
+
+def test_post_bell_director_schema_and_canonical_binding():
+    from app.agents import action_batch_schema, available_actions, resolve_briefs
+
+    ctx = seal_owned_ctx()
+    ctx.facts['dragon.distracted'] = True
+    next(b for b in ctx.barriers if b.kind == 'gate').open = True
+    actions = available_actions(ctx)
+    assert set(actions) == {'cross_bridge_1', 'toggle_gate_1'}
+    assert actions['toggle_gate_1'].description.startswith('Close')
+    schema = action_batch_schema(tuple(actions))
+    briefs, _ = split_draft()
+    candidates = [
+        dict(**b.model_dump(exclude={'mechanic_tags', 'interactions', 'geometry'}), action_ids=[action])
+        for b, action in zip(briefs.candidates, ('cross_bridge_1', 'toggle_gate_1'))
+    ]
+    bound = resolve_briefs(schema(candidates=candidates), actions)
+    assert bound.candidates[0].geometry.entity_id == ctx.sockets[0].entity_id
+    assert bound.candidates[1].mechanic_tags == ['switch_door']
+    assert bound.candidates[1].interactions[0].interaction_id == 'toggle_gate_1'
+    candidates[1]['action_ids'] = ['ring_bell_1']
+    with pytest.raises(ValidationError):
+        schema(candidates=candidates)
+
+
+def test_new_bell_and_authored_interactions_can_be_combined():
+    from app.agents import available_actions, action_batch_schema, resolve_briefs
+    from test_director import start_ctx
+
+    actions = available_actions(start_ctx())
+    briefs, _ = split_draft()
+    candidates = [
+        dict(**b.model_dump(exclude={'mechanic_tags','interactions','geometry'}), action_ids=ids)
+        for b, ids in zip(briefs.candidates, (['place_bell_2','pickup_seal_1'], ['toggle_gate_1']))
+    ]
+    resolved = resolve_briefs(action_batch_schema(tuple(actions))(candidates=candidates), actions)
+    first = resolved.candidates[0]
+    assert first.mechanic_tags == ['sound_distraction', 'item_retrieval']
+    assert first.geometry.template == 'bell'
+    assert first.interactions[0].entity_id == first.geometry.entity_id
+    assert first.interactions[1].interaction_id == 'pickup_seal_1'
+
+
+@pytest.mark.parametrize('facts', [{'bridge.active': True}, {}])
+def test_bridge_requires_an_unused_socket_and_missing_dragon_facts_offer_no_distraction(facts):
+    from app.agents import available_actions
+
+    ctx = seal_owned_ctx()
+    ctx.facts = facts
+    actions = available_actions(ctx)
+    assert 'cross_bridge_1' not in actions
+    assert 'ring_bell_1' not in actions
+
+
+def test_canonical_generated_bell_without_socket_passes_early_validation():
+    from app.agents import action_batch_schema, available_actions, brief_problems, resolve_briefs
+    from test_director import start_ctx
+
+    ctx = start_ctx()
+    actions = available_actions(ctx)
+    candidates = [dict(
+        key=key, title=title, grounded_in_event_ids=[], preconditions=[], intent_matches=[], narrative=None,
+        action_ids=[action], objective={'objective_id': action, 'description': title,
+            'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': interaction}}]},
+    ) for key, title, action, interaction in (
+        ('a', 'Ring the new bell', 'place_bell_2', 'ring_bell_2'),
+        ('b', 'Open the side gate', 'toggle_gate_1', 'toggle_gate_1'),
+    )]
+    briefs = resolve_briefs(action_batch_schema(tuple(actions))(candidates=candidates), actions)
+    assert briefs.candidates[0].geometry.template == 'bell'
+    assert briefs.candidates[0].geometry.socket_id is None
+    assert brief_problems(briefs, ctx) == []

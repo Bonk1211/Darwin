@@ -41,14 +41,19 @@ async function run() {
     await page.goto(`${origin}/?sample=active`);
     await page.getByRole('textbox', { name: 'Game session ID' }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'Explore mock tree' }).count(), 0);
-    assert.equal(await page.getByRole('button', { name: 'Agent Island' }).count(), 0);
+    assert.equal(await page.getByRole('tab', { name: 'Agent Island' }).count(), 0);
     assert.deepEqual(emptyRequests, [], 'An empty dashboard must not create or fetch a session');
     await attachFixture(context);
     await page.getByRole('textbox', { name: 'Game session ID' }).fill(fixture.snapshot.session_id);
     await page.getByRole('button', { name: 'Open session' }).click();
     await page.locator('.island-map-label').first().waitFor();
     await page.screenshot({ path: path.join(artifacts, 'desktop.png'), fullPage: true });
-    assert.equal(await page.getByRole('button', { name: 'Agent Island', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('tab', { name: 'Agent Island', exact: true }).getAttribute('aria-selected'), 'true');
+    await page.getByRole('heading', { name: 'Darwin Engine', level: 1 }).waitFor();
+    assert.deepEqual(await page.getByRole('tab').allTextContents(), ['Overview', 'Agent Island', 'Evidence', 'Build tools']);
+    await page.getByRole('tab', { name: 'Agent Island' }).press('ArrowRight');
+    assert.equal(await page.getByRole('tab', { name: 'Evidence' }).getAttribute('aria-selected'), 'true');
+    await page.getByRole('tab', { name: 'Evidence' }).press('ArrowLeft');
     const darwin = page.locator('.island-role-buttons button').nth(1);
     await darwin.focus(); await page.keyboard.press('Enter');
     assert.equal(await page.locator('#island-role-name').innerText(), 'Darwin');
@@ -58,24 +63,27 @@ async function run() {
     await page.mouse.click(label.x + label.width / 2, label.y + label.height + 27);
     assert.equal(await page.locator('#island-role-name').innerText(), 'Builder');
 
-    await page.getByRole('button', { name: 'Activity View', exact: true }).click();
+    await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     assert.equal(await page.locator('.island-surface canvas').count(), 0);
-    await page.getByRole('button', { name: 'Evidence', exact: true }).click();
+    await page.getByRole('tab', { name: 'Evidence', exact: true }).click();
     await page.locator('[data-disclosure-key="proposals"] > summary').click();
-    await page.getByRole('button', { name: 'Agent Island', exact: true }).click();
-    await page.getByRole('button', { name: 'Activity View', exact: true }).click();
+    await page.getByRole('tab', { name: 'Agent Island', exact: true }).click();
+    await page.getByRole('tab', { name: 'Evidence', exact: true }).click();
     assert.equal(await page.locator('[data-disclosure-key="proposals"]').getAttribute('open'), '');
-    assert.equal(await page.getByRole('button', { name: 'Evidence', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('tab', { name: 'Evidence', exact: true }).getAttribute('aria-selected'), 'true');
     await page.screenshot({ path: path.join(artifacts, 'activity-desktop.png'), fullPage: true });
     await page.reload();
-    assert.equal(await page.getByRole('button', { name: 'Activity View', exact: true }).getAttribute('aria-pressed'), 'true');
-    await page.getByRole('button', { name: 'Agent Island', exact: true }).click();
+    assert.equal(await page.getByRole('tab', { name: 'Evidence', exact: true }).getAttribute('aria-selected'), 'true');
+    await page.getByRole('tab', { name: 'Agent Island', exact: true }).click();
     await page.locator('#generation-select').selectOption('gen_initial');
-    await page.getByText('Historical selection · static recorded state').waitFor();
-    await page.getByRole('button', { name: 'Activity View', exact: true }).click();
+    assert.equal(await page.locator('.view-bar').getByLabel('Inspect generation').inputValue(), 'gen_initial');
+    await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     assert.equal(await page.locator('#generation-select').inputValue(), 'gen_initial');
-    await page.getByRole('button', { name: 'Agent Island', exact: true }).click();
-    await page.locator('#generation-select').selectOption('');
+    await page.getByRole('tab', { name: 'Agent Island', exact: true }).click();
+    await page.locator('.view-bar').getByText('Pinned generation gen_initial', { exact: true }).waitFor();
+    await page.locator('.view-bar').getByRole('button', { name: 'Follow latest', exact: true }).click();
+    assert.equal(await page.locator('#generation-select').inputValue(), '');
+    assert.equal(await page.locator('.generation-pin').count(), 0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.island-map-label').first().waitFor();
@@ -84,7 +92,7 @@ async function run() {
     const details = await page.locator('.island-details').boundingBox();
     assert.ok(details.y >= surface.y + surface.height - 1, 'Narrow details must be below the island');
     await page.screenshot({ path: path.join(artifacts, 'narrow.png'), fullPage: true });
-    await page.getByRole('button', { name: 'Activity View', exact: true }).click();
+    await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({ path: path.join(artifacts, 'activity-narrow.png'), fullPage: true });
     await context.close();
@@ -127,9 +135,9 @@ async function run() {
     await p.getByText('No agent trace recorded. This generation may use the single Director.').waitFor({ state: 'attached' });
     const before = requests.length;
     for (let i = 0; i < 3; i++) {
-      await p.getByRole('button', { name: 'Activity View', exact: true }).click();
+      await p.getByRole('tab', { name: 'Overview', exact: true }).click();
       assert.equal(await p.locator('.island-surface canvas').count(), 0);
-      await p.getByRole('button', { name: 'Agent Island', exact: true }).click();
+      await p.getByRole('tab', { name: 'Agent Island', exact: true }).click();
     }
     assert.equal(requests.length, before, 'Toggling must not fetch or send commands');
     assert.equal(await p.evaluate(() => window.__streams.length), 1);
@@ -157,7 +165,7 @@ async function run() {
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange')); });
     await p.locator('.island-map-label').first().waitFor();
     await p.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await p.locator('.island-context').filter({ hasText: 'Connection: offline' }).waitFor();
+    await p.getByRole('status', { name: 'Connection: offline' }).waitFor();
     await p.locator('.island-role-buttons button').nth(1).filter({ hasText: 'Unavailable' }).waitFor();
     await p.evaluate(() => window.__streams.at(-1).onopen());
     data = structuredClone(fixture); data.snapshot.last_event_id = 30;
@@ -166,19 +174,19 @@ async function run() {
     await p.locator('.island-role-buttons button').nth(2).click();
     await p.locator('.island-details').getByText(/Persisted recipe:/).waitFor();
     const preparedReads = requests.length;
-    await p.getByRole('button', { name: 'Activity View', exact: true }).click();
-    await p.getByRole('button', { name: 'Agent Island', exact: true }).click();
+    await p.getByRole('tab', { name: 'Overview', exact: true }).click();
+    await p.getByRole('tab', { name: 'Agent Island', exact: true }).click();
     assert.equal(requests.length, preparedReads, 'Both views share the same persisted scene read');
     assert.ok(requests.every(r => r.startsWith('GET ')), 'Observation must not issue gameplay mutations');
-    // Context loss must retain role inspection and an explicit Activity View escape.
+    // Context loss must retain role inspection and an explicit Overview escape.
     await p.waitForFunction(() => [...window.__contexts].some(ctx => ctx.canvas === document.querySelector('.island-surface canvas')));
     await p.evaluate(() => {
       const canvas = document.querySelector('.island-surface canvas');
       const gl = [...window.__contexts].find(ctx => ctx.canvas === canvas);
       gl.getExtension('WEBGL_lose_context').loseContext();
     });
-    await p.getByRole('button', { name: 'Open Activity View', exact: true }).click();
-    assert.equal(await p.getByRole('button', { name: 'Activity View', exact: true }).getAttribute('aria-pressed'), 'true');
+    await p.getByRole('button', { name: 'Open Overview', exact: true }).click();
+    assert.equal(await p.getByRole('tab', { name: 'Overview', exact: true }).getAttribute('aria-selected'), 'true');
     // Controlled team evidence must survive the new presentation shell and remain read-only.
     const generation = data.generations.at(-1);
     trace = { schema_version: 1, mode: 'team', session_id: data.snapshot.session_id,
@@ -191,8 +199,7 @@ async function run() {
         cost_usd: null, input_artifact: {}, output_artifact: { reason: `Controlled ${role} contribution` }, validation_errors: [],
       })) };
     await p.reload();
-    await p.getByRole('button', { name: 'Activity View', exact: true }).click();
-    await p.getByRole('button', { name: 'Overview', exact: true }).click();
+    await p.getByRole('tab', { name: 'Overview', exact: true }).click();
     for (const role of ['router', 'director', 'builder', 'narrative']) {
       await p.locator(`[data-agent-role="${role}"]`).getByText(`Controlled ${role} contribution`, { exact: true }).waitFor();
     }
@@ -210,11 +217,11 @@ async function run() {
     });
     const fallback = await unsupported.newPage();
     await fallback.goto(sessionUrl);
-    await fallback.getByRole('button', { name: 'Open Activity View', exact: true }).waitFor();
+    await fallback.getByRole('button', { name: 'Open Overview', exact: true }).waitFor();
     await fallback.locator('.island-role-buttons button').nth(2).click();
     assert.equal(await fallback.locator('#island-role-name').innerText(), 'Builder');
-    await fallback.getByRole('button', { name: 'Open Activity View', exact: true }).click();
-    assert.equal(await fallback.getByRole('button', { name: 'Activity View', exact: true }).getAttribute('aria-pressed'), 'true');
+    await fallback.getByRole('button', { name: 'Open Overview', exact: true }).click();
+    assert.equal(await fallback.getByRole('tab', { name: 'Overview', exact: true }).getAttribute('aria-selected'), 'true');
     await unsupported.close();
     if (process.env.LOCAL_ORIGIN) {
       const local = await browser.newContext({ viewport: { width: 1440, height: 1000 } });

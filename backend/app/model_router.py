@@ -9,6 +9,10 @@ from app.model_client import ModelClient
 Role = Literal['director','builder','narrative']
 ModelTier = Literal['fast','reasoning']
 
+# At most one initial decision and one repair decision share a 60s team job.
+INITIAL_ROUTING_SECONDS = 5.0
+REPAIR_ROUTING_SECONDS = 2.0
+
 
 @dataclass(frozen=True)
 class ModelPool:
@@ -42,10 +46,22 @@ class ModelRouter:
             'criteria': {'fast':f'{self.pool.fast}: fast response for bounded structured generation.',
                          'reasoning':f'{self.pool.reasoning}: deeper reasoning for interdependent constraints.'}}
                      for role in roles}
-        response = await self.client.decide({'model':self.model,'state':{'world':ctx.model_dump(mode='json'),
+        # The router assigns workers. Those workers receive the full world and geometry.
+        world = ctx.model_dump(mode='json', include={
+            'trigger', 'facts', 'player', 'active_objective', 'completed_objective_ids',
+            'activated_interaction_ids', 'stated_intents',
+        })
+        world['recent_outcomes'] = [outcome.kind for outcome in ctx.recent_outcomes]
+        world['available_sockets'] = [socket.kind for socket in ctx.sockets]
+        now = asyncio.get_running_loop().time()
+        routing_seconds = REPAIR_ROUTING_SECONDS if feedback else INITIAL_ROUTING_SECONDS
+        routing_deadline = min(now + routing_seconds, deadline)
+        if routing_deadline <= now:
+            raise DirectorError('DIRECTOR_TIMEOUT', 'The shared deadline expired before routing.')
+        response = await self.client.decide({'model':self.model,'state':{'world':world,
             'roles':{'director':'Design two different playable objectives', 'builder':'Build bounded bridge/bell geometry for those objectives',
-                     'narrative':'Write short fact-consistent guidance from existing characters'}, 'feedback':feedback, 'remaining_seconds':max(0,deadline-asyncio.get_running_loop().time())},
-            'questions':questions}, deadline=deadline)
+                     'narrative':'Write short fact-consistent guidance from existing characters'}, 'feedback':feedback, 'remaining_seconds':deadline-now},
+            'questions':questions}, deadline=routing_deadline)
         choices = {}
         try:
             for role in roles:

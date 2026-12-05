@@ -35,7 +35,7 @@ export function App() {
     </header>
     {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line">
       {monitorUrl && snapshot
-        ? <a href={monitorUrl.href} target="_blank" rel="noopener" title="Open Evolution Monitor">{snapshot.session_id}</a>
+        ? <a href={monitorUrl.href} target="_blank" rel="noopener" title="Open Darwin Engine dashboard">{snapshot.session_id}</a>
         : <span>{snapshot?.session_id ?? 'Connecting to session…'}</span>}
       <span>Revision {snapshot?.revision ?? '—'} · contract v{snapshot?.contract_version ?? '—'}</span></div>}
     {dataMode === 'live' && <ReplayNotice />}

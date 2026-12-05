@@ -1,14 +1,14 @@
 import { AgentTeam } from './AgentTeam';
 import { EvolutionTree } from './EvolutionTree';
-import { useState, useEffect, useSyncExternalStore } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
-import { useDisclosurePreferences } from './preferences';
 import { MonitorTools, RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence, generationFailure } from './evidence';
+import { SessionEventLog } from './SessionEventLog';
 import { RouteComparison } from './RouteComparison';
-import { MonitorPresentation } from './MonitorPresentation';
+import { MonitorPresentation, type MonitorView } from './MonitorPresentation';
 import { MonitorSceneProvider } from './monitorScenes';
 
 const factLabels: Record<FactKey, string> = {
@@ -34,7 +34,7 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
   const observed = state.events.filter(event => event.type !== 'command.rejected');
 
   return <section className="monitor local-monitor" aria-labelledby="monitor-title">
-    <div className="panel-heading"><h2 id="monitor-title">Activity View</h2></div>
+    <div className="panel-heading"><h2 id="monitor-title">Overview</h2></div>
     <p className="muted">No Game Master connected.</p>
     <h3>Current facts</h3>
     <dl className="facts">
@@ -51,13 +51,14 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
 }
 
 export function EvolutionMonitor({ standalone = false }: { standalone?: boolean }) {
-  return <MonitorSceneProvider><MonitorPresentation><ActivityView standalone={standalone} /></MonitorPresentation></MonitorSceneProvider>;
+  return <MonitorSceneProvider><MonitorPresentation standalone={standalone}>{(view, setView) =>
+    <SessionDetails standalone={standalone} view={view} setView={setView} />
+  }</MonitorPresentation></MonitorSceneProvider>;
 }
 
-function ActivityView({ standalone }: { standalone: boolean }) {
-  const [view, setView] = useState<'Overview' | 'Evidence' | 'Build tools'>('Overview');
-  const { snapshot, generation: currentGeneration, events, scriptedDirector, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
-  const root = useDisclosurePreferences(snapshot?.session_id);
+function SessionDetails({ standalone, view, setView }: { standalone: boolean; view: MonitorView; setView: (view: MonitorView) => void }) {
+  const { snapshot, generation: currentGeneration, events, scriptedDirector, selectedGenerationId, selectGeneration, dataMode, local } = useRuntime();
+  const root = useRef<HTMLElement>(null);
   const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
   useEffect(() => {
     if (!target || target.generation !== selectedGenerationId || target.generation !== currentGeneration?.generation_id ||
@@ -89,22 +90,13 @@ function ActivityView({ standalone }: { standalone: boolean }) {
         </> : <p className="muted">{generation ? 'No proposal selected yet.' : 'Waiting for a generation.'}</p>}
       </section>;
 
-  return <section ref={root} className="monitor" aria-labelledby="monitor-title">
+  return <section ref={root} className="monitor" aria-label="Session details">
     <div className="panel-heading">
-      <h1 id="monitor-title">Activity View</h1>
       {standalone && snapshot && <dl className="workspace-counts">
         <div><dt>Generations</dt><dd>{snapshot.generation_summaries.length}</dd></div>
         <div><dt>Recent events</dt><dd>{events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id).length}</dd></div>
       </dl>}
     </div>
-    {standalone && <div className="view-bar">
-      <div className="workspace-views" role="group" aria-label="Dashboard views">
-        {(['Overview', 'Evidence', 'Build tools'] as const).map(name =>
-          <button key={name} aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>)}
-      </div>
-      <span className="workspace-mode">{connection}</span>
-    </div>}
-    {selectedGenerationId && <p className="notice">Pinned generation {selectedGenerationId} {standalone && view !== 'Overview' && <button onClick={() => selectGeneration(null)}>Follow latest</button>}</p>}
     <div hidden={standalone && view !== 'Overview'}>
     <EvolutionTree inspectProposal={(id, candidate) => {
       if (!snapshot) return;
@@ -120,12 +112,7 @@ function ActivityView({ standalone }: { standalone: boolean }) {
       <RouteComparison />
       <section className="monitor-step monitor-world-events" aria-labelledby="monitor-world">
         <h3 id="monitor-world">World event</h3>
-        {consequences.length > 0 ? <ul className="monitor-evidence">{consequences.map((event) => <li key={event.event_id}>
-          <span>{event.type === 'world.changed'
-            ? `World updated to revision ${event.payload.revision}`
-            : event.type === 'outcome.committed' ? event.payload.detail : `Objective completed: ${event.payload.objective_id}`}</span>
-          <small className="monitor-reference">Event #{event.event_id}</small>
-        </li>)}</ul> : <p className="muted">No linked world event.</p>}
+        {consequences.length > 0 ? <SessionEventLog events={consequences} label="World event log" /> : <p className="muted">No linked world event.</p>}
         {factKeys.length > 0 && <>
           <h4>{generation ? `State used for planning · revision ${generation.source_revision}` : `Current state · revision ${snapshot?.revision}`}</h4>
           <dl className="monitor-facts">{factKeys.map((key) => {
@@ -195,10 +182,6 @@ function ActivityView({ standalone }: { standalone: boolean }) {
           </li>)}</ul>}
         </article>;
       })}</div>
-    </details>}
-    {events.length > 0 && <details data-disclosure-key="events"><summary>Event trail ({events.length})</summary>
-      <ol className="event-list">{events.map((event) =>
-        <li key={event.event_id}><code>#{event.event_id}</code> {event.type}</li>)}</ol>
     </details>}
     </div>
   </section>;

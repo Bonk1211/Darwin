@@ -1,0 +1,23 @@
+.session-event-log {
+  margin: 10px 0; padding: 0; list-style: none; max-height: 24rem; overflow-y: auto;
+  border: 1px solid var(--inset, #34473b); border-radius: 6px; background: #111815;
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.session-event-log li {
+  display: grid; grid-template-columns: 10ch minmax(4ch, max-content) 19ch minmax(0, 1fr);
+  align-items: baseline; gap: 2px 12px; padding: 8px 12px;
+}
+.session-event-log li + li { border-top: 1px solid var(--inset, #34473b); }
+.session-event-log li:nth-child(even) { background: #19201b; }
+.session-event-log time, .session-event-log .log-id { color: #b5bcae; }
+.session-event-log code { background: none; padding: 0; font: inherit; }
+.session-event-log .log-type { color: #aacaad; overflow-wrap: anywhere; }
+.session-event-log .log-type[data-failure="true"] { color: #efb29b; }
+.session-event-log .log-message { color: #eee8d8; overflow-wrap: anywhere; }
+.session-event-log:focus-visible { outline: 2px solid var(--focus, #f8dea3); outline-offset: 2px; }
+@container (max-width: 38rem) {
+  .session-event-log li { grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 8px; }
+  .session-event-log .log-message { grid-column: 1 / -1; }
+}
