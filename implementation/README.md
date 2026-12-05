@@ -12,6 +12,15 @@ The [runnable project scaffold](../README.md) now supplies startup commands, sha
 | [Member 3 — Blender builder](MEMBER_3_BLENDER_BUILDER.md) | Restricted procedural construction, MCP integration and GLB export. |
 | [Member 4 — Evolution proof/demo](MEMBER_4_EVOLUTION_DEMO.md) | Candidate/lineage UI, audio, judge controls and rehearsals. |
 
+## Current delivery sequence
+
+Member 1 builds the [authored playable scenario and art/engine guardrails](../docs/authored-scenario-and-generation-guardrails.md) independently of AI. Agree interface examples early → local repeatable gameplay and visual reference → deterministic backend integration → actual generated continuation. All four members use the same scenario pack and distinguish scripted evidence from live generation. The confirmed elevated traversal and dual inputs require a coordinated contract revision.
+
+
+## Approved reference direction
+
+PRD 3.4 adopts **TUNIC-inspired visual presentation and Zelda-like player freedom**. Member 1 owns the fixed angled game view and readable exploration; Member 2 owns consistent mechanics and action-driven story evolution; Member 3 matches generated assets to the prepared world's palette/scale; Member 4 keeps the game HUD minimal and explains actual consequences in the monitor. See each updated guide for limits and checks. The existing MOCK scaffold does not yet implement this art direction. See [the game-only concept frame and its limits](../docs/concepts/game-frontend-v1.md).
+
 ## Two deliverables, three display modes
 
 1. **Playable Game Frontend** — Member 1: experience the evolving encounters.
@@ -33,6 +42,6 @@ One application/session supports **Play** (full-width game), **Inspect** (full-w
 
 Candidate cards are monitor evidence, not a mandatory player menu. Prove this loop without typing a goal. Each member guide now assigns discovery, milestone, supersession and causal-proof responsibilities; the current MOCK scaffold has not implemented them.
 
-Integrate at 11:45, 13:00 and 14:00; freeze new mechanics by 14:00. Keep 15:00–16:00 for real trials and 16:00–16:30 for submission. The full schedule remains in the PRD.
+Use the scenario plan’s correctness gates. Earlier event-day times are historical context; they no longer cap implementation scope.
 
 These are the full implementation targets. The scaffold contains labelled mock data and boundary checks, not a completed engine or measured Blender/game performance. Track live handoff results in [the integration record](../tests/INTEGRATION.md).

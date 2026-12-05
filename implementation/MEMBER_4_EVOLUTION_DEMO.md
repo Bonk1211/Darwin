@@ -2,6 +2,13 @@
 
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: the judge can inspect how their decision produced alternatives, a selection, a real build and inherited consequences, then challenge one assumption.
 
+## Authored-scenario handoff
+
+Use Member 1's repeatable scenario scripts and labelled local traces to build the monitor independently. Distinguish LOCAL SCENARIO, SCRIPTED CONTINUATION and live backend/AI evidence. Coordinate replay of the same actions against deterministic endpoints, then real generation. A hardcoded next beat is an integration fixture, never proof that Darwin generated a story.
+
+Follow the [shared scenario and guardrails plan](../docs/authored-scenario-and-generation-guardrails.md). Correctness gates supersede the historical timed checkpoints below; the user has removed the implementation time cap.
+
+
 ## Deliverable and display-mode ownership
 
 You own **Deliverable 2: Game Logic Evolution Dashboard (Evolution Monitor)**. Member 1 owns **Deliverable 1: Playable Game Frontend** and the shared shell. Show changes to objectives, routes, interactions and inherited facts; agent status cards alone are insufficient.
@@ -17,6 +24,14 @@ The game is not a choose-A-or-B story menu. Label candidate cards **Internal pro
 When current proposals omit the player's route, show that comparison truthfully. If proposals already include it, do not stage a surprise label. Distinguish prepared route geometry from a freshly generated continuation and distinguish observed actions from optional stated goals. A single route is evidence of this action, not a permanent stealth/pacifist profile.
 
 Rehearse a run with no goal submission: judge discovers the passage, opens its gate and retrieves the seal; monitor shows the authoritative consequences, superseded retrieval plans and fresh next-beat request/output. The new beat must change supported gameplay and preserve completed achievements. Judge fact intervention remains a separate stress test, not a substitute for this action-driven proof. Refresh must reconstruct the same causal evidence and statuses.
+
+## Keep the game immersive and the monitor explanatory
+
+PRD 3.4 uses TUNIC-inspired visuals and Zelda-like player freedom. The game surface shows the compact objective/inventory/contextual prompts and optional goal/captions; keep candidate cards, validation and build diagnostics in the Evolution Monitor. Coordinate a restrained palette with Member 1 without reducing dashboard text contrast or evidence readability.
+
+Explain the references precisely: the compact angled presentation is the visual inspiration; freedom comes from consistent supported interactions, not arbitrary Zelda mechanics. The core proof remains the player's actual route and the new continuation it causes. Rehearse an alternate action sequence without selecting a proposal or typing a goal, then show the resulting evidence in the monitor.
+
+Any generated concept frame must be labelled concept art, never a screenshot of the working game. During rehearsal verify that the real scene's prompts, routes and generated geometry communicate the same supported capabilities; record missing polish separately from missing gameplay. Do not use visual polish as evidence of adaptation.
 
 ## Ownership
 

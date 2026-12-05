@@ -2,6 +2,13 @@
 
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: the player takes a valid route outside current proposals; committed consequences automatically produce a fresh next storyline, with internal alternatives, reproducible selection and preserved achievements.
 
+## Authored-scenario handoff
+
+Member 1 builds a repeatable authored scenario with a labelled local simulator while you implement deterministic gameplay endpoints. Agree navigation/input and command/state/event examples early; do not require the Director or Blender to test movement and interactions. Own the revised canonical schemas and enforce the same scenario rules server-side. Run identical action scripts against the live API before adding generation. Translate Member 1's art/placement/mechanics rulebook into validated constraints; never accept client-reported completion as truth.
+
+Follow the [shared scenario and guardrails plan](../docs/authored-scenario-and-generation-guardrails.md). Correctness gates supersede the historical timed checkpoints below; the user has removed the implementation time cap.
+
+
 ## Supporting both deliverables and all display modes
 
 Your backend supplies **Deliverable 1: Playable Game Frontend** and **Deliverable 2: Game Logic Evolution Dashboard** from the same state/events. The frontend's Play / Inspect / Demo selector changes layout only; it must not become a backend world field, pause command or generation trigger.
@@ -17,6 +24,14 @@ Persist and deduplicate generation triggers by their committed milestone/source 
 If the player completes the seal objective by another route, preserve that achievement and supersede incompatible pending retrieval generations/jobs with a reason. Generate fresh next-beat proposals from resulting facts/location/inventory instead of merely re-ranking the obsolete plans. Keep committed history/world content intact. A late model/build/client callback cannot activate superseded work; uncertain Blender operations still block the single consumer.
 
 Use `source_event_ids`, `evidence_ids`, `inherited_facts`, revision and existing supersession events to expose causality. Parent lineage follows the committed encounter. Extend fixtures and focused rule tests to cover no-text discovery, completion during a build, deduplicated milestones, relevant versus irrelevant changes, and refresh/restart recovery. If a structured field or fact must be added, coordinate Python/TypeScript/schema/fixture updates before consumers use it; this documentation does not claim new wire fields already exist.
+
+## Zelda-like freedom within the supported rules
+
+PRD 3.4 adopts TUNIC-inspired visuals; backend logic stays independent of camera and art style. Deliver Zelda-like freedom as consistent rules for the existing move/inspect/pickup/place/switch/sound vocabulary. Validate legal combinations and order from world state, ownership, range and preconditions; never require a selected candidate ID for ordinary gameplay.
+
+Tell the Director the exact available mechanics, entities and capabilities. Unsupported freeform physics, climbing, vehicles, burning and arbitrary construction must not appear as executable promises. Generate bounded objectives/routes/interactions and approved bridge/bell specs that Member 3 can express in the shared visual palette. Keep aesthetics out of authoritative success checks.
+
+Test two legal approaches to the same objective, including one outside current proposals; an unsupported action must fail honestly. The resulting facts trigger the next beat, preserve achievements and supersede incompatible work. The visual concept is not a new contract or a completed implementation.
 
 ## Ownership
 

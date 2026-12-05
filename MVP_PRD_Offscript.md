@@ -1,8 +1,17 @@
 # DARWIN ENGINE — Hackathon MVP PRD
 
-Version 3.3 · Updated 5 December 2026 · Player-discovered paths; runtime behaviour remains proposed
+Version 3.4 · Updated 5 December 2026 · TUNIC-inspired visuals, Zelda-like player freedom; runtime behaviour remains proposed
 
 Event: 5 December 2026, 10:00–16:30 build window. Team: four people. Demo device: MacBook Pro M4; memory configuration unconfirmed.
+
+## Current implementation direction: authored gameplay before generation
+
+Member 1 first builds a resettable, authored 3D scenario and establishes the art direction and generation guardrails. Static means authored content, not a still image or forced action sequence. Players can approach, distract or discover the alternate path using consistent rules. The [scenario-first plan](docs/authored-scenario-and-generation-guardrails.md) defines deliverables, ownership and acceptance.
+
+A labelled local simulator allows independent frontend work; Members 1/2 agree interface examples early. Connect deterministic backend endpoints and replay the same actions before enabling the Game Master/Director and Darwin. Generated continuations must obey the validated art, asset, placement and mechanic constraints established by the playable reference. Scripted continuations are test fixtures, never evidence of live generation.
+
+Confirmed controls are keyboard plus click-to-move, with approach-before-use interactions. Walkable stairs/slopes provide real elevation, without overlapping floors. The noncombat dragon notices and blocks its route; distraction or bypass gets past it. A fixed-angle camera gently follows the player. Initial target is this Mac's laptop screen. The user chose ambition without a time cap; historical event-day schedules below are not current build deadlines. Current executable contracts still need coordinated revision for these controls and surfaces.
+
 
 ## 1. Identity, product promise and one-line demo
 
@@ -70,7 +79,21 @@ This is the only current PRD. Archived copies were removed at the user's request
 Both are required for the MVP. They are views within one application backed by the same Darwin Engine state/event stream, not separate products or independently simulated worlds. Members 2 and 3 supply shared backend and asset capabilities. The dashboard must show changes to objectives, routes, interactions and world facts; agent activity cards alone do not satisfy this deliverable.
 
 
-Build a stylised top-down 3D diorama with click-to-move, a simple walkability grid, one starting encounter and one generated continuation. Provide text instructions and ordinary interactions. Speaking is optional; NPC text-to-speech and captions are the initial voice feature.
+Build a TUNIC-inspired stylised 3D diorama with a fixed angled/isometric camera with gentle player follow, keyboard and click-to-move, elevation-aware navigation for stairs/slopes, one authored starting encounter and one generated continuation. Provide text instructions and ordinary interactions. Speaking is optional; NPC text-to-speech and captions are the initial voice feature.
+
+### Approved visual and play direction
+
+**TUNIC-inspired presentation + Zelda-like player freedom + Darwin consequence-driven continuation.** TUNIC is the reference for a compact, readable isometric adventure; modern Zelda is the reference for exploration and flexible use of consistent world rules. These are design references, not a promise of either game's scope or mechanics. Use original characters, environments and interface artwork.
+
+- **Camera/composition:** fixed angled/isometric view over a small connected ruin. Keep the player, relevant objects and traversable space legible at presentation size. Conceal routes through composition and environmental clues without making interaction targets unreadable; handle foreground occlusion. Do not add a free camera, climbing or jumping for this direction change.
+- **Art:** simple sculpted silhouettes, restrained geometry, mossy stone, muted green/teal surroundings, warm light and gold objective accents. Use an original small adventurer and prepared dragon. Keep contact shadows and depth cues readable; atmosphere must not hide routes or suggest collision that does not exist. Establish one material/scale palette across prepared and generated assets.
+- **Game HUD:** compact objective at upper left, small inventory, a nearby interaction prompt and optional goal/caption controls. The scene gets most of the frame. Candidate comparisons, generation logs and validation belong to the Evolution Monitor; no A/B choice cards on the game surface. A full-width Play concept frame does not imply separate deployed frontend applications.
+- **Freedom:** players can move, inspect, pick up/place, operate switches and create supported sound distractions in any legal order. Rules depend on position, ownership and world state rather than membership in a generated plan. Multiple routes and combinations of these mechanics support independent discovery; do not promise arbitrary construction, freeform physics, burning, vehicles or universal object interaction.
+- **Darwin's role:** record the consequences of the actual approach and generate the next supported story beat. Visual resemblance and a hidden passage alone do not prove adaptation. Preserve the player's achievements when their approach invalidates pending plans.
+
+First art target: one coherent dragon/seal ruin containing a main approach, a discoverable gated drainage route and an adjacent continuation area. A bell and bridge remain the initial generated asset vocabulary. Prioritize readable navigation, consistent interaction cues and one convincing reveal over extra scenery or combat. Validate camera readability, generated/prepared asset consistency and frame rate in the actual browser; visual targets are unmeasured.
+
+Reference frame: [game frontend concept v1](docs/concepts/game-frontend-v1.md), generated with image_gen. It is an art/layout reference, not a runtime screenshot, validated level map or evidence of implemented mechanics.
 
 ### Existing starting world
 
@@ -284,7 +307,7 @@ Member 1 owns mode state, shell, shared client/store and canvas lifecycle. Membe
 
 ### Content of the two deliverables
 
-Game: top-down scene, objective, inventory, text input, captions, mute control, interaction cues. Optional push-to-talk only after the core loop. Critical audio has visual equivalents.
+Game: fixed angled/isometric scene, compact objective, small inventory, contextual interaction cues, optional goal input, captions and mute control. Optional push-to-talk only after the core loop. Critical audio has visual equivalents.
 
 Proof view:
 
@@ -351,7 +374,7 @@ Assign actual names at kickoff. These are human team responsibilities, not four 
 
 | Member | Owns | Concrete deliverables | Done when |
 |---|---|---|---|
-| **1 — Playable world** | React/Three.js game scene | Starting chamber, independently discoverable passage and transition; click-to-move grid; inventory and supported interactions; GLB loading; readiness callback; collision activation and disposal. | Receives a valid manifest, loads a new bridge/prop without restart, and the player completes its supported objective. |
+| **1 — Playable world** | React/Three.js game scene | Starting chamber, independently discoverable passage and transition; keyboard and click-to-move with stairs/slopes; inventory and supported interactions; GLB loading; readiness callback; collision activation and disposal. | Receives a valid manifest, loads a new bridge/prop without restart, and the player completes its supported objective. |
 | **2 — Darwin Engine/backend** | FastAPI, Director, authoritative state and selector | Pydantic contract; milestone detection/deduplication and internal next-beat generation; evidence/intent separation; deterministic selection; SQLite commits/events; precondition checks; idempotency and stale-job protection. | A committed discovery/outcome triggers fresh grounded variants and a valid next beat without a typed prompt; rule tests pass. |
 | **3 — Blender construction** | Local asset pipeline | Working pinned MCP setup; restricted primitive/modelling operations; serial jobs; bridge/prop export; dimensions/anchors/budget validation; failure/reset procedure. | Five fresh simple builds export and load through Member 1's interface; timing and failures are recorded. |
 | **4 — Evolution proof and demo** | React proof UI, audio integration and end-to-end verification | Actual-versus-anticipated path and supersession proof; lineage/candidate cards; evidence and inheritance inspector; live event replay; judge intervention control; short NPC TTS/captions; stress matrix and presenter runbook. | Judge can trace one action through actual candidates, selection, build and playable result; refresh and failure status are truthful. |

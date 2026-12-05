@@ -8,8 +8,13 @@ Known non-failing toolchain warnings: Three.js bundle size, React Three Fiber's 
 
 | Gate | Owners | Procedure | Evidence / result |
 |---|---|---|---|
+| Authored scenario | 1 | Reset and replay guarded, distraction and discovered routes using both inputs, stairs/slopes and auto-use. Verify initial/final facts and fresh run identity; no AI needed. | Pending |
+| Simulator/API parity | 1 + 2 | Replay the same scenario actions against local simulation and deterministic endpoints; compare semantic outcomes, rejected actions and recovery. Local success never enters live state as trusted evidence. | Pending |
+| Art/guardrail handoff | 1 + 2 + 3 | Publish real browser reference, palette, traversal/clearance rules and placement limits; reject a generated asset/spec outside approved bounds. Numeric performance budgets require measurement. | Pending |
+| Scripted/live distinction | 1 + 4 | Scripted continuation is visibly labelled; live generation evidence requires actual model/build events. API outage never silently switches to local simulation. | Pending |
 | Shared state | 1 + 2 + 4 | Create a real session; both views show the same revision/cursor. Refresh and reconnect without duplicate commands/events. | Pending |
 | First GLB | 1 + 3 | Export asymmetric marker; verify metres, Y-up, X-axis bridge span and entry/exit anchors in browser. | Pending |
+| Visual/readability target | 1 + 3 + 4 | Fixed angled camera, readable alternate-route cues and minimal game HUD; prepared/generated assets share scale/palette; dashboard remains legible. Verify in browser, not concept art. | Pending |
 | Player discovery | 1 + 2 + 4 | Ignore both proposals; use prepared alternate passage/gate, acquire seal without text input; source action/outcome events prove success. | Pending |
 | Director + selection | 2 + 4 | Committed milestone triggers two fresh next-beat plans from resulting facts; stored checks/ranking reproduce winner; completed retrieval goal is not reissued. | Pending |
 | Supersession + deduplication | All | Complete objective during a pending build; late result cannot activate, owned seal persists, one new continuation is scheduled; retries/refresh/ordinary steps do not duplicate work. | Pending |

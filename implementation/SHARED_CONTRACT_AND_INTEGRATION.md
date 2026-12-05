@@ -2,6 +2,11 @@
 
 Contract version: `1`. Status: typed contracts and a runnable MOCK scaffold now exist; live engine behaviour below remains the implementation target. Product scope lives in the [latest PRD](../MVP_PRD_Offscript.md). Member 2 owns this contract; all members must agree before changing a field or enum. See the [project startup guide](../README.md) and [concrete schema details](../contracts/README.md).
 
+## Planned scenario-first contract revision
+
+The [authored scenario plan](../docs/authored-scenario-and-generation-guardrails.md) supersedes the earlier flat, locked-travel product direction. Member 1 can prototype against a labelled local simulator while Member 2 builds deterministic endpoints. Agree elevation, interruption, input ordering/expiry and approach-before-use semantics and fixtures early. Update Python/TypeScript models, schemas, callers and tests together before claiming live compatibility. The destination-only command and movement shapes documented below describe the current scaffold, not sufficient interfaces for the newly confirmed controls. No revised wire format is implied by this planning update.
+
+
 ## 1. Shared rules
 
 - One FastAPI backend owns truth. Frontend sends commands, never successful quest outcomes.
