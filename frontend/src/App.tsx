@@ -1,3 +1,4 @@
+import { Narration } from './evolution/Narration';
 import { GoalInput } from './evolution/GoalInput';
 import { WorldPreview } from './game/WorldPreview';
 import { useRuntime } from './shared/runtime';
@@ -23,5 +24,6 @@ export function App() {
     {error && <p role="alert" className="error">{error}</p>}
     <WorldPreview />
     <GoalInput />
+    <Narration />
   </main>;
 }
