@@ -28,6 +28,30 @@ Set its password privately with `psql`'s `\password darwin_app` prompt. Do not p
 
 Fill the ignored `backend/.env` from `backend/.env.example`. `SUPABASE_DB_URL` must use the restricted login. The server rejects administrator/BYPASSRLS/CREATEDB/CREATEROLE logins. `make backend` loads `.env` explicitly. Missing DSN or unavailable database fails startup; it never falls back to fixtures or SQLite.
 
+## Native PostgreSQL on Windows (without Docker)
+
+The same migration and restricted runtime role work with a plain PostgreSQL 17 server, as in CI. Supabase services are not required for database integration tests. The existing `SUPABASE_DB_URL` setting also accepts a loopback Postgres connection; its name does not require hosted Supabase.
+
+For this workspace's portable setup, official [EDB Windows binaries](https://www.enterprisedb.com/download-postgresql-binaries) live under ignored `runtime/postgresql/pgsql/`, with cluster data in `runtime/postgres-data/`. The server listens only on `127.0.0.1:54329` and uses SCRAM password authentication. Manage this initialized cluster from the repository root:
+
+```powershell
+.\supabase\local-postgres.ps1 start
+.\supabase\local-postgres.ps1 status
+.\supabase\local-postgres.ps1 stop
+```
+
+Initialize a fresh cluster with `initdb --pgdata=runtime/postgres-data --encoding=UTF8 --locale=C --username=postgres --auth=scram-sha-256 --pwfile=<private-password-file>`, then set `listen_addresses = '127.0.0.1'` and `port = 54329` in its `postgresql.conf`. Create a `darwin_local` database, apply the checked-in migrations to it, and provision the restricted login described above. Preserve existing clusters and databases; initialization is a one-time setup, not a reset command.
+
+The backend's ignored `.env` holds the restricted local `SUPABASE_DB_URL`. Keep the administrator URL separately in ignored `runtime/postgres-local.env` as `DARWIN_TEST_DB_URL`; the test fixture creates and removes only its own disposable databases. The application's `darwin_local` database remains intact. Start the backend with `make backend`, then use the game and attached monitor normally. Neither application code nor the canonical schema changes for this setup.
+
+Run the existing backend suite with the local administrator URL and Windows-compatible event loop:
+
+```powershell
+uv --directory backend run --locked python ../supabase/test_local_postgres.py -q
+```
+
+The runner also accepts an explicitly supplied `DARWIN_TEST_DB_URL` and rejects hosted targets before running tests. It preserves the existing disposable-database fixture and all its migration, privilege and isolation checks.
+
 ## Hosted setup
 
 Review and apply the migration to the intended project as an explicit deployment step, then provision the restricted login privately. Inspect `npx --yes supabase@3.5.0 migration up --help` before selecting a hosted target. No hosted project was modified during implementation.
