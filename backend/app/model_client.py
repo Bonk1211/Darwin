@@ -35,7 +35,7 @@ class ModelClient:
                 response.raise_for_status()
                 return response.json()
         except TimeoutError:
-            raise DirectorError('DIRECTOR_TIMEOUT', 'Routing exceeded the shared deadline.') from None
+            raise DirectorError('DIRECTOR_TIMEOUT', 'OpenRouter Decisions exceeded its routing deadline.') from None
         except (httpx2.HTTPError, ValueError):
             raise DirectorError('DIRECTOR_UNAVAILABLE', 'OpenRouter Decisions request failed.') from None
 

@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.model_client import ModelClient
-from app.model_router import ModelPool, ModelRouter
+from app.model_router import INITIAL_ROUTING_SECONDS, REPAIR_ROUTING_SECONDS, ModelPool, ModelRouter
 from app.director import DirectorError
 from test_director import start_ctx
 
@@ -30,8 +30,50 @@ async def test_routes_three_roles_in_one_request():
     assert result.choices['builder'].tier == 'fast'
     assert len(requests)==1
     assert str(requests[0].url)=='https://openrouter.ai/api/alpha/decisions'
-    assert set(json.loads(requests[0].content)['questions'])=={'director','builder','narrative'}
+    body = json.loads(requests[0].content)
+    assert set(body['questions']) == {'director', 'builder', 'narrative'}
+    assert body['state']['world']['facts'] == start_ctx().facts
+    assert 'regions' not in body['state']['world']
     await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('feedback', 'remaining', 'limit'), [
+    ([], 30, INITIAL_ROUTING_SECONDS),
+    (['Repair invalid ring'], 20, REPAIR_ROUTING_SECONDS),
+    (['Repair invalid ring'], 0.5, 0.5),
+])
+async def test_routing_caps_its_deadline(feedback, remaining, limit):
+    from unittest.mock import AsyncMock
+
+    client = AsyncMock(spec=ModelClient)
+    client.decide.return_value = answer()
+    clock = asyncio.get_running_loop()
+    start = clock.time()
+    await ModelRouter(client, ModelPool()).route(start_ctx(), roles=('director',), feedback=feedback,
+                                               deadline=start + remaining)
+    client.decide.assert_awaited_once()
+    forwarded = client.decide.await_args.kwargs['deadline']
+    assert start + limit <= forwarded <= min(clock.time() + limit, start + remaining)
+
+
+@pytest.mark.asyncio
+async def test_slow_router_fails_before_workers_use_the_shared_budget(monkeypatch):
+    from app import model_router
+
+    async def stall(request):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(model_router, 'INITIAL_ROUTING_SECONDS', 0.01)
+    client = ModelClient('test', transport=httpx2.MockTransport(stall))
+    try:
+        shared_deadline = asyncio.get_running_loop().time() + 30
+        with pytest.raises(DirectorError, match='routing deadline') as exc:
+            await asyncio.wait_for(ModelRouter(client, ModelPool()).route(
+                start_ctx(), roles=('director',), feedback=[], deadline=shared_deadline), timeout=1)
+        assert exc.value.code == 'DIRECTOR_TIMEOUT'
+    finally:
+        await client.close()
 
 
 @pytest.mark.parametrize('bad', ['missing','refusal','unknown','nan','sum'])
