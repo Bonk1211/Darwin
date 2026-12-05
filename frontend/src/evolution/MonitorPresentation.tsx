@@ -58,7 +58,7 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
             controls.current?.querySelector('select')?.focus();
           }}>Follow latest</button>
         </div>}
-        <div className="generation-picker"><GenerationPicker /></div>
+        <div className="generation-picker"><GenerationPicker compact /></div>
       </div>}
     </div>
     {(!standalone || scriptedDirector) && <div className="island-context">

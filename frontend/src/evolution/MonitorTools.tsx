@@ -3,12 +3,13 @@ import { useRuntime } from '../shared/runtime';
 import { Captions } from './Narration';
 import { SceneStatusPanel } from './SceneStatusPanel';
 
-export function GenerationPicker() {
+export function GenerationPicker({ compact = false }: { compact?: boolean }) {
   const { selectedGenerationId, selectGeneration, snapshot } = useRuntime();
   return <>
-    <label htmlFor="generation-select">Inspect generation</label>{' '}
-    <select id="generation-select" value={selectedGenerationId ?? ''} onChange={e => selectGeneration(e.target.value || null)}>
-      <option value="">Follow latest</option>
+    {!compact && <label htmlFor="generation-select">Inspect generation</label>}{!compact && ' '}
+    <select id="generation-select" aria-label={compact ? 'Inspect generation' : undefined}
+      value={selectedGenerationId ?? ''} onChange={e => selectGeneration(e.target.value || null)}>
+      <option value="">{compact ? 'Generation' : 'Follow latest'}</option>
       {snapshot?.generation_summaries.map(g => <option key={g.generation_id} value={g.generation_id}>{g.generation_id} · {g.status}</option>)}
     </select>
   </>;
