@@ -861,18 +861,23 @@ def test_team_uses_real_engine_selection_and_persists_all_roles(make):
     from app.agent_team import AgentTeam
     from app.model_client import ModelResponse
     from app.model_router import ModelPool
-    from app.director import DirectorContext
     from test_model_router import answer
+    new_bell = d.built_bell()
+    new_bell['interactions'] = new_bell['interactions'][:1]
+    new_bell['mechanic_tags'] = ['sound_distraction']
+    new_bell['objective'] = {'objective_id': 'ring_new_bell', 'description': 'Ring the new bell',
+                             'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': 'ring_bell_2'}}]}
+    draft = d.draft(d.prepared_bell(), new_bell)
     class Client:
         async def close(self): pass
         async def decide(self,payload,*,deadline): return answer()
         async def generate(self,model,instructions,payload,output_type,*,deadline):
-            ctx=DirectorContext.model_validate(payload['context']); draft=rehearsal_drafts(ctx)
             if issubclass(output_type, ActionBatch):
                 items=[]
                 for key,c in zip(('a','b'),draft.candidates):
                     x=c.model_dump(exclude={'entities','navigation_patch','scene_spec','dialogue','interactions','mechanic_tags'})
-                    x.update(key=key,action_ids=[i.interaction_id for i in c.interactions]+(['cross_bridge_1'] if c.scene_spec else []),
+                    actions = ['place_bell_2'] if c.scene_spec else [i.interaction_id for i in c.interactions]
+                    x.update(key=key,action_ids=actions,
                              narrative={'speaker_id':'dragon_1','purpose':'Guide player'})
                     items.append(x)
                 result=output_type(candidates=items)

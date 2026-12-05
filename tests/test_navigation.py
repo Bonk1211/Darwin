@@ -5,7 +5,8 @@ import pytest
 from pydantic import ValidationError
 
 from app import navigation as nav_lib
-from app.contracts import NavigationPatch, WorldSnapshot
+from app.contracts import NavigationPatch, Objective, WorldSnapshot
+from app.destinations import reachable_destinations
 from app.navigation import (
     can_traverse, find_path, is_standable, reachable, region_at, set_barrier, set_regions_active, surface_height,
     sweep_move, within_reach,
@@ -96,6 +97,50 @@ def test_paths_are_valid_four_neighbour_routes(nav):
     for a, b in zip(path[1:-2], path[2:-1]):  # interior legs join adjacent cell centres
         assert abs(a[0] - b[0]) + abs(a[2] - b[2]) == pytest.approx(1.0)
     assert find_path(SPAWN, SEAL_SIDE, nav) == path  # deterministic
+
+
+def test_director_destinations_respect_barriers_footprints_and_bridge_activation():
+    state = initial_state('s1', 'b1', NOW)
+    closed = reachable_destinations(state)
+    assert 'seal_terrace' not in closed and FAR_LANDING not in closed
+
+    state.player_position = (9.5, 2.0, 12.5)
+    state.navigation = GATE_OPEN
+    destinations = reachable_destinations(state)
+    assert 'seal_terrace' in destinations
+    assert (10, 12) not in {d.cell for d in destinations.values()}  # seal plinth
+    socket = SCENARIO.sockets[0]
+    assert destinations[FAR_LANDING].cell == socket.arrival_cell
+    assert destinations[FAR_LANDING].requires_bridge_socket == socket.socket_id
+    assert not reachable(state.player_position, FAR, state.navigation)
+    bridge_nav = set_regions_active(state.navigation, socket.activates_region_ids)
+    for dest in destinations.values():
+        nav = bridge_nav if dest.requires_bridge_socket else state.navigation
+        x, z = nav_lib.cell_center(dest.cell)
+        assert region_at(x, z, nav).region_id == dest.region_id
+        assert find_path(state.player_position, (x, surface_height(x, z, nav), z), nav)
+
+    state.navigation = bridge_nav
+    assert reachable_destinations(state)[FAR_LANDING].requires_bridge_socket is None
+    state.player_position = FAR
+    assert FAR_LANDING not in reachable_destinations(state)
+
+
+def test_director_retains_only_reachable_unfinished_objective_targets():
+    state = initial_state('s1', 'b1', NOW)
+    state.player_position = SEAL_SIDE
+    state.active_objective = Objective(
+        objective_id='old_goal', description='Go to a spot on the terrace.',
+        all_of=[{'type': 'at_cell', 'parameters': {'entity_id': state.player_id, 'cell': [9, 12]}}])
+    assert reachable_destinations(state)['current_objective_0'].cell == (9, 12)
+
+    state.completed_objective_ids = ['old_goal']
+    assert 'current_objective_0' not in reachable_destinations(state)
+    state.completed_objective_ids = []
+    state.player_position = (9.5, 2.0, 12.5)
+    assert 'current_objective_0' not in reachable_destinations(state)
+    state.player_position = SPAWN  # the saved terrace target is behind the closed barriers
+    assert 'current_objective_0' not in reachable_destinations(state)
 
 
 def test_bfs_tie_break_prefers_positive_x_first():

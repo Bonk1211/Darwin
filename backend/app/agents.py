@@ -3,7 +3,8 @@ from functools import lru_cache
 from typing import Literal
 from pydantic import Field, create_model, model_validator
 from app.director import (DraftModel, DirectorDraft, CandidateDraft, ObjectiveDraft, PreconditionDraft,
-    DirectorContext, InteractionDraft, EntityDraft, NavigationPatchDraft, SceneSpecDraft, DialogueDraft, SYSTEM_PROMPT)
+    DirectorContext, InteractionDraft, EntityDraft, NavigationPatchDraft, SceneSpecDraft, DialogueDraft, SYSTEM_PROMPT,
+    destination_objective_schema, bind_objective)
 from app.contracts import MechanicTag, IntentTag
 
 Key = Literal['a','b']
@@ -36,10 +37,11 @@ class ActionBatch(DraftModel):
 
 
 @lru_cache(maxsize=64)
-def action_batch_schema(action_ids: tuple[str, ...]) -> type[ActionBatch]:
+def action_batch_schema(action_ids: tuple[str, ...], destination_ids: tuple[str, ...]) -> type[ActionBatch]:
     """The provider can emit only the IDs available in this committed world."""
     action_id = Literal.__getitem__(action_ids)
     choice = create_model('DirectorActionBrief', __base__=ActionBrief,
+                          objective=(destination_objective_schema(destination_ids), ...),
                           action_ids=(list[action_id], Field(min_length=1, max_length=4)))
     return create_model('DirectorActionBatch', __base__=ActionBatch,
                         candidates=(list[choice], Field(min_length=2, max_length=2)))
@@ -104,7 +106,8 @@ def available_actions(ctx: DirectorContext) -> dict[str, AvailableAction]:
                     interaction=interaction,
                     geometry=GeometryBrief(template='bell', socket_id=None, entity_id=new_id))
     for socket in ctx.sockets:
-        if socket.kind != 'bridge' or ctx.facts.get('bridge.active') is not False or socket.entity_id in entities:
+        if (socket.kind != 'bridge' or ctx.facts.get('bridge.active') is not False or socket.entity_id in entities
+                or not any(d.requires_bridge_socket == socket.socket_id for d in ctx.reachable_destinations.values())):
             continue
         geometry = GeometryBrief(
             template='bridge', socket_id=socket.socket_id, entity_id=socket.entity_id)
@@ -114,7 +117,7 @@ def available_actions(ctx: DirectorContext) -> dict[str, AvailableAction]:
     return actions
 
 
-def resolve_briefs(choices: ActionBatch, actions: dict[str, AvailableAction]) -> BriefBatch:
+def resolve_briefs(choices: ActionBatch, actions: dict[str, AvailableAction], ctx: DirectorContext) -> BriefBatch:
     candidates = []
     for choice in choices.candidates:
         if len(set(choice.action_ids)) != len(choice.action_ids) or any(i not in actions for i in choice.action_ids):
@@ -123,8 +126,10 @@ def resolve_briefs(choices: ActionBatch, actions: dict[str, AvailableAction]) ->
         geometry = [a.geometry for a in selected if a.geometry is not None]
         if len(geometry) > 1:
             raise ValueError(f'candidate {choice.key}: select at most one action that adds geometry.')
+        bridge_socket = geometry[0].socket_id if geometry and geometry[0].template == 'bridge' else None
         candidates.append(CandidateBrief(
-            **choice.model_dump(exclude={'action_ids'}),
+            **choice.model_dump(exclude={'action_ids', 'objective'}),
+            objective=bind_objective(choice.objective, ctx, bridge_socket),
             mechanic_tags=list(dict.fromkeys(a.mechanic for a in selected)),
             interactions=[a.interaction for a in selected if a.interaction is not None],
             geometry=geometry[0] if geometry else None))
@@ -177,8 +182,8 @@ Each ID binds the exact executable interaction, mechanic and optional geometry. 
 writing the objective. Include only actions the player will actually perform. The different candidates
 must have different sets of bound mechanics. Facts and past interaction IDs describe what already happened.
 An already activated interaction cannot serve as a new completion predicate. A gate toggle is repeatable,
-but its old activation flag cannot measure another toggle. Use a reachable new destination when appropriate.
-For a new crossing, use the reserved socket's arrival_cell. Describe how this player's past choices motivate
+but its old activation flag cannot measure another toggle. Pick movement objectives solely from context.reachable_destinations.
+For a new crossing, select its cross action and matching far_landing destination. Describe how this player's past choices motivate
 the next action. When adding geometry, request route guidance via narrative from an existing speaker.
 Keep titles and objectives short. Return only the action brief fields. On repair, revise the cited error.""",
  'builder': SYSTEM_PROMPT.split('Hard rules:',1)[1] + '\nROLE OVERRIDE: Return BuildBatch only, one item per non-null geometry brief, keyed by candidate key. Preserve requested entity_id/template. Copy the requested authored socket position and navigation regions exactly. A bridge uses span_m, thickness 0.3, deck_width_m, yaw 0, no barrier updates. Do not change objectives, authored interactions or invent mechanics. SceneSpec has template, template_version, dimensions_m, detail. Entities have entity_id, template, position, yaw.',
