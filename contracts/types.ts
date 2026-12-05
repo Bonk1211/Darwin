@@ -65,6 +65,11 @@ export interface SolidFootprint { footprint_id: Id; entity_id: Id | null; x: Ran
 /** Closed barriers block crossing in both directions; segment is axis-aligned [[x,z],[x,z]]. */
 export interface Barrier { barrier_id: Id; kind: 'gate' | 'guard'; entity_id: Id; segment: [Point2, Point2]; open: boolean }
 export interface Navigation { regions: Region[]; solid_footprints: SolidFootprint[]; barriers: Barrier[] }
+export interface GenerationMapWorld { revision: number; player_position: Vec3; navigation: Navigation; entities: Entity[] }
+export interface GenerationRouteMap {
+  contract_version: 3; session_id: Id; branch_id: Id; generation_id: Id; candidate_id: Id | null;
+  checkpoint: GenerationMapWorld | null; path: Vec3[];
+}
 export interface BarrierUpdate { barrier_id: Id; open: boolean }
 export interface NavigationPatch { activate_region_ids: Id[]; barrier_updates: BarrierUpdate[] }
 export interface RouteMovement {
@@ -93,6 +98,7 @@ export interface SelectionResult { selected_candidate_id: Id; ranking: Selection
 export interface Milestone { milestone_id: Id; kind: MilestoneKind; source_event_ids: number[] }
 export interface GenerationTrigger { kind: TriggerKind; milestone_ids: Id[]; source_event_ids: number[] }
 export interface GenerationRecord {
+  reselection_route?: { revision: number; candidate_id: Id; path: Vec3[] } | null;
   contract_version: 3; generation_id: Id; parent_generation_id: Id | null; branch_id: Id; trigger: GenerationTrigger;
   source_revision: number; pre_selection_revision: number | null; source_event_ids: number[]; inherited_facts: Facts;
   evidence_ids: Id[]; candidates: CandidatePlan[]; validation: CandidateValidation[]; selection: SelectionResult | null;

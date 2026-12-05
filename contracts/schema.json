@@ -2100,6 +2100,17 @@
           "title": "Source Revision",
           "type": "integer"
         },
+        "reselection_route": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReselectionRoute"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "pre_selection_revision": {
           "anyOf": [
             {
@@ -2362,6 +2373,93 @@
         "payload"
       ],
       "title": "GenerationRejectedEvent",
+      "type": "object"
+    },
+    "GenerationRouteMap": {
+      "additionalProperties": false,
+      "description": "Immutable planning geometry and a predicted walk for the recorded selection.",
+      "properties": {
+        "contract_version": {
+          "const": 3,
+          "title": "Contract Version",
+          "type": "integer"
+        },
+        "session_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "generation_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "candidate_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Candidate Id"
+        },
+        "checkpoint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RouteMapCheckpoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Path",
+          "type": "array"
+        }
+      },
+      "required": [
+        "contract_version",
+        "session_id",
+        "branch_id",
+        "generation_id",
+        "candidate_id",
+        "checkpoint",
+        "path"
+      ],
+      "title": "GenerationRouteMap",
       "type": "object"
     },
     "GenerationStartedEvent": {
@@ -4118,6 +4216,51 @@
       "title": "ReplayResponse",
       "type": "object"
     },
+    "ReselectionRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "candidate_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Path",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revision",
+        "candidate_id",
+        "path"
+      ],
+      "title": "ReselectionRoute",
+      "type": "object"
+    },
     "RingInteraction": {
       "additionalProperties": false,
       "properties": {
@@ -4168,6 +4311,52 @@
         "target_entity_id"
       ],
       "title": "RingParameters",
+      "type": "object"
+    },
+    "RouteMapCheckpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "navigation": {
+          "$ref": "#/$defs/Navigation"
+        },
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/Entity"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "player_position": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Player Position",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revision",
+        "navigation",
+        "entities",
+        "player_position"
+      ],
+      "title": "RouteMapCheckpoint",
       "type": "object"
     },
     "RouteMovement": {

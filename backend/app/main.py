@@ -28,7 +28,7 @@ from app.contracts import (
     CreateSessionRequest,
     ErrorResponse,
     Evidence,
-    AgentRunRecord, GenerationRecord,
+    AgentRunRecord, GenerationRecord, GenerationRouteMap, RouteMapCheckpoint,
     HealthResponse,
     InterventionRequest,
     SceneRecord,
@@ -39,7 +39,8 @@ from app.contracts import (
     WorldSnapshot,
 )
 from app.director import DirectorProvider, director_from_env
-from app.engine import Engine, EngineError
+from app.engine import Engine, EngineError, selected
+from app.route_preview import proposal_route
 from app.scenario import initial_state
 from app.state import WorldState, to_snapshot
 from app.store import (
@@ -566,6 +567,34 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
         if record is None:
             api_error(404, 'GENERATION_NOT_FOUND', 'Unknown generation ID.')
         return record
+
+    @app.get('/api/v1/sessions/{session_id}/generations/{generation_id}/route-map', response_model=GenerationRouteMap)
+    async def generation_route_map(session_id: str, generation_id: str):
+        await runtime.require_session(session_id)
+        record = await runtime.store.get_generation(session_id, generation_id)
+        if record is None:
+            api_error(404, 'GENERATION_NOT_FOUND', 'Unknown generation ID.')
+        raw = await runtime.store.get_kv(session_id, f'presel:{generation_id}')
+        plan = selected(record)
+        checkpoint = None
+        path = []
+        if raw is not None:
+            source = WorldState.model_validate(raw)
+            if (source.session_id == session_id and source.branch_id == record.branch_id
+                    and source.revision == record.source_revision):
+                checkpoint = RouteMapCheckpoint(revision=source.revision, navigation=source.navigation,
+                                                entities=source.entities, player_position=source.player_position)
+                # The source world stays immutable. Intervention reselections have
+                # their own forecast computed from the actual revised world.
+                revised = record.reselection_route
+                if (revised is not None and plan is not None and revised.candidate_id == plan.candidate_id
+                        and revised.revision == record.pre_selection_revision):
+                    path = revised.path
+                elif plan is not None and source.revision == record.pre_selection_revision:
+                    path = await asyncio.to_thread(proposal_route, source, plan)
+        return GenerationRouteMap(contract_version=3, session_id=session_id, branch_id=record.branch_id,
+                                  generation_id=generation_id, candidate_id=plan.candidate_id if plan else None,
+                                  checkpoint=checkpoint, path=path)
 
     @app.get('/api/v1/sessions/{session_id}/generations/{generation_id}/agents', response_model=AgentRunRecord | None)
     async def agent_run(session_id: str, generation_id: str):

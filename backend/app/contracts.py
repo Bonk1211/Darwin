@@ -475,6 +475,12 @@ class GenerationTrigger(Contract):
         return self
 
 
+class ReselectionRoute(Contract):
+    revision: Count
+    candidate_id: Id
+    path: list[Vec3]
+
+
 class GenerationRecord(Contract):
     contract_version: Literal[3]
     generation_id: Id
@@ -482,6 +488,7 @@ class GenerationRecord(Contract):
     branch_id: Id
     trigger: GenerationTrigger
     source_revision: Count
+    reselection_route: ReselectionRoute | None = None
     pre_selection_revision: Count | None
     source_event_ids: list[Count]
     inherited_facts: Facts
@@ -610,6 +617,24 @@ class WorldSnapshot(Contract):
         if self.movement is not None and self.movement.movement_seq > self.movement_seq:
             raise ValueError('Movement sequence cannot exceed the snapshot movement_seq.')
         return self
+
+
+class RouteMapCheckpoint(Contract):
+    revision: Count
+    navigation: Navigation
+    entities: list[Entity]
+    player_position: Vec3
+
+
+class GenerationRouteMap(Contract):
+    """Immutable planning geometry and a predicted walk for the recorded selection."""
+    contract_version: Literal[3]
+    session_id: Id
+    branch_id: Id
+    generation_id: Id
+    candidate_id: Id | None
+    checkpoint: RouteMapCheckpoint | None
+    path: list[Vec3]
 
 
 class HealthResponse(Contract):

@@ -1190,6 +1190,16 @@
             ],
             "title": "Pre Selection Revision"
           },
+          "reselection_route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReselectionRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scene_id": {
             "anyOf": [
               {
@@ -1288,6 +1298,93 @@
           "scene_id"
         ],
         "title": "GenerationRecord",
+        "type": "object"
+      },
+      "GenerationRouteMap": {
+        "additionalProperties": false,
+        "description": "Immutable planning geometry and a predicted walk for the recorded selection.",
+        "properties": {
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Id"
+          },
+          "checkpoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteMapCheckpoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract_version": {
+            "const": 3,
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "session_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_version",
+          "session_id",
+          "branch_id",
+          "generation_id",
+          "candidate_id",
+          "checkpoint",
+          "path"
+        ],
+        "title": "GenerationRouteMap",
         "type": "object"
       },
       "GenerationSummary": {
@@ -2344,6 +2441,51 @@
         "title": "ReplayResponse",
         "type": "object"
       },
+      "ReselectionRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "candidate_id",
+          "path"
+        ],
+        "title": "ReselectionRoute",
+        "type": "object"
+      },
       "RingInteraction": {
         "additionalProperties": false,
         "properties": {
@@ -2394,6 +2536,52 @@
           "target_entity_id"
         ],
         "title": "RingParameters",
+        "type": "object"
+      },
+      "RouteMapCheckpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "navigation": {
+            "$ref": "#/components/schemas/Navigation"
+          },
+          "player_position": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Player Position",
+            "type": "array"
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "navigation",
+          "entities",
+          "player_position"
+        ],
+        "title": "RouteMapCheckpoint",
         "type": "object"
       },
       "RouteMovement": {
@@ -3996,6 +4184,104 @@
           }
         },
         "summary": "Agent Run"
+      }
+    },
+    "/api/v1/sessions/{session_id}/generations/{generation_id}/route-map": {
+      "get": {
+        "operationId": "generation_route_map_api_v1_sessions__session_id__generations__generation_id__route_map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "generation_id",
+            "required": true,
+            "schema": {
+              "title": "Generation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationRouteMap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Generation Route Map"
       }
     },
     "/api/v1/sessions/{session_id}/interventions": {

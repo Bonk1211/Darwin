@@ -1,6 +1,6 @@
 import type {
   AgentRunRecord, Command, CommandReceipt, CreateSessionRequest, EngineEvent,
-  GenerationRecord, HealthResponse, InterventionRequest, ReplayRequest,
+  GenerationRecord, GenerationRouteMap, HealthResponse, InterventionRequest, ReplayRequest,
   ReplayResponse, SceneClientResult, SceneRecord, WorldSnapshot,
 } from '../../../contracts/types';
 
@@ -50,6 +50,7 @@ export const api = {
   snapshot: (session: string, signal?: AbortSignal) => request<WorldSnapshot>(`/sessions/${id(session)}`, undefined, signal),
   command: (session: string, body: Command) => request<CommandReceipt>(`/sessions/${id(session)}/commands`, body),
   generation: (session: string, generation: string, signal?: AbortSignal) => request<GenerationRecord>(`/sessions/${id(session)}/generations/${id(generation)}`, undefined, signal),
+  generationRouteMap: (session: string, generation: string, signal?: AbortSignal) => request<GenerationRouteMap>(`/sessions/${id(session)}/generations/${id(generation)}/route-map`, undefined, signal),
   scene: (session: string, scene: string, signal?: AbortSignal) => request<SceneRecord>(`/sessions/${id(session)}/scenes/${id(scene)}`, undefined, signal),
   clientResult: (session: string, scene: string, body: SceneClientResult) => request<CommandReceipt>(`/sessions/${id(session)}/scenes/${id(scene)}/client-result`, body),
   intervene: (session: string, body: InterventionRequest) => request<CommandReceipt>(`/sessions/${id(session)}/interventions`, body),

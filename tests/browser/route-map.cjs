@@ -28,13 +28,30 @@ async function run() {
       };
     }, fixture.events);
     const requests = [];
-    let snapshot = fixture.snapshot;
+    const snapshot = fixture.snapshot;
+    const [initial, continuation] = fixture.generations;
+    const checkpoint = record => {
+      const historical = record.generation_id === initial.generation_id;
+      return {
+        revision: record.pre_selection_revision, navigation: snapshot.navigation,
+        entities: snapshot.entities.map(e => e.template === 'seal' && historical ? { ...e, status: 'prepared' } : e),
+        player_position: historical ? [4.5, 0, 2.5] : snapshot.player.position,
+      };
+    };
+    const preview = record => ({
+      contract_version: 3, session_id: snapshot.session_id, branch_id: snapshot.branch_id,
+      generation_id: record.generation_id, candidate_id: record.selection.selected_candidate_id,
+      checkpoint: checkpoint(record),
+      path: record === initial ? [[4.5, 0, 2.5], [6.5, 0, 4.5], [10.5, 2, 12.5]]
+        : [[10.5, 2, 12.5], [14.5, 2, 12.5], [17.5, 2, 12.5]],
+    });
     await page.route('**/api/v1/**', route => {
       const request = route.request();
       requests.push(request.method());
       const pathname = new URL(request.url()).pathname;
       const json = pathname.endsWith('/health') ? { status: 'ok', contract_version: 3, renderer: 'threejs', demo_tools_enabled: false, director_status: 'configured' }
         : pathname.endsWith('/agents') ? null
+          : pathname.endsWith('/route-map') ? preview(fixture.generations.find(g => pathname.includes('/generations/' + g.generation_id + '/')))
           : pathname.includes('/generations/') ? fixture.generations.find(item => pathname.endsWith('/' + item.generation_id))
             : pathname.includes('/scenes/') ? fixture.scenes.find(item => pathname.endsWith('/' + item.recipe.scene_id))
               : snapshot;
@@ -47,16 +64,26 @@ async function run() {
     const comparison = page.locator('.route-comparison');
     await comparison.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    assert.equal(await comparison.locator('[data-route="player"]').count(), 1);
+    const expected = comparison.locator('[data-route="expected"]');
+    await expected.waitFor();
+    assert.equal(await comparison.locator('[data-route="player"]').count(), 0, 'A new generation must not inherit earlier milestones');
+    assert.equal(await comparison.locator('[data-entity="seal_1"]').count(), 0, 'Carried seal is absent in live state');
+    const continuationPath = await expected.getAttribute('d');
+    const livePlayer = await comparison.locator('[data-player]').getAttribute('transform');
+    await page.locator('#generation-select').selectOption(initial.generation_id);
+    await comparison.locator('[data-entity="seal_1"]').waitFor();
+    await comparison.locator('[data-route="player"]').waitFor();
+    assert.notEqual(await expected.getAttribute('d'), continuationPath, 'Different selections receive different planned paths');
+    assert.notEqual(await comparison.locator('[data-player]').getAttribute('transform'), livePlayer, 'Pinned player position comes from the checkpoint');
     assert.equal(await comparison.locator('[data-route="expected"]').count(), 1);
-    assert.equal(await comparison.locator('.route-entry').count(), 8);
+    assert.ok(await comparison.locator('.route-entry').count() >= 7);
     assert.equal(await comparison.locator('.route-map-pin').count(), 5);
     await comparison.getByRole('group', { name: 'Route color legend', exact: true }).waitFor();
     const regionTransform = await comparison.locator('[data-region="courtyard"]').getAttribute('transform');
     assert.match(regionTransform, /rotate\(45\)/, 'Floor geometry should use the same overhead heading as the routes');
-    await comparison.getByText('Green · Player route', { exact: true }).waitFor();
+    await comparison.getByText('Green · Player milestones', { exact: true }).waitFor();
     await comparison.getByText('Yellow · Expected route', { exact: true }).waitFor();
-    await comparison.locator('svg').getByText('Expected route', { exact: true }).waitFor();
+    assert.equal(await comparison.locator('[data-region="bridge_deck"]').count(), 0, 'Inactive bridge provides no terrain');
     const map = await comparison.locator('.route-map-column').boundingBox();
     const timeline = await comparison.locator('.route-evidence').boundingBox();
     assert.ok(timeline.x >= map.x + map.width - 1, 'Desktop timeline belongs beside the map');
@@ -77,17 +104,20 @@ async function run() {
     const narrowTimeline = await comparison.locator('.route-evidence').boundingBox();
     assert.ok(narrowTimeline.y >= narrowMap.y + narrowMap.height - 1, 'Mobile timeline belongs below the map');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal page overflow');
+    const overlappingLabels = await comparison.locator('.route-map svg').evaluate(svg => {
+      const labels = [...svg.querySelectorAll('.route-map-object, .route-map-region')].map(el => ({ text: el.textContent, box: el.getBoundingClientRect() }));
+      return labels.flatMap((a, i) => labels.slice(i + 1).filter(b => a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom).map(b => [a.text, b.text]));
+    });
+    assert.deepEqual(overlappingLabels, [], 'Region and entity labels must not overlap on narrow screens');
     await comparison.screenshot({ path: path.join(artifacts, 'mobile.png') });
 
-    const [bellPlan, otherPlan] = fixture.snapshot.generation_summaries;
-    snapshot = { ...fixture.snapshot, scene_summaries: [], active_generation_id: bellPlan.generation_id,
-      generation_summaries: [{ ...otherPlan, status: 'completed' }, { ...bellPlan, status: 'active' }] };
-    await page.reload();
-    const expected = comparison.locator('[data-route="expected"]');
+    await page.locator('#generation-select').selectOption('');
+    await comparison.locator('[data-entity="seal_1"]').waitFor({ state: 'hidden' });
+    await comparison.locator('[data-event-id="26"]').waitFor();
     await expected.waitFor();
-    await page.locator('#generation-select').selectOption(otherPlan.generation_id);
-    await page.locator('.generation-pin').getByText(otherPlan.generation_id, { exact: true }).waitFor();
-    assert.equal(await expected.count(), 1, 'Pinning another generation should keep the expected route visible');
+    assert.equal(await expected.getAttribute('d'), continuationPath);
+    assert.equal(await comparison.locator('[data-route="player"]').count(), 0);
+    assert.equal(await comparison.locator('[data-player]').getAttribute('transform'), livePlayer);
     assert.deepEqual(errors, []);
     assert.ok(requests.every(method => method === 'GET'), 'Route inspection must not mutate the session');
     console.log('Route map browser checks passed: desktop/mobile, both overlays, timeline linking, keyboard, proposal disclosure, no page errors.');

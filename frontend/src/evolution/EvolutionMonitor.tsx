@@ -114,7 +114,7 @@ function SessionDetails({ standalone, view, setView }: { standalone: boolean; vi
     </div>
     <div hidden={standalone && view !== 'Evidence'}>
     <div className="monitor-flow">
-      <RouteComparison />
+      {(!standalone || view === 'Evidence') && <RouteComparison />}
       <section className="monitor-step monitor-world-events" aria-labelledby="monitor-world">
         <h3 id="monitor-world">World event</h3>
         {consequences.length > 0 ? <SessionEventLog events={consequences} label="World event log" /> : <p className="muted">No linked world event.</p>}

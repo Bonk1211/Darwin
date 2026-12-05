@@ -161,6 +161,34 @@ def test_session_start_records_initial_proposals_and_activates_prepared_plan(mak
     assert len(api.director.calls) == 1 and api.director.calls[0][0].trigger.kind == 'session_start'
 
 
+def test_generation_route_map_is_read_only_and_reproduces_each_planning_world(make):
+    api = make()
+    first = api.create()
+    api.drain()
+    [initial] = gens(api)
+    url = f'{api.base}/generations/{initial.generation_id}/route-map'
+    before = api.client.get(url)
+    assert before.status_code == 200, before.text
+    opening = before.json()
+    assert opening['candidate_id'] == initial.selection.selected_candidate_id
+    assert opening['checkpoint']['player_position'] == opening['path'][0] == first['player']['position']
+    assert opening['checkpoint']['navigation'] == first['navigation']
+    side_route_seal(api)
+    api.drain()
+    later = gens(api)[-1]
+    assert later.generation_id != initial.generation_id
+    event_id = last_event_id(api)
+    current = api.snapshot()
+    assert api.client.get(url).json() == opening
+    new = api.client.get(f'{api.base}/generations/{later.generation_id}/route-map').json()
+    assert new['generation_id'] == later.generation_id
+    assert new['checkpoint']['revision'] == later.source_revision > initial.source_revision
+    assert new['path'][0] == new['checkpoint']['player_position'] != opening['path'][0]
+    assert new['candidate_id'] == later.selection.selected_candidate_id
+    assert api.snapshot() == current and last_event_id(api) == event_id
+    assert api.client.get(f'{api.base}/generations/missing/route-map').status_code == 404
+
+
 def test_only_meaningful_milestones_start_model_work(make):
     api = make()
     api.create()
@@ -321,6 +349,9 @@ def test_no_eligible_candidate_is_rejected_with_actual_reasons(make):
     assert 'OBJECTIVE_NEW_PLAYABLE' in rejected['payload']['reason'] and 'attempt 2' in rejected['payload']['reason']
     assert len(api.director.calls) == 2 and api.director.calls[1][1] is not None  # one bounded repair, no loop
     assert scenes(api) == [] and api.snapshot()['revision'] == 0
+    preview = api.client.get(f'{api.base}/generations/{record.generation_id}/route-map').json()
+    assert preview['checkpoint']['revision'] == record.source_revision
+    assert preview['candidate_id'] is None and preview['path'] == []
 
 
 def test_activation_is_one_atomic_commit_and_duplicate_loads_do_nothing(make):
@@ -439,6 +470,11 @@ def test_deaf_dragon_rejects_the_selected_sound_plan_and_reselects_the_bridge(ma
     assert scene(api, bell_job.recipe.scene_id).status == 'superseded'
     new_job = scene(api, response.json()['scene_id'])
     assert new_job.status == 'awaiting_client' and new_job.recipe.candidate_id == bridge.candidate_id
+    forecast = api.client.get(f'{api.base}/generations/{record.generation_id}/route-map').json()
+    assert record.reselection_route.revision == record.pre_selection_revision
+    assert forecast['candidate_id'] == record.reselection_route.candidate_id == bridge.candidate_id
+    assert forecast['path'] == record.reselection_route.model_dump(mode='json')['path']
+    assert forecast['checkpoint']['revision'] < record.pre_selection_revision
     assert len(of_type(api, 'selection.completed')) == 2
     snap = api.snapshot()
     assert snap['facts']['dragon.can_hear'] is False

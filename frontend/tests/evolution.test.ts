@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { EngineEvent, Evidence, FixtureBundle } from '../../contracts/types';
-import { collectEvolutionEvidence, comparePreparedRoute, generationFailure } from '../src/evolution/evidence.ts';
+import { collectEvolutionEvidence, generationFailure } from '../src/evolution/evidence.ts';
 
 const fixture = JSON.parse(
   readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8'),
@@ -66,35 +66,6 @@ test('discovered-route fixture links committed completion without a stated goal'
   }
 });
 
-test('route comparison uses proposals published before discovery, not the resulting continuation', () => {
-  const result = comparePreparedRoute(fixture.snapshot, fixture.generations, fixture.events)!;
-  assert.equal(result.route.event_id, 9);
-  assert.equal(result.record?.generation_id, 'gen_initial');
-  assert.equal(result.proposed?.event_id, 2);
-  assert.equal(result.candidates.length, 2);
-  assert.ok(result.candidates.every(candidate => candidate.gateInteractions.length === 0 && !candidate.activatesSideRamp && !candidate.gateBarrier));
-  const initial = fixture.generations[0];
-  const includesGate = { ...initial, candidates: initial.candidates.map((candidate, index) => index ? candidate : {
-    ...candidate, interactions: [{ interaction_id: 'toggle_gate_1', entity_id: 'gate_1', type: 'toggle' as const, parameters: { target_entity_id: 'gate_1' } }],
-    navigation_patch: { activate_region_ids: [], barrier_updates: [{ barrier_id: 'gate_edge', open: true }] },
-  }) };
-  const declared = comparePreparedRoute(fixture.snapshot, [includesGate], fixture.events)!.candidates[0];
-  assert.deepEqual(declared.gateInteractions, ['toggle (toggle_gate_1)']);
-  assert.equal(declared.gateBarrier?.open, true);
-});
-
-test('route comparison needs observed action and matching prior history; facts alone are insufficient', () => {
-  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, []), null);
-  const withoutProposals = fixture.events.filter(event => event.type !== 'candidates.proposed');
-  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, withoutProposals)?.record, undefined);
-  assert.deepEqual(comparePreparedRoute(fixture.snapshot, [], fixture.events)?.candidates, []);
-  const otherBranch = fixture.events.map(event => ({ ...event, branch_id: 'other_branch' }));
-  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, otherBranch), null);
-  const later = fixture.events.find(event => event.type === 'candidates.proposed' && event.generation_id === 'gen_continuation')!;
-  const missingLatest: EngineEvent = { ...later, event_id: 8, revision: 1, generation_id: 'gen_unavailable' };
-  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, [...fixture.events, missingLatest])?.record, undefined);
-});
-
 test('generation failure survives replay and never borrows another generation or branch error', () => {
   const failed = { ...generation, status: 'failed' as const, outcome_event_ids: [901] };
   const error: EngineEvent = { ...events[0], event_id: 901, generation_id: failed.generation_id,
@@ -106,14 +77,4 @@ test('generation failure survives replay and never borrows another generation or
   }
   assert.equal(generationFailure(snapshot, generation, [error]), null);
   assert.match(generationFailure(snapshot, failed, [])!.message, /unavailable/);
-});
-
-test('route timeline keeps proposal alternatives at one event and orders recorded player outcomes', () => {
-  const timeline = comparePreparedRoute(fixture.snapshot, fixture.generations, [...fixture.events].reverse())!.timeline;
-  assert.deepEqual(timeline.map(e => e.event_id), [2, 3, 6, 9, 12, 14, 17, 18]);
-  const truncated = fixture.events.filter(e => e.event_id >= 9);
-  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, truncated)!.timeline[0].event_id, 9);
-  const next = fixture.events.find(e => e.type === 'generation.started')!;
-  const interrupted = comparePreparedRoute(fixture.snapshot, fixture.generations, [...fixture.events, {...next, event_id: 11}])!;
-  assert.deepEqual(interrupted.timeline.map(e => e.event_id), [2, 3, 6, 9]);
 });

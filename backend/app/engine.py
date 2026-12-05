@@ -13,11 +13,12 @@ from typing import Any
 from app import darwin, rules
 from app import scenes
 from app.contracts import (
-    SceneLimits, SceneRecord, SceneClientResult, CandidatePlan,
+    SceneLimits, SceneRecord, SceneClientResult, CandidatePlan, ReselectionRoute,
     AgentRunRecord, AgentTaskRecord, Dialogue, CommandReceipt, CommandRejection, Evidence, GenerationRecord, GenerationTrigger, InterventionRequest, ReplayRequest,
 )
 from app.director import DirectorError, SupersededSummary, build_context, propose_candidates, _check_draft, ProposalOutcome, _predicate_reasons
 from app.navigation import cell_of
+from app.route_preview import proposal_route
 from app.scenario import SCENARIO, SEAL_ID
 from app.state import WorldState
 from app.store import CommandIdReused, EventDraft, RuntimeOwnershipLost, SessionNotFound, StoreUnavailable, body_sha256, committed, rejected, rule_event_drafts
@@ -412,7 +413,8 @@ class Engine:
             source_event_ids=await self._source_events(sid, trigger), inherited_facts=dict(state.facts),
             evidence_ids=[e.evidence_id for e in state.evidence if not e.superseded], candidates=[], validation=[],
             selection=None, status='planning', superseded_reason=None, outcome_event_ids=[], scene_id=None)
-        info = await self._commit(sid, state, None, [ev_gen('generation.started', gen_id, generation_id=gen_id)], now, generations=[record])
+        info = await self._commit(sid, state, None, [ev_gen('generation.started', gen_id, generation_id=gen_id)], now,
+                                  generations=[record], kv=[(f'presel:{gen_id}', state)])
         ctx = build_context(state, trigger=trigger, recent_outcomes=await self.store.recent_events(sid, ('outcome.committed',), 20),
                             superseded_summaries=self._superseded_summaries(gens))
         sel_ctx = darwin.make_context(state, scene_limits=self.limits())
@@ -852,7 +854,10 @@ class Engine:
         lead = [ev_gen('selection.completed', target.generation_id, selected_candidate_id=new_plan.candidate_id)]
         old_scenes = [scene_copy(scene, status='superseded') for scene in open_scenes]
         lead += self._cancel_lines(target, plan, status)
-        record = rec(target, validation=validation, selection=choice, pre_selection_revision=state.revision, status='selecting', scene_id=None)
+        forecast = ReselectionRoute(revision=state.revision, candidate_id=new_plan.candidate_id,
+                                    path=await asyncio.to_thread(proposal_route, state, new_plan))
+        record = rec(target, validation=validation, selection=choice, pre_selection_revision=state.revision,
+                     reselection_route=forecast, status='selecting', scene_id=None)
         if new_plan.scene_spec is not None:
             infos.append(await self._create_scene(sid, state, now, record, new_plan, scene_id=new_scene_id, lead=lead, extra_scenes=old_scenes,
                                           kv=[(f'dialogue:{target.generation_id}', status)]))
@@ -869,7 +874,8 @@ class Engine:
         if record is None:
             raise EngineError(404, 'GENERATION_NOT_FOUND', 'Unknown generation ID.')
         snapshot = await self.store.get_kv(sid, f'presel:{body.generation_id}')
-        if snapshot is None or len(record.candidates) != 2:
+        if (snapshot is None or len(record.candidates) != 2 or
+                (record.pre_selection_revision is None and record.trigger.kind != 'replay')):
             raise EngineError(409, 'REPLAY_UNAVAILABLE', 'This generation has no stored pre-selection snapshot and candidates.')
         body_hash = body_sha256({'replay_of': sid, **body.model_dump(mode='json')})
         found = await self.store.find_replay(sid, body.command_id)
