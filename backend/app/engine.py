@@ -33,8 +33,9 @@ CHECKED_STATUSES = ('selecting', 'awaiting_client')  # pending with a stored sel
 OPEN_SCENE_STATUSES = ('awaiting_client',)
 INTERVENTION_FACTS: tuple[str, ...] = ('dragon.can_hear',)
 TRIGGER_MILESTONES: frozenset[str] = frozenset({
-    rules.MS_GATE_OPENED, rules.MS_DRAGON_DISTRACTED, rules.MS_ROUTE_SIDE_ENTERED, rules.MS_SEAL_COLLECTED,
+    rules.MS_GATE_OPENED, rules.MS_DRAGON_ALERTED, rules.MS_DRAGON_DISTRACTED, rules.MS_ROUTE_SIDE_ENTERED, rules.MS_SEAL_COLLECTED,
 })
+GUARD_ENCOUNTER_REASON = 'The dragon spotted the player on the guarded main stairs, creating an opportunity to distract it.'
 OUTCOME_EVENT_TYPES = frozenset({
     'selection.completed', 'generation.rejected', 'scene.prepared', 'scene.failed', 'scene.activated', 'generation.superseded',
     'objective.completed', 'system.error',
@@ -87,6 +88,16 @@ def seal_bypass_reason(record: GenerationRecord, state: WorldState) -> str | Non
     if record.inherited_facts.get('seal.owner') != state.player_id and rules.seal_bypassed_guard(state):
         return f'{state.player_id} took {SEAL_ID} through the side passage with the dragon undistracted, bypassing the previous plan.'
     return None
+
+
+def can_respond_to_guard(state: WorldState) -> bool:
+    return (rules.MS_DRAGON_ALERTED in state.recorded_milestone_ids and state.facts['seal.owner'] != state.player_id
+            and state.facts['dragon.alive'] and state.facts['dragon.can_hear'] and not state.facts['dragon.distracted']
+            and not any(e.kind == 'stated' and not e.superseded for e in state.evidence))
+
+
+def guard_trigger(trigger: GenerationTrigger) -> bool:
+    return trigger.kind == 'milestone' and rules.MS_DRAGON_ALERTED in trigger.milestone_ids
 
 
 def plan_interactions(plan: CandidatePlan) -> list:
@@ -236,7 +247,7 @@ class Engine:
                     if task['status'] in ('running', 'pending'): task['status'] = 'cancelled'
                 infos.append(await self._commit(sid, state, None, [], now, reason='recovery', kv=[(f'agent_run:{record.generation_id}', trace)]))
             if record.status not in ('planning', 'selecting'):
-                if record.status == 'awaiting_client' and (reason := seal_bypass_reason(record, state)):
+                if record.status == 'awaiting_client' and (reason := await self._route_change_reason(sid, record, state)):
                     infos.append(await self._supersede(sid, state, now, record, reason))
                 continue
             drafts = [ev_gen('system.error', record.generation_id, code='INTERRUPTED',
@@ -304,7 +315,8 @@ class Engine:
         consumed_ms = {m for record in gens for m in record.trigger.milestone_ids}
         consumed_events = {e for record in gens for e in record.trigger.source_event_ids}
         unconsumed = [m for m in await self.store.list_milestones(sid) if m.milestone_id not in consumed_ms]
-        meaningful = [m for m in unconsumed if is_trigger_milestone(m.milestone_id)]
+        meaningful = [m for m in unconsumed if is_trigger_milestone(m.milestone_id)
+                      and (m.milestone_id != rules.MS_DRAGON_ALERTED or can_respond_to_guard(state))]
         # source_event_id 0 marks evidence inherited from another session (replays): never a new request here.
         goals = [e for e in state.evidence if e.kind == 'stated' and not e.superseded and e.source_event_id > 0
                  and e.source_event_id not in consumed_events]
@@ -315,7 +327,8 @@ class Engine:
             kind, extra = 'goal', [goals[-1].source_event_id]
         elif meaningful:
             bypass = any(m.milestone_id == rules.MS_SEAL_COLLECTED for m in meaningful) and rules.seal_bypassed_guard(state)
-            if self._live_active(state, gens) and not bypass:
+            alert = any(m.milestone_id == rules.MS_DRAGON_ALERTED for m in meaningful)
+            if self._live_active(state, gens) and not (bypass or alert):
                 return None
             kind, extra = 'milestone', []
         elif not gens:
@@ -357,6 +370,13 @@ class Engine:
             nonlocal validation_attempt
             validation_attempt += 1
             checks = darwin.validate_all(cands, source_state, sel_ctx)
+            if sel_ctx.guard_encounter and not any(v.eligible and darwin.guard_bell_objective(c)
+                                                   for c, v in zip(cands, checks)):
+                errors = darwin.semantic_reasons(cands, source_state, sel_ctx)
+                if not any(darwin.guard_bell_objective(c) for c in cands):
+                    errors.append('The guarded stairs require a generated bell scene with one interaction_activated '
+                                  'objective targeting the ring interaction of the new bell. Propose a different alternative.')
+                return errors
             # State-ineligible alternatives remain evidence; malformed geometry/references get one repair.
             repairable = {'OBJECTIVE_REACHABLE', 'REFERENCES_EXIST', 'SCENE_SPEC_FIT'}
             broken = any(not check.passed and check.code in repairable for v in checks for check in v.checks)
@@ -439,9 +459,11 @@ class Engine:
         seal_bypass = (trigger.kind == 'milestone' and rules.MS_SEAL_COLLECTED in trigger.milestone_ids
                        and rules.seal_bypassed_guard(state))
         infos = []
-        if seal_bypass:
+        guard_encounter = guard_trigger(trigger)
+        if seal_bypass or guard_encounter:
             for prior in gens:
-                if prior.status == 'active' and (reason := seal_bypass_reason(prior, state)):
+                reason = GUARD_ENCOUNTER_REASON if guard_encounter else seal_bypass_reason(prior, state)
+                if prior.status == 'active' and reason:
                     infos.append(await self._supersede(sid, state, now, prior, reason))
                     state = infos[-1].state
             if infos:
@@ -458,7 +480,7 @@ class Engine:
                                   generations=[record], kv=[(f'presel:{gen_id}', state)])
         ctx = build_context(state, trigger=trigger, recent_outcomes=await self.store.recent_events(sid, ('outcome.committed',), 20),
                             superseded_summaries=self._superseded_summaries(gens), seal_bypass=seal_bypass)
-        sel_ctx = darwin.make_context(state, scene_limits=self.limits(), seal_bypass=seal_bypass)
+        sel_ctx = darwin.make_context(state, scene_limits=self.limits(), seal_bypass=seal_bypass, guard_encounter=guard_encounter)
         logger.info('generation.started session=%s generation=%s trigger=%s', sid, gen_id, trigger.kind)
         return (gen_id, state, ctx, sel_ctx), [*infos, info]
 
@@ -502,7 +524,7 @@ class Engine:
         record = await self.store.get_generation(sid, gen_id)
         plan = selected(record)
         reason = (darwin.supersession_reason(plan, state, darwin.make_context(state, scene_limits=self.limits()))
-                  or seal_bypass_reason(record, state))
+                  or await self._route_change_reason(sid, record, state))
         if reason is not None:
             return [await self._supersede(sid, state, now, record, self._explain(record, state, reason))]
         if plan.scene_spec is None:
@@ -754,6 +776,18 @@ class Engine:
 
     # ------------------------------------------------------------------ supersession and activation
 
+    async def _route_change_reason(self, sid: str, record: GenerationRecord, state: WorldState) -> str | None:
+        if reason := seal_bypass_reason(record, state):
+            return reason
+        if guard_trigger(record.trigger):
+            plan = selected(record)
+            if plan is not None and darwin.guard_bell_objective(plan) and not can_respond_to_guard(state):
+                return 'The opportunity to distract the dragon on the main stairs has passed.'
+        elif can_respond_to_guard(state):
+            if any(m.milestone_id == rules.MS_DRAGON_ALERTED for m in await self.store.list_milestones(sid, unclaimed=True)):
+                return GUARD_ENCOUNTER_REASON
+        return None
+
     async def _supersede(self, sid: str, state: WorldState, now: datetime, record: GenerationRecord, reason: str, *,
                    lead: list[EventDraft] = (), **kw):
         """Retire pending work and withdraw the objective if this generation still owns it."""
@@ -783,7 +817,7 @@ class Engine:
         state = await self.store.load_state(sid)
         if record.branch_id != state.branch_id:
             return None, f'Generation {record.generation_id} belongs to branch {record.branch_id}, but the world is on {state.branch_id}.'
-        if reason := seal_bypass_reason(record, state):
+        if reason := await self._route_change_reason(sid, record, state):
             return None, reason
         failed = [ch for ch in darwin.check_still_valid(plan, state, darwin.make_context(state, scene_limits=self.limits())) if not ch.passed]
         if failed:
@@ -824,7 +858,7 @@ class Engine:
         ctx = darwin.make_context(state, scene_limits=self.limits())
         for record in gens:
             if record.status in CHECKED_STATUSES and record.selection is not None:
-                reason = darwin.supersession_reason(selected(record), state, ctx) or seal_bypass_reason(record, state)
+                reason = darwin.supersession_reason(selected(record), state, ctx) or await self._route_change_reason(sid, record, state)
                 if reason is not None:
                     infos.append(await self._supersede(sid, state, now, record, self._explain(record, state, reason)))
         completed_events = {e.payload.objective_id: e.event_id for e in info.events if e.type == 'objective.completed'}

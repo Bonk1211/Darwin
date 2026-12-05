@@ -120,20 +120,23 @@ class SelectionContext:
     supported_mechanics: frozenset[MechanicTag]
     scene_limits: SceneLimits | None = None
     seal_bypass: bool = False
+    guard_encounter: bool = False
 
 
 def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = (),
                  supported_mechanics: Iterable[str] = SUPPORTED_MECHANICS,
-                 scene_limits: SceneLimits | None = None, seal_bypass: bool = False) -> SelectionContext:
+                 scene_limits: SceneLimits | None = None, seal_bypass: bool = False,
+                 guard_encounter: bool = False) -> SelectionContext:
     """Convenience: derive the unfinished objective and completed IDs from the state."""
     completed = frozenset(state.completed_objective_ids)
-    objective = state.active_objective
+    objective = None if guard_encounter else state.active_objective
     if objective is not None and (objective.objective_id in completed or _objective_satisfied(objective, state)):
         objective = None
     return SelectionContext(
         unfinished_objective=objective.model_copy(deep=True) if objective else None,
         completed_objective_ids=completed, stated_intents=tuple(stated_intents),
         supported_mechanics=frozenset(supported_mechanics), scene_limits=scene_limits, seal_bypass=seal_bypass,
+        guard_encounter=guard_encounter,
     )
 
 
@@ -804,16 +807,21 @@ def bell_dimension_problems(dimensions_m: Sequence[float]) -> list[str]:
 
 
 def _bell_fit(entity: Entity, c: CandidatePlan, state: WorldState) -> list[str]:
-    spec = c.scene_spec
-    nav = state.navigation
-    w, h, d = spec.dimensions_m
-    problems = bell_dimension_problems(spec.dimensions_m)
+    dimensions = c.scene_spec.dimensions_m
+    problems = bell_dimension_problems(dimensions)
     if _socket_for_entity(entity.entity_id) is not None:
         problems.append(f'{entity.entity_id} is a reserved bridge socket')
-    x, y, z = entity.position
+    return problems + _bell_position_problems(state, entity.position, dimensions)
+
+
+def _bell_position_problems(state: WorldState, position: Sequence[float], dimensions: Sequence[float]) -> list[str]:
+    nav = state.navigation
+    w, _, d = dimensions
+    x, y, z = position
+    problems = []
     region = nav_lib.region_at(x, z, nav)
     if region is None or region.requires_bridge:
-        problems.append(f'bell at {_pt(entity.position)} is not on active authored ground')
+        problems.append(f'bell at {_pt(position)} is not on active authored ground')
         return problems
     height = nav_lib.surface_height(x, z, nav)
     if height is None or abs(height - y) > SOCKET_TOLERANCE_M:
@@ -833,6 +841,29 @@ def _bell_fit(entity: Entity, c: CandidatePlan, state: WorldState) -> list[str]:
     if _rect_distance(px, pz, rx, rz) < nav_lib.PLAYER_RADIUS_M:
         problems.append(f'bell footprint overlaps {state.player_id} at {_pt(state.player_position)}')
     return problems
+
+
+def suggested_bell_position(state: WorldState) -> tuple[float, float, float] | None:
+    """Find nearby reachable, level ground that can fit even the largest supported bell."""
+    x, _, z = state.player_position
+    cells = sorted(_reachable_cells(state.player_position, state.navigation),
+                   key=lambda cell: ((cell[0] + .5 - x) ** 2 + (cell[1] + .5 - z) ** 2, cell))
+    width, _, depth = BELL_MAX_DIMENSIONS_M
+    bells = [e for e in state.entities if e.template == 'bell']
+    for cell in cells:
+        cx, cz = nav_lib.cell_center(cell)
+        region = nav_lib.region_at(cx, cz, state.navigation)
+        if not region or region.requires_bridge or region.grade_z:
+            continue
+        if not (region.x[0] <= cx - width / 2 and cx + width / 2 <= region.x[1]
+                and region.z[0] <= cz - depth / 2 and cz + depth / 2 <= region.z[1]):
+            continue
+        if any(abs(cx - e.position[0]) < width and abs(cz - e.position[2]) < depth for e in bells):
+            continue
+        position = (cx, nav_lib.region_height(region, cz), cz)
+        if not _bell_position_problems(state, position, BELL_MAX_DIMENSIONS_M):
+            return position
+    return None
 
 
 def _check_scene(a: _Analysis, ctx: SelectionContext) -> ValidationCheck:
@@ -989,22 +1020,29 @@ def _score(c: CandidatePlan, ctx: SelectionContext) -> SelectionRanking:
     return SelectionRanking(candidate_id=c.candidate_id, goal_match=goal, preference_match=preference, preparation_units=units)
 
 
-def _objective_uses_scene(c: CandidatePlan) -> bool:
-    if c.scene_spec is None:
+def uses_generated_bell(c: CandidatePlan) -> bool:
+    if c.scene_spec is None or c.scene_spec.template != 'bell':
         return False
-    if c.scene_spec.template == 'bridge':
-        # An eligible bridge's navigation patch opens access to an objective target.
-        return True
     bell_ids = {entity.entity_id for entity in c.entities if entity.template == 'bell'}
     new_rings = {i.interaction_id for i in _plan_interactions(c) if i.entity_id in bell_ids and i.type == 'ring'}
     return any(p.type == 'interaction_activated' and p.parameters.interaction_id in new_rings for p in c.objective.all_of)
 
 
+def guard_bell_objective(c: CandidatePlan) -> bool:
+    return uses_generated_bell(c) and len(c.objective.all_of) == 1
+
+
+def _objective_uses_scene(c: CandidatePlan) -> bool:
+    # An eligible bridge opens access to an objective target.
+    return (c.scene_spec is not None and c.scene_spec.template == 'bridge') or uses_generated_bell(c)
+
+
 def rank(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValidation], ctx: SelectionContext) -> list[SelectionRanking]:
-    """Rank eligible candidates by goal, preference, bypass scene, and cost. Ties retain proposal order."""
+    """Rank eligible candidates by goal, preference, route response, and cost. Ties retain proposal order."""
     eligible = {v.candidate_id for v in validations if v.eligible}
     scored = [(c, _score(c, ctx)) for c in cands if c.candidate_id in eligible]
     scored.sort(key=lambda item: (-item[1].goal_match, -item[1].preference_match,
+                                  ctx.guard_encounter and not guard_bell_objective(item[0]),
                                   ctx.seal_bypass and not _objective_uses_scene(item[0]), item[1].preparation_units))
     return [ranking for _, ranking in scored]
 
@@ -1028,11 +1066,14 @@ def _reason(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValid
     else:
         runner = ranking[1]
         scene_ids = {c.candidate_id for c in cands if ctx.seal_bypass and _objective_uses_scene(c)}
+        bell_ids = {c.candidate_id for c in cands if ctx.guard_encounter and guard_bell_objective(c)}
         if win.goal_match != runner.goal_match:
             parts.append(f'It has the higher goal match ({win.goal_match} vs {runner.goal_match} for {runner.candidate_id}).')
         elif win.preference_match != runner.preference_match:
             parts.append(f'Goal match ties at {win.goal_match}; it has the higher preference match '
                          f'({win.preference_match} vs {runner.preference_match} for {runner.candidate_id}).')
+        elif win.candidate_id in bell_ids and runner.candidate_id not in bell_ids:
+            parts.append('The dragon spotted the player on the main stairs. Ringing the new bell distracts it and opens the guarded route.')
         elif ctx.seal_bypass and win.candidate_id in scene_ids and runner.candidate_id not in scene_ids:
             parts.append('The player took the seal through the side passage while the dragon was undistracted. '
                          'Goal and preference scores tie, so the bypass favors a new playable scene that the objective uses.')

@@ -284,6 +284,58 @@ def test_seal_bypass_replaces_unfinished_bell_objective_once(make):
     assert len(api.director.calls) == 2
 
 
+@pytest.mark.parametrize('next_action', ['ring-new-bell', 'leave-and-take-seal', 'disable-hearing'])
+def test_guarded_stairs_offer_a_playable_bell_once(make, next_action):
+    bell = d.built_bell()
+    ring = bell['interactions'][0]
+    bell.update(mechanic_tags=['sound_distraction'], interactions=[ring],
+                objective={'objective_id': 'ring_the_stair_bell', 'description': 'Ring the new bell to distract the dragon',
+                           'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': ring['interaction_id']}}]})
+    toggle = {'entity_id': GATE_ID, 'interaction_id': TOGGLE_GATE, 'type': 'toggle', 'parameters': {'target_entity_id': GATE_ID}}
+    gate = {**d.prepared_bell(), 'title': '[test] Open the gate and retrieve the seal', 'preconditions': [],
+            'mechanic_tags': ['switch_door', 'item_retrieval'], 'interactions': [toggle, d.PICKUP]}
+    # A playable prepared alternative cannot replace the requested new bell. Give the Director one repair.
+    api = make([rehearsal_drafts, d.draft(d.prepared_bell(), d.bridge_far()), d.draft(gate, bell)], demo=True)
+    api.create()
+    api.drain()
+    api.move_to((6.5, 1.25, 8.5))
+    api.settle()
+    api.drain()
+    opening, guard = gens(api)
+    assert opening.status == 'superseded' and 'main stairs' in opening.superseded_reason
+    assert guard.trigger.milestone_ids == ['ms_dragon_alerted'] and guard.status == 'awaiting_client'
+    assert len(api.director.calls) == 3 and api.director.calls[-1][1] is not None
+    [prepared] = scenes(api, 'awaiting_client')
+    assert prepared.recipe.spec.template == 'bell' and prepared.recipe.entity_id == 'bell_2'
+    api.move_to((6.5, 0.0, 5.5))
+    api.settle()
+    api.move_to((6.5, 1.25, 8.5))
+    api.settle()
+    api.drain()
+    assert len(gens(api)) == 2
+    if next_action == 'leave-and-take-seal':
+        side_route_seal(api)
+        api.drain()
+        assert gen(api, guard.generation_id).status == 'superseded'
+        assert load(api, prepared).json()['status'] == 'rejected'
+        [replacement] = scenes(api, 'awaiting_client')
+        assert replacement.recipe.spec.template == 'bridge'
+    elif next_action == 'disable-hearing':
+        assert intervene(api).json()['status'] == 'accepted'
+        assert load(api, prepared).json()['status'] == 'rejected'
+        reselected = gen(api, guard.generation_id)
+        assert reselected.status == 'active' and reselected.selection.reason.startswith('Reselected')
+        assert api.snapshot()['active_objective']['objective_id'] == 'retrieve_seal'
+        assert len(api.director.calls) == 3
+    else:
+        assert load(api, prepared).json()['status'] == 'accepted'
+        assert api.snapshot()['active_objective']['objective_id'] == 'ring_the_stair_bell'
+        api.interact('bell_2', ring['interaction_id'])
+        api.settle()
+        assert api.snapshot()['facts']['dragon.distracted']
+        assert any(e['payload']['objective_id'] == 'ring_the_stair_bell' for e in of_type(api, 'objective.completed'))
+
+
 # ---------------------------------------------------------------------------- supersession and coalescing
 
 def test_seal_via_side_route_supersedes_pending_scene_and_late_ready_never_activates(make):
