@@ -1,5 +1,15 @@
 # Integration evidence
 
+## Member 4 hosted setup and shared-backend handoff — 5 December 2026
+
+Based on main `1e5187a`. The live game, trusted renderer and Postgres Store are present; the outstanding dependency is access to the running backend, rather than missing implementation files.
+
+- Hosted Supabase authentication, verified TLS 1.3, restricted runtime privileges and schema version 1 passed the actual backend `Store.open()` check. Credentials and CA configuration are ignored local files. Server settings were moved from the frontend environment into the backend environment; the Director recognizes its configuration, but this is not proof of a successful provider call.
+- Actual Windows startup exposed Uvicorn's Proactor loop incompatibility with Psycopg. `make backend` now selects an explicit compatible loop factory. The Uvicorn factory was exercised and startup reached the database ownership check. Another runtime held the single-writer lock, so no second writer was started or forced out. A later database connectivity recheck failed during DNS resolution; current hosted availability is not established by the earlier success.
+- Both Vite apps now load `DARWIN_BACKEND_URL` from the same frontend environment directory. A temporary loopback HTTP probe verified both proxies preserve `/api/v1/health` and reach the selected backend. This check is transport configuration evidence, not a live-engine rehearsal.
+- All **114 frontend tests** and both production builds passed. Controlled v3 browser scene and judge regressions passed, including unchanged-cursor recovery, persisted failures, wrong-branch rejection, no monitor mutations/audio and narrow layout. The narration harness now selects its explicit fixture session instead of depending on the operator's default data mode; playback/captions, cancellation, branch reset and mute passed. Stale Vite dependency caches were refreshed and the monitor rendered again.
+- **Full real model/browser rehearsals: 0/5. Successful live backup recording: pending.** The shared backend's HTTP origin is needed to attach both apps without launching a competing writer. Real proposal quality, graphical continuation, timings, FPS and recording are not proven by these controlled checks.
+
 ## Push reconciliation — latest main 666e90d
 
 Merged the newer monitor commits while preserving the Supabase/OpenRouter/live Three.js implementation and game-owned judge controls. The monitor now fetches persisted scene details and linked failure reasons. Failed scene reads recover on reconnect even when the event cursor is unchanged.

@@ -11,6 +11,8 @@ Use Node 22.18+ and run `npm ci` once in this directory. Start the two apps in s
 
 Start FastAPI on port 8000 and set `VITE_DATA_MODE=live` for the game to use HTTP. Once the game has a session, **Open Evolution Monitor** opens the dashboard with that ID in the URL. The dashboard reads the session snapshot and event stream. The dashboard opens a mock preview if the URL has no session ID.
 
+To use a teammate's running backend, set `DARWIN_BACKEND_URL` in `frontend/.env` to its HTTP origin (for example `http://192.168.1.20:8000`) and restart both Vite servers. Both apps proxy `/api` to that origin, including the event stream. Omit `/docs` or `/api` from the value. This setting is only for development; deployed frontends still need their `/api` reverse proxy. Put database and OpenRouter credentials only in `backend/.env` on the machine running the backend. One backend owns the shared database; connecting more frontends does not require another backend process.
+
 `npm test` runs the shared frontend tests. `npm run build` type-checks both frontends and builds the game into `dist/` and the monitor into `monitor/dist/`. For a separate deployment, set the game's `VITE_MONITOR_URL` to the dashboard address and route `/api` on each origin to FastAPI. Keep credentials server-side.
 
 ## Local playable scenario (no backend)
@@ -50,7 +52,7 @@ The live game's **Judge controls** require a connected backend with `demo_tools_
 
 The game owns Start Demo Audio, mute and narration. The monitor shows silent caption history. Audio is optional; failures preserve captions. The server-side adapter in `backend/app/narration.py` needs Member 2's approved text, provider and registry callbacks before live use. No credentials belong in frontend environment variables.
 
-Narration browser regression: `tests/browser/member4-narration.js` is a Playwright Page scenario (run with the browser tool's filename option). It requires the monitor dev server on 5174 and a game server started with `VITE_DATA_MODE=live` on 5173. The test loads the canonical MOCK fixture through Vite; it does not need the removed `session_mock` backend route. All API, synthesis/audio and event delivery are controlled by the test. It verifies historical-audio suppression, caption alignment, serialization, cancellation, branch reset and mute, then closes its isolated browser context. This is not a live generation demo.
+Narration browser regression: `tests/browser/member4-narration.js` is a Playwright Page scenario (run with the browser tool's filename option). It requires the monitor dev server on 5174 and a game server on 5173. An explicit fixture session selects HTTP mode regardless of the game's default data mode. The test loads the canonical MOCK fixture through Vite; it does not need the removed `session_mock` backend route. All API, synthesis/audio and event delivery are controlled by the test. It verifies historical-audio suppression, caption alignment, serialization, cancellation, branch reset and mute, then closes its isolated browser context. This is not a live generation demo.
 
 Judge browser regression: `tests/browser/member4-judge.js` uses the monitor dev server on 5174 and a live-mode game dev server on 5173. It loads the same canonical fixture and stubs API/SSE responses. It verifies active-encounter replay, reuse of the command ID after a lost response, disabled planning/backend-gated controls, and recovery from activation racing with an intervention. It reports controlled UI evidence, not a live model/replay rehearsal.
 
