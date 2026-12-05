@@ -1,0 +1,125 @@
+import asyncio
+import pytest
+from app.agent_team import AgentTeam
+from app.agents import BriefBatch, BuildBatch, NarrativeBatch
+from app.model_client import ModelResponse
+from app.model_router import ModelPool
+from test_agents import split_draft
+from test_director import seal_owned_ctx
+from test_model_router import answer
+
+
+class Client:
+    def __init__(self):
+        self.started=asyncio.Event(); self.release=asyncio.Event(); self.calls=[]; self.decisions=0
+    async def decide(self,payload,*,deadline):
+        self.decisions+=1
+        a=answer(); a['answers']={k:v for k,v in a['answers'].items() if k in payload['questions']}
+        return a
+    async def generate(self,model,instructions,payload,output_type,*,deadline):
+        self.calls.append((output_type,deadline))
+        briefs,build=split_draft()
+        if output_type is BriefBatch:
+            from app.agents import NarrativeBrief
+            briefs.candidates[0].narrative=NarrativeBrief(speaker_id='dragon_1',purpose='Guide the crossing')
+            result=briefs
+        elif output_type is BuildBatch:
+            await self.started.wait(); result=build
+        else:
+            self.started.set(); await self.release.wait(); result=NarrativeBatch(items=[{'key':'a','lines':[]}])
+        return ModelResponse(result,model,'req',None)
+
+
+async def report(record): pass
+
+@pytest.mark.asyncio
+async def test_builder_and_narrative_overlap():
+    c=Client(); job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=report)
+    result=await asyncio.wait_for(job.proposals(),1)
+    assert len(result.candidates)==2 and c.started.is_set()
+    assert not job.narrative_task.done()
+    c.release.set(); await job.narrative()
+    await job.cancel()
+
+@pytest.mark.asyncio
+async def test_proposals_do_not_wait_for_narrative():
+    await test_builder_and_narrative_overlap()
+
+@pytest.mark.asyncio
+async def test_one_repair_cycle_and_shared_deadline():
+    c=Client(); c.release.set(); checks=0
+    def validate(d):
+        nonlocal checks
+        checks+=1
+        return ['SCENE_SPEC_FIT: width invalid'] if checks==1 else []
+    job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=validate,report=report)
+    await job.proposals(); await job.narrative()
+    assert c.decisions==2
+    assert sum(t is BuildBatch for t,_ in c.calls)==2
+    assert len({deadline for _,deadline in c.calls})==1
+    await job.cancel()
+
+@pytest.mark.asyncio
+async def test_director_repair_invalidates_dependents():
+    c=Client(); checks=0
+    def validate(d):
+        nonlocal checks
+        checks+=1
+        return ['OBJECTIVE_REACHABLE: impossible goal'] if checks==1 else []
+    job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=validate,report=report)
+    await job.proposals()
+    assert sum(t is BriefBatch for t,_ in c.calls)==2
+    c.release.set(); await job.narrative(); await job.cancel()
+
+@pytest.mark.asyncio
+async def test_supersession_cancels_children():
+    c=Client(); job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=report)
+    await job.proposals(); await job.cancel()
+    assert job.narrative_task.cancelled()
+
+@pytest.mark.asyncio
+async def test_two_sessions_do_not_share_trace():
+    traces=[[],[]]; clients=[Client(),Client()]
+    async def report0(r): traces[0].append(r)
+    async def report1(r): traces[1].append(r)
+    jobs=[AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=r) for c,r in zip(clients,[report0,report1])]
+    await asyncio.gather(*(j.proposals() for j in jobs))
+    assert {r.task_id for r in traces[0]}.isdisjoint(r.task_id for r in traces[1])
+    await asyncio.gather(*(j.cancel() for j in jobs))
+
+
+def test_agent_trace_redacts_secrets_and_bounds_size(monkeypatch):
+    from app.agent_team import artifact
+    import json
+    monkeypatch.setenv('OPENROUTER_API_KEY','super-secret-test-value')
+    result=artifact({'x':'super-secret-test-value'*2000})
+    assert 'super-secret-test-value' not in json.dumps(result)
+    assert len(json.dumps(result).encode())<3000 and result['truncated']
+
+@pytest.mark.asyncio
+async def test_semantic_repair_records_failed_contribution():
+    c=Client();c.release.set();trace=[];checks=0
+    async def capture(r): trace.append(r)
+    def validate(d):
+        nonlocal checks
+        checks+=1
+        return ['SCENE_SPEC_FIT: width invalid'] if checks==1 else []
+    job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=validate,report=capture)
+    await job.proposals();await job.narrative();await job.cancel()
+    assert any(t.role=='builder' and t.status=='failed' and t.validation_errors for t in trace)
+
+@pytest.mark.asyncio
+async def test_narrative_validation_uses_remaining_repair_once():
+    class BadNarrative(Client):
+        def __init__(self): super().__init__();self.n=0
+        async def generate(self,model,instructions,payload,output_type,*,deadline):
+            if output_type is NarrativeBatch:
+                self.started.set();self.n+=1
+                output=NarrativeBatch(items=[{'key':'a','lines':[{'speaker_id':'invented' if self.n==1 else 'dragon_1','text':'Use the crossing.', 'requires':[]}]}])
+                return ModelResponse(output,model,'req',None)
+            return await super().generate(model,instructions,payload,output_type,deadline=deadline)
+    c=BadNarrative();job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=report)
+    await job.proposals();lines=await job.narrative()
+    assert lines.items[0].lines[0].speaker_id=='dragon_1'
+    assert c.n==2 and c.decisions==2
+    await job.cancel()

@@ -728,3 +728,90 @@ def test_one_invalid_alternative_gets_one_semantic_repair(make, repair_succeeds)
     [record] = gens(api)
     assert record.selection is not None
     assert sum(v.eligible for v in record.validation) == (2 if repair_succeeds else 1)
+
+
+def test_agents_endpoint_is_read_only(make):
+    api=make(); api.create(); api.drain()
+    g=gens(api)[0]; before=api.snapshot()['revision']
+    url=f'{api.base}/generations/{g.generation_id}/agents'
+    r=api.client.get(url)
+    assert r.status_code==200 and r.json() is None
+    assert api.client.get(f'{api.base}/generations/not_found/agents').status_code==404
+    assert api.snapshot()['revision']==before
+
+
+def test_trace_roundtrip_without_gameplay_revision_change(make):
+    from app.contracts import AgentTaskRecord
+    api=make(); api.create(); api.drain(); g=gens(api)[0]
+    before=api.snapshot()['revision']
+    task=AgentTaskRecord(task_id='task_1',role='director',attempt=1,status='succeeded',requested_model='openai/test')
+    api.run(api.engine._record_agent_task,api.sid,g.generation_id,task)
+    r=api.client.get(f'{api.base}/generations/{g.generation_id}/agents')
+    assert r.status_code==200 and r.json()['tasks'][0]['task_id']=='task_1'
+    assert api.snapshot()['revision']==before
+
+
+def test_late_narrative_released_once(make):
+    from app.agents import NarrativeBatch
+    api=make(); api.create(); api.drain(); g=gens(api)[0]
+    idx=next(i for i,c in enumerate(g.candidates) if c.candidate_id==g.selection.selected_candidate_id)
+    batch=NarrativeBatch(items=[{'key':('a','b')[idx],'lines':[LINE_NOW]}])
+    before=len(of_type(api,'dialogue.ready'))
+    api.run(api.engine._accept_agent_narrative,api.sid,g.generation_id,batch)
+    api.run(api.engine._accept_agent_narrative,api.sid,g.generation_id,batch)
+    assert len(of_type(api,'dialogue.ready'))==before+1
+
+
+def test_superseded_narrative_never_delivered(make):
+    from app.agents import NarrativeBatch
+    api=make(); pending=awaiting(api); g=gen(api,pending.recipe.generation_id)
+    async def obsolete(state,now):
+        return None,[await api.engine._supersede(api.sid,state,now,g,'test')]
+    api.run(api.engine._locked,api.sid,obsolete)
+    before=len(of_type(api,'dialogue.ready'))
+    api.run(api.engine._accept_agent_narrative,api.sid,g.generation_id,NarrativeBatch(items=[{'key':'a','lines':[LINE_NOW]}]))
+    assert len(of_type(api,'dialogue.ready'))==before
+
+
+def test_team_uses_real_engine_selection_and_persists_all_roles(make):
+    from app.agents import BriefBatch, BuildBatch, NarrativeBatch
+    from app.agent_team import AgentTeam
+    from app.model_client import ModelResponse
+    from app.model_router import ModelPool
+    from app.director import DirectorContext
+    from test_model_router import answer
+    class Client:
+        async def close(self): pass
+        async def decide(self,payload,*,deadline): return answer()
+        async def generate(self,model,instructions,payload,output_type,*,deadline):
+            ctx=DirectorContext.model_validate(payload['context']); draft=rehearsal_drafts(ctx)
+            if output_type is BriefBatch:
+                items=[]
+                for key,c in zip(('a','b'),draft.candidates):
+                    x=c.model_dump(exclude={'entities','navigation_patch','scene_spec','dialogue'})
+                    x.update(key=key,geometry={'template':c.scene_spec.template,'socket_id':ctx.sockets[0].socket_id,'entity_id':c.entities[0].entity_id} if c.scene_spec else None,
+                             narrative={'speaker_id':'dragon_1','purpose':'Guide player'})
+                    items.append(x)
+                result=BriefBatch(candidates=items)
+            elif output_type is BuildBatch:
+                result=BuildBatch(items=[{'key':k,'entities':c.entities,'navigation_patch':c.navigation_patch,'scene_spec':c.scene_spec} for k,c in zip(('a','b'),draft.candidates) if c.scene_spec])
+            else: result=NarrativeBatch(items=[{'key':k,'lines':[LINE_NOW]} for k in ('a','b')])
+            return ModelResponse(result,model,'test',None)
+    api=make();api.engine.team=AgentTeam(Client(),ModelPool());api.create();api.drain()
+    g=gens(api)[0]
+    assert g.status=='active'
+    trace=api.client.get(f'{api.base}/generations/{g.generation_id}/agents').json()
+    assert trace['status']=='completed'
+    assert {t['role'] for t in trace['tasks']}=={'router','director','builder','narrative'}
+    assert any(e['payload']['text']==LINE_NOW['text'] for e in of_type(api,'dialogue.ready'))
+
+
+def test_restart_marks_abandoned_tasks_cancelled_without_provider_calls(make):
+    from app.contracts import AgentTaskRecord
+    api=make();api.create();api.drain();g=gens(api)[0]
+    api.run(api.engine._record_agent_task,api.sid,g.generation_id,AgentTaskRecord(task_id='t1',role='narrative',attempt=1,status='running',requested_model='test'))
+    before=len(api.director.calls)
+    api.run(api.engine.start)
+    trace=api.client.get(f'{api.base}/generations/{g.generation_id}/agents').json()
+    assert trace['status']=='cancelled' and trace['tasks'][0]['status']=='cancelled'
+    assert len(api.director.calls)==before
