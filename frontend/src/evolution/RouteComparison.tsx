@@ -6,7 +6,7 @@ export function RouteComparison() {
   const result = comparePreparedRoute(snapshot, [...historicalGenerations, ...(generation ? [generation] : [])], events);
   if (!result) return null;
   return <div className="monitor-goals">
-    <h4>Prepared route and prior proposals</h4>
+    <h4>Player Route vs. Expected Route</h4>
     <p>{result.route.payload.detail} <small className="monitor-reference">Committed event #{result.route.event_id}</small></p>
     <p className="muted">The side passage is part of the authored ruin. Using it is separate from generating the next continuation.</p>
     {result.record && result.proposed ? <>

@@ -1,0 +1,48 @@
+/* Standalone dashboard. The in-game inspector retains its own layout. */
+.monitor-page { max-width: 1344px; padding: 0 clamp(16px, 4vw, 60px) 48px; }
+.workspace-bar, .workspace-brand, .view-bar, .workspace-counts { display: flex; align-items: center; }
+.workspace-bar { min-height: 60px; justify-content: space-between; gap: 12px; border-bottom: 1px solid #334137; flex-wrap: wrap; padding-block: 10px; }
+.workspace-brand { gap: 10px; color: #afbeb4; font-size: 13px; }
+.workspace-brand svg { color: #b6d899; }
+.workspace-brand strong { color: #edf3ea; font-weight: 650; font-size: 17px; }
+.workspace-brand span { color: #738577; }
+.workspace-bar .sample-switch { margin: 0; font-size: 12px; }
+.session-settings { margin: 0; padding: 0; border: 0; }
+.session-settings > summary { width: fit-content; margin-left: auto; padding: 8px 0; font-size: 12px; }
+.session-body { margin-block: 4px 12px; padding: 16px; background: #18211d; border: 1px solid #334137; border-radius: 8px; }
+.session-body .session-line, .session-body .goal-strip { margin: 0; }
+.session-body .goal-strip { border: 0; padding: 12px 0 0; }
+.monitor-page .monitor { background: transparent; border: 0; overflow: visible; padding: 0; }
+.monitor-page .monitor > .panel-heading { padding: 10px 0 18px; align-items: center; }
+.monitor-page h1 { margin: 0; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.16; }
+.workspace-intro { margin: 6px 0 0; font-size: 14px; color: #acbfb2; }
+.workspace-counts { gap: 24px; margin: 0; }
+.workspace-counts > div { display: grid; gap: 2px; padding-left: 16px; border-left: 1px solid #37483d; }
+.workspace-counts dt { font-size: 11px; color: #adbdaf; }
+.workspace-counts dd { margin: 0; font: 600 23px/1.25 'Montserrat Variable', sans-serif; font-variant-numeric: tabular-nums; }
+.view-bar { justify-content: space-between; gap: 10px; border-bottom: 1px solid #334137; margin-bottom: 20px; flex-wrap: wrap; }
+.workspace-views { display: flex; gap: 4px; flex-wrap: wrap; }
+.workspace-views button { color: #b4c4b9; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 12px 10px; font-size: 13px; font-weight: 600; }
+.workspace-views button[aria-pressed="true"] { color: #d6eac4; background: transparent; border-bottom-color: #acd48d; }
+.workspace-views button:hover { background: #1b2720; }
+.workspace-mode { display: inline-flex; gap: 7px; align-items: center; color: #c1cfc5; font-size: 12px; margin: 4px 0; }
+.workspace-mode::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.workspace-mode[data-mock="true"] { color: #dfc78f; }
+.monitor-page .lineage { margin-bottom: 16px; }
+.monitor-page .lineage-plot:not(.lineage-list *) { margin-inline: auto; }
+.monitor-page .lineage header { padding: 15px 18px; }
+.monitor-page .monitor-storyline { border: 0; border-left: 3px solid #a7cd90; border-radius: 0 8px 8px 0; padding: 16px 20px; }
+.monitor-page .monitor-storyline p { max-width: 88ch; }
+.monitor-page .monitor-tools { margin-top: 0; padding: 18px; background: #151e19; border: 1px solid #34473b; border-radius: 8px; }
+.monitor-page .monitor-flow { gap: 16px; }
+@media (max-width: 620px) {
+  .monitor-page .monitor > .panel-heading { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .workspace-bar .sample-switch { flex-wrap: wrap; }
+  .workspace-counts { gap: 16px; }
+  .workspace-counts > div { display: flex; align-items: baseline; gap: 6px; border: 0; padding: 0; }
+  .workspace-counts dd { font-size: 15px; }
+  .workspace-views button { padding: 10px 6px; font-size: 12px; }
+  .view-bar { row-gap: 0; }
+  .workspace-mode { font-size: 11px; }
+  .session-body .goal-controls { flex-wrap: wrap; }
+}
