@@ -1,0 +1,76 @@
+{
+  "hardware": "Apple M4, 24 GiB",
+  "browser": "Chrome 158.0.0.0",
+  "power": "pmset reported AC Power; battery 88% and discharging",
+  "build": "Vite development",
+  "viewport": [
+    1440,
+    900
+  ],
+  "method": "Actual routes traversed with DOM mesh clicks/keyboard; 10 s warmup then 60 s rAF intervals at the guarded threshold or collected-seal endpoint. These measure settled route scenes, not continuous traversal stress. Other QA tabs and brief test/build commands were active.",
+  "results": [
+    {
+      "route": "guarded",
+      "done": true,
+      "warmupMs": 10000,
+      "sampleMs": 60000,
+      "intervals": 7201,
+      "medianMs": 8.300000000017462,
+      "p95Ms": 9.10000000000582,
+      "maxMs": 9.400000000023283,
+      "calls": 1114,
+      "triangles": 216768,
+      "geometries": 17,
+      "textures": 3,
+      "programs": 7,
+      "materials": 76,
+      "canvas": [
+        1366,
+        576
+      ],
+      "dpr": 1
+    },
+    {
+      "route": "distraction",
+      "done": true,
+      "warmupMs": 10000,
+      "sampleMs": 60000,
+      "intervals": 7201,
+      "medianMs": 8.299999999988358,
+      "p95Ms": 9.200000000011642,
+      "maxMs": 9.400000000023283,
+      "calls": 1133,
+      "triangles": 219218,
+      "geometries": 17,
+      "textures": 3,
+      "programs": 7,
+      "materials": 75,
+      "canvas": [
+        1366,
+        576
+      ],
+      "dpr": 1
+    },
+    {
+      "route": "bypass",
+      "done": true,
+      "warmupMs": 10000,
+      "sampleMs": 60000,
+      "intervals": 7200,
+      "medianMs": 8.299999999988358,
+      "p95Ms": 9.200000000011642,
+      "maxMs": 16.699999999953434,
+      "calls": 1133,
+      "triangles": 219218,
+      "geometries": 17,
+      "textures": 3,
+      "programs": 7,
+      "materials": 75,
+      "canvas": [
+        1366,
+        576
+      ],
+      "dpr": 1
+    }
+  ]
+}

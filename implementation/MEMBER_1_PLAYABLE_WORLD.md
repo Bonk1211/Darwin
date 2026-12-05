@@ -104,3 +104,16 @@ Deliver a short reproducible test sequence: create session → discover alternat
 - Ten replacements keep retained asset count bounded; performance target is measured, not assumed.
 
 Cut visual effects before navigation correctness, state consistency or failure recovery. Do not add speech input; Member 4 handles captions/audio and optional input after the core flow.
+
+## Approved local presentation — 5 December 2026
+
+Use the [runtime review and actual captures](../docs/scenarios/tunic-view-review.md) as the implementation reference. Actual TUNIC screenshots guide composition; the user-approved runtime contact sheet fixes camera framing. The generated concept is mood reference only, not a navigation map or camera specification.
+
+- Fixed orthographic offset `[14,14,14]`, look-at lift 0.35 m, no X/Z bias; zoom `max(12,min(width/14,height/11,72))`, exponential follow rate 8. No free rotation.
+- Pale, low-contrast stone slabs, cooler greenery, irregular connected ravine ledges, lowered background ruins and a sheltered seal sanctuary. Keep clues readable; use original procedural art.
+- `SceneArtProvider` owns shared geometry/materials; instanced meshes dispose their own instance resources. `VisualOccluder` owns cloned materials, restores/disposes them on cleanup, and fades foreground art to 0.18 when either head/torso sightline intersects its bounds. Fading disables depth writes, never changes collision or interaction eligibility.
+- Avatar facing/stride derive from authoritative displacement once per simulation tick. Reduced motion suppresses stride. Dragon head looks at the bell when distracted and main threshold when alert. No combat mechanics.
+- Preserve keyboard, click-to-approach/use, nearby E action and compact status/inventory. Local mode has no goal form; mock/live retain theirs. Scripted bridge continuation remains explicitly labelled.
+- DPR capped at 1.5, 2048-pixel shadow map, no new dependency or backend contract. Measure the scene on the demo Mac; do not infer performance from concept art.
+
+Run `VITE_DATA_MODE=local npm --prefix frontend run dev` from the repository root; open the printed local URL. `npm --prefix frontend test` and `npm --prefix frontend run build` verify the slice. Backend integration remains separate; local save facts are not trusted server facts.

@@ -37,3 +37,35 @@ The art extraction preserved the baseline view and passed 88 tests/build before 
 Actual composed captures: [spawn](evidence/tunic-view-composed-spawn.jpg), [main stair](evidence/tunic-view-composed-main-stair.jpg), [side ramp](evidence/tunic-view-composed-side-ramp.jpg), [seal sanctuary](evidence/tunic-view-composed-seal.jpg), [far landing](evidence/tunic-view-composed-far-landing.jpg), [Demo](evidence/tunic-view-composed-demo.jpg), [narrow Demo](evidence/tunic-view-composed-narrow.jpg). Main stair, bell and gate opening are readable from the courtyard; the chamber and seal inlay establish the destination. Fade preserves the player silhouette at the sanctuary foreground arch. The visual support planes/map coordinates are unchanged; slab relief is 0.012 m and the stone inlay reaches 0.026 m above the terrace.
 
 Real mesh clicks opened the gate, traversed the side ramp, collected one seal with an idle dragon, and crossed the scripted bridge to completion. A fresh run's bell click produced `dragon.distracted`. The former stair click ambiguity is an entity-in-front-of-floor projection, not a navigation bypass; visible floor or keyboard reaches the same stair position. This remains the normal object-first picking rule rather than adding an undisclosed click modifier.
+
+## Task 4 — exploration feedback
+
+Heading follows authoritative ground displacement and stays stable at rest. Stride advances with distance, resets on discontinuities/run reset, and stops under reduced motion. Browser reproduction found 38 unwanted stride resets in 102 render frames when pose was recalculated between simulation ticks; updating pose only on a new tick produced zero resets in 99 frames and zero stride after key release. Dragon head targets are converted from world coordinates: the bell when distracted, the main stair threshold when alert. Existing status, nearby E action, inventory and reset controls already meet the compact HUD requirement and are retained. The disabled local goal strip and its unused CSS are removed; mock/live form logic is unchanged.
+
+All 94 frontend tests pass, including guarded/distraction/bypass recipes, keyboard interruption and the six new presentation tests. Build passes with the existing large-bundle warning. Actual guarded approach reached `[6.5,1.75,9.5]`; a seal click was rejected, with gate closed, dragon alert and no seal collected.
+
+## Task 5 — final verification
+
+Browser route walkthrough (author/tool-driven, not a newcomer study): the main approach showed the dragon and rejected the seal request; the bell route collected exactly one seal with the gate closed and dragon distracted; the gate route recorded gate opening, actual side entry and one seal collection while the dragon stayed idle. The water/gate and bell clues were visible in the captured courtyard, but this does not establish unaided human discovery. The continuation remains labelled SCRIPTED CONTINUATION.
+
+Local mode issued zero `/api/` resource requests. Separate mock and live-mode browser instances retained the goal input and disabled submit state; the running backend reports mock health, so live mode correctly displays MOCK and disables commands. This checks preserved controls, not production command submission.
+
+Frontend: 94 tests pass; backend: 29 tests pass. TypeScript/Vite build and both contract/OpenAPI export checks pass. Backend checks used the original checkout's installed virtualenv without changing dependencies. Existing warnings: Vite's 1.21 MB JavaScript bundle (335 KB gzip) and Starlette's test-client deprecation. No backend/contract files changed.
+
+Final browser matrix: keyboard input cancelled a pending gate auto-approach without opening it; E near the bell emitted `dragon.distracted`. Synthetic blur cleared direction/path/pending use. Save/reload preserved run ID, distracted state and exact position. Forced WebGL loss exposed recovery controls; Reload view preserved the run and recreated one canvas with 17 geometries. Inspect→500×800 resize→Play preserved the run with one 466×416 canvas, zoom 33.2857 and no horizontal overflow. Play and Demo were captured at 1440×900 and narrow Demo at 500×800.
+
+Native-check limits: the browser automation's tab focus operation left the original page visible/focused, and Meta-plus left viewport/DPR unchanged. Native tab-hide/blur and true 200% browser zoom are therefore unverified; the blur check above is synthetic. Reduced-motion helper tests pass, but an OS/browser preference toggle was unavailable through this tool and is not claimed as a fresh browser check. No unaided human discovery or concurrent Blender workload was tested.
+
+Ten final-scene resets produced ten distinct run IDs with unchanged counts: 76 scene materials, 17 renderer geometries, 3 textures, 7 shader programs, one canvas. Material count drops to 75 after pickup because the seal is removed, not because resources leaked.
+
+### Final scene performance
+
+Apple M4 / 24 GiB, Chrome 158.0.0.0, Vite development build, emulated viewport 1440×900 at DPR 1, canvas 1366×576. `pmset` reported AC Power, battery 88% and discharging; do not interpret this as a controlled power benchmark. Each route was traversed using actual inputs, then sampled at its endpoint after 10 seconds warm-up for 60 seconds. These are settled route-scene measurements, not continuous traversal stress; other QA tabs and brief build/test commands were active.
+
+| Route scene | Intervals | Median ms | p95 ms | Draw calls | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guarded threshold | 7201 | 8.3 | 9.1 | 1114 | 216768 |
+| Bell / seal collected | 7201 | 8.3 | 9.2 | 1133 | 219218 |
+| Side route / seal collected | 7200 | 8.3 | 9.2 | 1133 | 219218 |
+
+All p95 results are below 33.3 ms. [Machine-readable measurements](evidence/tunic-route-benchmarks.json). Final captures: [Play](evidence/tunic-view-final-play.jpg), [Demo](evidence/tunic-view-final-demo.jpg), [narrow Demo](evidence/tunic-view-final-narrow.jpg), [collected seal](evidence/tunic-view-final-seal.jpg). Earlier captures remain historical comparison evidence.
