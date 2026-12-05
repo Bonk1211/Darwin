@@ -1,3 +1,5 @@
+import { useDisclosurePreferences } from './preferences';
+import { MonitorTools, RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence } from './evidence';
@@ -21,22 +23,24 @@ function formatFact(value: boolean | number | string) {
 }
 
 export function EvolutionMonitor() {
-  const { snapshot, generation: currentGeneration, events, isMock } = useRuntime();
+  const { snapshot, generation: currentGeneration, events, isMock, selectedGenerationId } = useRuntime();
+  const root = useDisclosurePreferences(snapshot?.session_id);
   const generation = currentGeneration?.branch_id === snapshot?.branch_id ? currentGeneration : null;
   const { observations, statedGoals, commands, consequences } = collectEvolutionEvidence(snapshot, generation, events);
   const selection = generation?.selection;
   const selectedCandidate = generation?.candidates.find((candidate) => candidate.candidate_id === selection?.selected_candidate_id);
   const facts = generation?.inherited_facts ?? snapshot?.facts ?? {};
-  const factKeys = Object.keys(facts) as FactKey[];
+  const factKeys = [...new Set([...Object.keys(facts), ...Object.keys(snapshot?.facts ?? {})])] as FactKey[];
 
-  return <section className="monitor" aria-labelledby="monitor-title">
+  return <section ref={root} className="monitor" aria-labelledby="monitor-title">
     <div className="panel-heading">
       <h1 id="monitor-title">Evolution Monitor</h1>
       {isMock && <span className="pill mock">Mock evidence</span>}
     </div>
+    {selectedGenerationId && <p className="notice">Inspecting pinned generation {selectedGenerationId}. The world continues independently; use Follow latest to return to the newest record.</p>}
     <div className="monitor-flow">
       <section className="monitor-step" aria-labelledby="monitor-action">
-        <h3 id="monitor-action">What the player did</h3>
+        <h3 id="monitor-action">What actually happened</h3>
         {observations.length === 0 && commands.length === 0 && <p className="muted">No observed action recorded for this storyline yet.</p>}
         {(observations.length > 0 || commands.length > 0) && <ul className="monitor-evidence">
           {observations.map((item) => <li key={item.evidence_id}>
@@ -62,7 +66,7 @@ export function EvolutionMonitor() {
         {consequences.length > 0 ? <ul className="monitor-evidence">{consequences.map((event) => <li key={event.event_id}>
           <span>{event.type === 'world.changed'
             ? `World updated to revision ${event.payload.revision}`
-            : `Objective completed: ${event.payload.objective_id}`}</span>
+            : event.type === 'outcome.committed' ? event.payload.detail : `Objective completed: ${event.payload.objective_id}`}</span>
           <small className="monitor-reference">Event #{event.event_id}</small>
         </li>)}</ul> : <p className="muted">No linked world change recorded yet.</p>}
         {factKeys.length > 0 && <>
@@ -70,11 +74,11 @@ export function EvolutionMonitor() {
           <dl className="monitor-facts">{factKeys.map((key) => {
             const value = facts[key];
             const current = snapshot?.facts[key];
-            const changed = generation && snapshot && snapshot.revision > generation.source_revision &&
+            const changed = generation && snapshot && snapshot.revision >= generation.source_revision &&
               current !== undefined && current !== value;
-            return value === undefined ? null : <div key={key}>
+            return <div key={key}>
               <dt>{factLabels[key]}</dt>
-              <dd>{formatFact(value)}
+              <dd>{value === undefined ? 'Not recorded in planning facts' : formatFact(value)}
                 {changed && <small className="monitor-reference">Now {formatFact(current)} · revision {snapshot.revision}</small>}
               </dd>
             </div>;
@@ -82,11 +86,13 @@ export function EvolutionMonitor() {
         </>}
       </section>
 
+      <RetiredGenerations />
       <section className="monitor-step monitor-storyline" aria-labelledby="monitor-storyline">
-        <h3 id="monitor-storyline">Why Darwin picked the next storyline</h3>
+        <h3 id="monitor-storyline">What Darwin generated next</h3>
         {generation && <p className="monitor-reference">
           {generation.generation_id} · {generation.status.replaceAll('_', ' ')}
         </p>}
+        {generation?.status === 'superseded' && <p className="notice">This generation is obsolete. Its selected plan is historical and must not activate.</p>}
         {selection ? <>
           <h4>{selectedCandidate?.title ?? selection.selected_candidate_id}</h4>
           {selectedCandidate && <p>{selectedCandidate.objective.description}</p>}
@@ -95,7 +101,8 @@ export function EvolutionMonitor() {
       </section>
     </div>
 
-    {generation && generation.candidates.length > 0 && <details>
+    <MonitorTools />
+    {generation && generation.candidates.length > 0 && <details data-disclosure-key="proposals">
       <summary>Compare internal proposals ({generation.candidates.length})</summary>
       <div className="candidates">{generation.candidates.map((candidate) => {
         const selected = selection?.selected_candidate_id === candidate.candidate_id;
@@ -104,13 +111,23 @@ export function EvolutionMonitor() {
           <h4>{candidate.title}</h4>
           <p className="monitor-reference">{selected ? 'Selected' : validation?.eligible === false ? 'Ineligible' : 'Alternative'}</p>
           <p>{candidate.objective.description}</p>
+          <p className="muted">Mechanisms: {candidate.mechanic_tags.join(", ")}</p>
+          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Recorded factors: goal {r.goal_match}, preference {r.preference_match}, build units {r.build_units}</p>)}
+          <p className="muted">Proposed content. Selection alone does not activate these changes.</p>
+          <details data-disclosure-key={`candidate-${candidate.candidate_id}`}>
+            <summary>Proposed gameplay changes</summary>
+            <p>Regions activated: {candidate.navigation_patch.activate_region_ids.join(', ') || 'None'}</p>
+            <p>Barrier updates: {candidate.navigation_patch.barrier_updates.map(barrier => barrier.barrier_id + ': ' + (barrier.open ? 'open' : 'closed')).join('; ') || 'None'}</p>
+            <p>Interactions: {candidate.interactions.map(item => `${item.type} · ${item.entity_id} (${item.interaction_id})`).join('; ') || 'None'}</p>
+            <p>Proposed entities: {candidate.entities.map(entity => `${entity.entity_id} · ${entity.template}`).join('; ') || 'None'}</p>
+          </details>
           {validation && validation.checks.length > 0 && <ul>{validation.checks.map((check) => <li key={check.code}>
             <strong>{check.passed ? 'Pass' : 'Fail'}</strong> · {check.detail}
           </li>)}</ul>}
         </article>;
       })}</div>
     </details>}
-    {events.length > 0 && <details><summary>Event trail ({events.length})</summary>
+    {events.length > 0 && <details data-disclosure-key="events"><summary>Event trail ({events.length})</summary>
       <ol className="event-list">{events.map((event) =>
         <li key={event.event_id}><code>#{event.event_id}</code> {event.type}</li>)}</ol>
     </details>}

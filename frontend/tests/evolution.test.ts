@@ -30,7 +30,7 @@ test('storyline evidence includes linked world changes and keeps stated goals di
   };
   const result = collectEvolutionEvidence(snapshot, withGoal, [...events, otherBranch, otherCommand, laterChange]);
   const expectedConsequences = events
-    .filter((event) => event.type === 'world.changed' || event.type === 'objective.completed')
+    .filter((event) => event.type === 'world.changed' || event.type === 'objective.completed' || event.type === 'outcome.committed')
     .filter((event) => generation.source_event_ids.includes(event.event_id) || sourceCommands.has(event.command_id))
     .map((event) => event.event_id);
 
@@ -51,4 +51,17 @@ test('missing history still shows persisted evidence and only explicitly linked 
   assert.deepEqual(result.observations.map((item) => item.source_event_id), observedIds);
   assert.deepEqual(result.statedGoals.map((item) => item.evidence_id), [statedGoal.evidence_id]);
   assert.deepEqual(result.consequences.map((event) => event.event_id), [112]);
+});
+
+test('discovered-route fixture links committed completion without a stated goal', () => {
+  const frames = JSON.parse(readFileSync(new URL('./fixtures/evolution-cycle.json', import.meta.url), 'utf8')) as FixtureBundle[];
+  for (const frame of frames) {
+    const result = collectEvolutionEvidence(frame.snapshot, frame.generations.at(-1)!, frame.events);
+    assert.equal(result.statedGoals.length, 0);
+    assert.ok(result.observations.length > 0);
+    assert.ok(result.consequences.some(e => e.type === 'outcome.committed' && e.payload.kind === 'seal_collected'));
+    const recovered = collectEvolutionEvidence(frame.snapshot, frame.generations.at(-1)!, []);
+    assert.equal(recovered.observations.length, result.observations.length);
+    assert.deepEqual(recovered.consequences, []); // Missing event details must not be fabricated.
+  }
 });
