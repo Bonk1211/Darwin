@@ -7,6 +7,7 @@ import {
   type Group, type OrthographicCamera,
 } from 'three';
 import { cameraLookAt, cameraOffset, cameraZoom, followTarget } from './camera';
+import { VisualOccluder } from './VisualOccluder';
 import { primaryAction } from './input';
 import { SCENARIO, type Region } from './local/scenario';
 import type { Action, EntityId, LocalState, Vec3 } from './local/types';
@@ -175,7 +176,7 @@ function Fern({ at, size, turn = 0 }: { at: Vec3; size: number; turn?: number })
   </group>;
 }
 
-const Ruin = memo(function Ruin() {
+const Ruin = memo(function Ruin({ player, reducedMotion }: { player: Vec3; reducedMotion: React.RefObject<boolean> }) {
   return <group name="ruin-perimeter">
     {SCENARIO.regions.filter(({ requiresBridge }) => !requiresBridge).map(({ id, x, z, heightAtZ0, gradeZ }) => {
       const width = x[1] - x[0];
@@ -196,17 +197,17 @@ const Ruin = memo(function Ruin() {
           size={[1.43, 3.18, 1.24]} turn={[.15, i * .61, -.12]} />)}
       </group>;
     })}
-    <Arch at={[1.5, 0, 6]} span={3.14} height={1.1} />
-    <Arch at={[11.5, 2, 9.65]} span={2.64} height={2.3} />
+    <VisualOccluder player={player} reducedMotion={reducedMotion}><Arch at={[1.5, 0, 6]} span={3.14} height={1.1} /></VisualOccluder>
+    <VisualOccluder player={player} reducedMotion={reducedMotion}><Arch at={[11.5, 2, 9.65]} span={2.64} height={2.3} /></VisualOccluder>
     {[8.45, 9.05, 13.08].map((x,i) => <group key={x}>
       {[0,1,2,3,4].map(row => <Part key={row} tint={row%2?'stone':'sandstone'}
         at={[x,2.3+row*.56,9.6]} size={[.57,.54,.52]} />)}
       <Fern at={[x,4.9,9.6]} size={.7+i*.1} />
     </group>)}
-    <Arch at={[6.1, 2, 15.43]} span={2.64} />
-    <Arch at={[11.5, 2, 15.43]} span={2.64} />
-    <Arch at={[18.1, 2, 15.43]} span={2.66} />
-    <Arch at={[20.43, 2, 11.65]} span={2.15} turn={Math.PI / 2} />
+    <VisualOccluder player={player} reducedMotion={reducedMotion}><Arch at={[6.1, 2, 15.43]} span={2.64} /></VisualOccluder>
+    <VisualOccluder player={player} reducedMotion={reducedMotion}><Arch at={[11.5, 2, 15.43]} span={2.64} /></VisualOccluder>
+    <VisualOccluder player={player} reducedMotion={reducedMotion}><Arch at={[18.1, 2, 15.43]} span={2.66} /></VisualOccluder>
+    <VisualOccluder player={player} reducedMotion={reducedMotion}><Arch at={[20.43, 2, 11.65]} span={2.15} turn={Math.PI / 2} /></VisualOccluder>
     {[4.63, 12.97, 16.62].map(x => <group key={x} position={[x, 3.05, 15.7]}>
       <Part shape="post" tint="goldShade" at={[0, .43, .008]} size={[.065, .59, .065]} turn={[0, 0, Math.PI / 2]} />
       <Part tint="lining" at={[0, .1, .035]} size={[.46, .64, .045]} />
@@ -553,7 +554,7 @@ export function ScenarioScene({ state, onGroundClick, onUse }: {
       castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-21} shadow-camera-right={21}
       shadow-camera-top={19} shadow-camera-bottom={-19} shadow-camera-far={44} shadow-normalBias={.035} />
     <Landscape />
-    <Ruin />
+    <Ruin player={state.player.position} reducedMotion={reducedMotion} />
     <group name="arrival-marker" position={[rules.arrivalCell[0] + .5, 2.03, rules.arrivalCell[1] + .5]}>
       <Part tint="goldShade" at={[0, 0, 0]} size={[.9, .025, .9]} shadow={false} />
       <Part tint="gold" at={[0, .018, 0]} size={[.55, .015, .55]} turn={[0, Math.PI / 4, 0]} shadow={false} />

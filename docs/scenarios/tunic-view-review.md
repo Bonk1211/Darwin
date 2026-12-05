@@ -17,3 +17,9 @@ The user accepted the closer isometric framing after seeing the actual spawn scr
 | Build | Pass; existing large-bundle warning |
 
 The silhouette measurement projects actual player mesh vertices into CSS pixel space, rather than assuming a collider height. Visual acceptance is the user's decision; the numbers alone do not establish resemblance to TUNIC. Images are JPEG captures to keep the comparison small. Foreground occlusion and scene composition remain pending Tasks 2–3.
+
+Inspect→500×800 resize→Play preserved the same run with one canvas and updated zoom 33.2857. The first automatic tool approval for returning to Play timed out; retry succeeded. No permission denial or application failure was inferred from that timeout.
+
+## Task 2 — foreground visibility
+
+At `[1.5,0,5.4]` the gate arch faded to opacity 0.1800001 with transparency enabled and depth writes disabled; all five sibling arch groups remained fully opaque. The open gate handle still received its mesh click through faded decoration and closed the gate. Reset restored arch opacity to 1. Ten resets produced ten distinct run IDs and stable resource counts: 61 scene materials, 16 renderer geometries, 3 textures, 7 shader programs and one canvas. Tests cover finite sightlines (including bounds behind the camera/player), head/torso probes, camera-inside bounds, reduced-motion opacity and frame subdivision.
