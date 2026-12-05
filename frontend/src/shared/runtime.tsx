@@ -246,8 +246,20 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'job.updated', 'asset.ready', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
       if (event.type === 'system.error' || event.type === 'command.rejected') setError(event.payload.message);
     }
+    function onOffline() {
+      if (signal.aborted) return;
+      stream?.close();
+      stream = undefined;
+      clearTimeout(reconnectTimer);
+      setConnection('offline');
+      // Keep the committed snapshot and cursor. A browser may announce offline
+      // before the existing SSE socket fails, so don't keep claiming it is live.
+      if (session) reconnectTimer = setTimeout(recover, 2000);
+    }
     function openStream() {
       if (signal.aborted) return;
+      if (!navigator.onLine) { onOffline(); return; }
+      stream?.close();
       let opened = false;
       stream = connectEvents(session, cursor, onEvent, (connected) => {
         if (connected) { opened = true; setHistoryUnavailable(false); }
@@ -262,6 +274,8 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       }, (message) => setError(message));
     }
     async function recover() {
+      if (signal.aborted) return;
+      if (!navigator.onLine) { onOffline(); return; }
       try {
         const next = await api.snapshot(session, signal);
         if (signal.aborted) return;
@@ -303,8 +317,12 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
         if (!signal.aborted) setConnection('offline');
       }
     }
+    window.addEventListener('offline', onOffline);
     void start();
-    return () => { controller.abort(); stream?.close(); clearTimeout(reconnectTimer); };
+    return () => {
+      controller.abort(); stream?.close(); clearTimeout(reconnectTimer);
+      window.removeEventListener('offline', onOffline);
+    };
   }, [dataMode, sessionId]);
 
   async function sendCommand(command: Command): Promise<CommandReceipt> {
