@@ -33,3 +33,11 @@ Import `useRuntime()` from `src/shared/runtime.tsx`:
 - **Member 4:** dashboard selection and job detail, judge controls gated by `health.demo_tools_enabled`, one shared captions/audio queue. Goal input lives in the game.
 - **Members 1 + 2:** replace fixture transport with real state and prove retry/reconnect semantics. The current backend deliberately rejects unimplemented mutations.
 - **Members 1 + 3:** test an asymmetric GLB in the browser; no real Blender round trip is claimed by this scaffold.
+
+## Member 4 monitor controls
+
+The monitor can follow latest or pin a generation; its selection is stored per session. It shows retired generations, actual job records, source/outcome references, and unavailable-history notices using the published contract v2. Judge tools require a live connected backend with `demo_tools_enabled`; the supplied MOCK backend intentionally cannot execute them. Completed/historical encounters use a separate replay link.
+
+The game owns Start Demo Audio, mute and narration. The monitor shows silent caption history. Audio is optional; failures preserve captions. The server-side adapter in `backend/app/narration.py` needs Member 2's approved text, provider and registry callbacks before live use. No credentials belong in frontend environment variables.
+
+Narration browser regression: `tests/browser/member4-narration.js` is a Playwright Page scenario (run with the browser tool's filename option). It requires the MOCK API on 8000 and a separate game server started with `VITE_DATA_MODE=live` on 5175. If the preview server is already running, Vite needs `--bypass-lock` for this test instance. All synthesis/audio and event delivery are controlled by the test; this is not a live generation demo. It verifies historical-audio suppression, caption alignment, serialization, cancellation, branch reset and mute, and closes its test page afterward.

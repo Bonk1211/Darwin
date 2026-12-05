@@ -27,3 +27,30 @@ Known non-failing toolchain warnings: Three.js bundle size, React Three Fiber's 
 | Rehearsal | All | Five fresh trials: first meaningful response, export/load/activation time, FPS, failures and fallback labels. | Pending |
 
 Before merging: `make test`. After schema changes: regenerate with `make contracts`, update all callers/types/fixtures, then run checks again. A mocked or recorded outcome must stay labelled.
+
+## Member 4 implementation checks (2026-12-05, Windows)
+
+- Frontend tests: 7 passed, including caption cancellation, generation supersession, branch/session isolation and future-revision filtering.
+- Production builds: game and standalone monitor passed; existing game bundle-size warning remains.
+- Browser fixture checks: generation selection survives refresh, MOCK judge controls are disabled, awaiting-client does not imply activation, and no horizontal overflow at 500px.
+- Simulated API checks (not live engine evidence): revision-conflict message displayed after intervention; replay action returned a separate URL with original-session reference. Browser automation initially raced disclosure restoration; the replay check was completed after opening the loaded section.
+- Python toolchain provisioned in the temporary directory; backend tests now execute. Adapter tests cover registered audio, caption-only fallback, supersession and rejection of non-contract audio URLs.
+- Full gameplay, retained-history recovery, real Blender activation, live judge mutation, provider-backed TTS and five rehearsals remain pending on owning members' implementations. No production schema was changed.
+
+For the confirmed standalone architecture, replace the old mode-lifecycle gate with: open/refresh the attached monitor during a build; verify the same backend session, one connection per app, no monitor-issued asset acknowledgment, no duplicate generation, and no monitor audio playback.
+
+Follow-up verification: real FastAPI MOCK HTTP/SSE attachment replayed all 8 fixture events, kept the pinned generation on reload, issued zero POSTs, and used one SSE stream per page load. Controlled browser narration tests verified serial playback, cancellation advancing the queue, and mute stopping playback. These are transport/component tests, not a generated gameplay rehearsal.
+
+Remote handoff audit (2026-12-05): inspected `origin/codex/member-one-local-scenario` at `f0ff8bf` and `origin/codex/member-2-backend` at `f190f6b` without merging. Member 1 has a local simulator and scenario evidence, but its shell differs from the confirmed standalone monitor. Member 2 has deterministic rules/Director/selection modules and a draft contract v2; its `main.py` still describes a read-only MOCK API and retains mutation stubs. Current Member 4 work stays on main's contract v1 per the strict-schema instruction. A coordinated approved contract/runtime integration is required before the real five-run demonstration; these branches do not currently supply that end-to-end service.
+
+Latest validation totals: 8 frontend tests and 34 backend tests pass. Three additional MOCK cycle frames in `frontend/tests/fixtures/evolution-cycle.json` validate as existing `FixtureBundle` values. Browser checks display building/failed/active distinctly, retain superseded-generation access, and never mark building or failed frames active. The backend schema/OpenAPI drift checks pass unchanged. These results supersede the earlier toolchain-unavailable note.
+
+## After main contract-v2 pull
+
+Main is now f190f6b. Member 4 fixtures and consumers were migrated to the exact pulled contract; no local schema/OpenAPI modifications were made. Frontend tests: 8 passed. Backend suite: 198 passed on Python 3.15, with baseline Python 3.11 verification following. Both production builds passed. JSON Schema drift check passed. OpenAPI matched under Python 3.11; Python 3.15 only renamed HTTP 422 descriptions, so the committed contract was preserved. Real v2 MOCK HTTP/SSE browser checks replayed 30 events, retained gen_initial selection after reload, recovered the persisted supersession reason, had no page errors, and no overflow at 500px. Expanded proposal and nested gameplay disclosures now restore after asynchronous record loading.
+
+The remote-branch v2 blocker above is superseded by this pull. Live HTTP mutations, asset publication and combined gameplay integration remain unfinished in the backend; real rehearsals and recording remain pending.
+
+Final contract-v2 verification for this pass: 198 backend tests pass on Python 3.11.18 as well as Python 3.15; all 8 frontend tests and both builds pass. A simulated lost replay response was retried with the same command ID and produced a labelled replay link retaining the original session. No local contract/schema changes were made.
+
+The committed browser narration regression now passes against the actual app tree rather than manually importing a second RuntimeProvider. The initial harness duplicated a hot-reloaded React context and was corrected before committing. It verifies audio received before Start is skipped, batched captions match the playing line, cancellation advances the queue, branch switches require a new Start, and mute stops playback.

@@ -100,3 +100,24 @@ Own the record, not every fix:
 - Record each rehearsal's first meaningful response, GLB load/activation time and fallback use.
 
 Done: judge traces one real cycle without relying on presenter claims, and the team has a labelled recording backup. Cut narration and visual flourishes before the evidence trail. Do not claim long-term learning or unlimited generation from one adaptation cycle.
+
+## Standalone implementation update (2026-12-05)
+
+The confirmed architecture supersedes this guide's original Play/Inspect/Demo layout: retain the game on 5173 and monitor on 5174, attached to the same backend session with one SSE connection per application. The game alone owns narration playback. Monitor captions are silent. Verify opening/refreshing the monitor during a build rather than restoring the old mode selector.
+
+Implemented frontend slices: session-scoped generation selection, follow-latest mode, evidence disclosure preferences, supersession display, build/activation status, source/outcome references, gated judge intervention and replay controls, caption history, and game narration queue. Optional TTS adapter is in `backend/app/narration.py`; Member 2 must supply approved text, synthesis/registry callbacks, current-generation checks and event-envelope publication. Payloads are validated against the existing contracts. No new schema fields, endpoints or event types are introduced.
+
+Limitations: the backend remains a read-only MOCK. Its mutation and asset routes do not implement the real cycle. With the latest contract v2, supersession reasons are loaded from historical GenerationRecords. Detailed outcome events still depend on the retained event stream. The current contract has no historical-event lookup; show missing evidence explicitly rather than adding fields or inventing records. Member 2's persistence and replay implementation remains a prerequisite for live completion.
+
+### Demo and handoff checklist
+
+1. Member 1 supplies versioned guarded/distraction/discovered-route traces and a playable scene.
+2. Member 2 supplies committed outcomes, supersession, fresh generation, selection, durable replay and enabled judge endpoints using the existing contract.
+3. Member 3 supplies actual exports, failure states and recorded build times.
+4. Run the original three-minute discovery demonstration with game and monitor side by side. Retrieve the seal without a typed goal, inspect the new continuation, activate and play it, then verify seal ownership and dragon survival.
+5. Run the hearing intervention separately. Completed or historical encounters create a labelled replay; preserve the original session.
+6. Perform five fresh-session trials, recording first response, build/export/load/activation timestamps, FPS observations, errors and fallback use. Capture a labelled backup recording only after a real cycle succeeds.
+
+No live rehearsal or recording is claimed by frontend fixtures. Audio provider integration is optional after the evidence trail passes; voice input remains out of scope.
+
+Contract update: main was pulled to f190f6b and Member 4 now consumes its v2 schema unchanged. Candidate navigation uses region activation/barrier updates; committed outcomes and triggers are displayed directly; replay requires a recorded pre-selection revision. The earlier v1 compatibility notes describe the pre-pull state, not the current implementation.
