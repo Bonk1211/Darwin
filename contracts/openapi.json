@@ -495,6 +495,7 @@
                   "inspect": "#/components/schemas/InspectInteraction",
                   "pickup": "#/components/schemas/PickupInteraction",
                   "place": "#/components/schemas/PlaceInteraction",
+                  "release": "#/components/schemas/ReleaseInteraction",
                   "ring": "#/components/schemas/RingInteraction",
                   "toggle": "#/components/schemas/ToggleInteraction"
                 },
@@ -509,6 +510,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/RingInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/ReleaseInteraction"
                 },
                 {
                   "$ref": "#/components/schemas/ToggleInteraction"
@@ -528,7 +532,8 @@
                 "sound_distraction",
                 "bridge_crossing",
                 "switch_door",
-                "item_retrieval"
+                "item_retrieval",
+                "guardian_rescue"
               ],
               "type": "string"
             },
@@ -929,6 +934,7 @@
                   "inspect": "#/components/schemas/InspectInteraction",
                   "pickup": "#/components/schemas/PickupInteraction",
                   "place": "#/components/schemas/PlaceInteraction",
+                  "release": "#/components/schemas/ReleaseInteraction",
                   "ring": "#/components/schemas/RingInteraction",
                   "toggle": "#/components/schemas/ToggleInteraction"
                 },
@@ -943,6 +949,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/RingInteraction"
+                },
+                {
+                  "$ref": "#/components/schemas/ReleaseInteraction"
                 },
                 {
                   "$ref": "#/components/schemas/ToggleInteraction"
@@ -994,7 +1003,8 @@
               "bridge",
               "bell",
               "gate",
-              "switch"
+              "switch",
+              "shackle"
             ],
             "title": "Template",
             "type": "string"
@@ -1152,6 +1162,7 @@
             },
             "propertyNames": {
               "enum": [
+                "dragon.freed",
                 "dragon.alive",
                 "dragon.can_hear",
                 "dragon.distracted",
@@ -1746,6 +1757,7 @@
           },
           "fact_key": {
             "enum": [
+              "dragon.freed",
               "dragon.alive",
               "dragon.can_hear",
               "dragon.distracted",
@@ -2311,6 +2323,7 @@
         "properties": {
           "fact_key": {
             "enum": [
+              "dragon.freed",
               "dragon.alive",
               "dragon.can_hear",
               "dragon.distracted",
@@ -2429,6 +2442,41 @@
         "title": "Region",
         "type": "object"
       },
+      "ReleaseInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/RingParameters"
+          },
+          "type": {
+            "const": "release",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction_id",
+          "entity_id",
+          "type",
+          "parameters"
+        ],
+        "title": "ReleaseInteraction",
+        "type": "object"
+      },
       "ReplayRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2441,6 +2489,7 @@
           },
           "fact_key": {
             "enum": [
+              "dragon.freed",
               "dragon.alive",
               "dragon.can_hear",
               "dragon.distracted",
@@ -2990,7 +3039,8 @@
           "template": {
             "enum": [
               "bridge",
-              "bell"
+              "bell",
+              "shackle"
             ],
             "title": "Template",
             "type": "string"
@@ -3426,6 +3476,7 @@
             },
             "propertyNames": {
               "enum": [
+                "dragon.freed",
                 "dragon.alive",
                 "dragon.can_hear",
                 "dragon.distracted",

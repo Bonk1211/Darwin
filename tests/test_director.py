@@ -582,7 +582,7 @@ def test_scene_draft_mapping():
         DirectorDraft.model_validate(legacy)
     schema = json.dumps(DirectorDraft.model_json_schema())
     assert 'scene_spec' in schema and 'asset_spec' not in schema and 'color_hex' not in schema and 'url' not in schema
-    assert ctx.scene_limits.templates == ['bridge', 'bell'] and ctx.scene_limits.template_version == 1
+    assert ctx.scene_limits.templates == ['bridge', 'bell', 'shackle'] and ctx.scene_limits.template_version == 1
     assert 'asset' not in d.SYSTEM_PROMPT.lower() and 'scene_spec' in d.SYSTEM_PROMPT
 
 

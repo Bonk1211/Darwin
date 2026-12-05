@@ -222,6 +222,7 @@ def test_initial_state_matches_authored_scenario():
     assert state.player_position == (4.5, 0.0, 2.5) and state.inventory == [] and state.movement is None
     assert state.revision == state.movement_seq == state.last_input_seq == 0
     assert state.facts == {
+        'dragon.freed': False,
         'dragon.alive': True, 'dragon.can_hear': True, 'dragon.distracted': False, 'dragon.alert': False,
         'gate.open': False, 'seal.owner': SEAL_PLINTH, 'route.side_entered': False, 'bridge.active': False,
         'player.region': 'courtyard',

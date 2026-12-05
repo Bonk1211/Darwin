@@ -997,3 +997,45 @@ def test_completed_world_suppresses_late_agent_narrative(make):
     before=len(of_type(api,'dialogue.ready'))
     api.run(api.engine._accept_agent_narrative,api.sid,g.generation_id,NarrativeBatch(items=[{'key':'a','lines':[LINE_NOW]},{'key':'b','lines':[LINE_NOW]}]))
     assert len(of_type(api,'dialogue.ready'))==before
+
+
+def test_seal_inspection_supersedes_pending_escape_and_releases_guardian_once(make):
+    from app.scenario import DRAGON_ID, INSPECT_DRAGON, INSPECT_WITH_SEAL, RELEASE_ID, SHACKLE_ID, SHACKLE_POSITION
+
+    rescue = {
+        **d.bridge_far(), 'title': 'Free the guardian', 'mechanic_tags': ['guardian_rescue'],
+        'objective': {'objective_id': 'free_guardian', 'description': 'Use the royal seal on the binding',
+                      'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': RELEASE_ID}}]},
+        'preconditions': [], 'navigation_patch': d.NO_PATCH,
+        'entities': [{'entity_id': SHACKLE_ID, 'template': 'shackle', 'position': SHACKLE_POSITION, 'yaw': 0}],
+        'interactions': [{'interaction_id': RELEASE_ID, 'type': 'release', 'entity_id': SHACKLE_ID,
+                          'parameters': {'target_entity_id': DRAGON_ID}}],
+        'scene_spec': {'template': 'shackle', 'template_version': 1, 'dimensions_m': [1, 1.2, 1], 'detail': 'none'},
+    }
+    api = make([rehearsal_drafts, d.draft(d.bridge_far(), d.prepared_bell()), d.draft(d.bridge_far(), rescue)])
+    api.create()
+    api.drain()
+    side_route_seal(api)
+    api.drain()
+    [escape] = scenes(api, 'awaiting_client')
+    api.interact(DRAGON_ID, INSPECT_DRAGON)
+    api.settle()
+    api.drain()
+    assert load(api, escape).json()['status'] == 'rejected'
+    [binding] = scenes(api, 'awaiting_client')
+    assert binding.recipe.spec.template == 'shackle'
+    assert INSPECT_WITH_SEAL in gen(api, binding.recipe.generation_id).trigger.milestone_ids
+    assert load(api, binding, command_id='cmd_rescue_ready').json()['status'] == 'accepted'
+    api.interact(DRAGON_ID, INSPECT_DRAGON)
+    api.settle()
+    api.drain()
+    assert len(gens(api)) == 3
+    api.interact(SHACKLE_ID, RELEASE_ID)
+    api.settle()
+    api.drain()
+    world = api.snapshot()
+    assert world['facts']['dragon.freed'] and not world['facts']['dragon.distracted']
+    assert gen(api, binding.recipe.generation_id).status == 'completed'
+    assert world['player']['inventory'] == [SEAL_ID]
+    assert [b['open'] for b in world['navigation']['barriers'] if b['kind'] == 'guard'] == [True]
+    assert len(gens(api)) == 3

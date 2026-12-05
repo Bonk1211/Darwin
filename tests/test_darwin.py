@@ -459,7 +459,7 @@ def test_reason_reports_the_actual_ranking_numbers():
     result = select(cands, validate_all(cands, state, ctx(state)), ctx(state))
     for r in result.ranking:
         assert f'{r.candidate_id} {r.goal_match}/{r.preference_match}/{r.preparation_units}' in result.reason
-    assert PREPARATION_UNITS == {'prepared': 0, 'bell': 1, 'bridge': 2}
+    assert PREPARATION_UNITS == {'prepared': 0, 'bell': 1, 'shackle': 1, 'bridge': 2}
     assert '%' not in result.reason
     assert select(cands, validate_all(cands, state, ctx(state)), ctx(state)) == result  # reproducible
 

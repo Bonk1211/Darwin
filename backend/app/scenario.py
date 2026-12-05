@@ -23,6 +23,10 @@ SCENARIO_ID = 'ruin_v1'
 PLAYER_ID = 'player_1'
 DRAGON_ID = 'dragon_1'
 BELL_ID = 'bell_1'
+SHACKLE_ID = 'guardian_shackle'
+RELEASE_ID = 'release_guardian'
+SHACKLE_POSITION = (8.5, 2.0, 12.5)
+INSPECT_WITH_SEAL = 'ms_guardian_inspected_with_seal'
 GATE_ID = 'gate_1'
 SEAL_ID = 'seal_1'
 BRIDGE_ID = 'bridge_1'  # reserved socket; becomes an entity only when a bridge continuation activates
@@ -179,7 +183,7 @@ SCENARIO = Scenario(
     player_id=PLAYER_ID,
     spawn=(4.5, 0.0, 2.5),
     initial_facts={
-        'dragon.alive': True, 'dragon.can_hear': True, 'dragon.distracted': False, 'dragon.alert': False,
+        'dragon.freed': False, 'dragon.alive': True, 'dragon.can_hear': True, 'dragon.distracted': False, 'dragon.alert': False,
         'gate.open': False, 'seal.owner': SEAL_PLINTH, 'route.side_entered': False, 'bridge.active': False,
         'player.region': COURTYARD,
     },

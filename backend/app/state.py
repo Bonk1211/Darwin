@@ -10,7 +10,7 @@ Invariants maintained by the rules engine (rules.py):
 * `revision` increments only on committed world changes; motion alone never bumps it.
   `movement_seq` increments whenever the movement plan changes (start, redirect, stop, settle).
 * `facts['gate.open']` equals the gate barrier's `open`; the guard barrier is open exactly when
-  `facts['dragon.distracted']`; `facts['bridge.active']` equals activation of the reserved regions.
+  the dragon is distracted or freed; `facts['bridge.active']` equals activation of the reserved regions.
 * `facts['player.region']` is the last committed region; it is updated by region-crossing commits.
 """
 from __future__ import annotations

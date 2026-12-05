@@ -53,7 +53,7 @@ from app.contracts import (
     CandidatePlan, CommandRejection, DirectionMovement, Entity, InteractCommand, InteractionRef, MoveInputCommand,
     MoveToCommand, Outcome, RouteMovement, StopCommand,
 )
-from app.scenario import SCENARIO, SEAL_ID
+from app.scenario import DRAGON_ID, INSPECT_WITH_SEAL, RELEASE_ID, SCENARIO, SEAL_ID, SHACKLE_ID
 from app.state import WorldState
 
 InputCommand = Union[MoveToCommand, MoveInputCommand, StopCommand, InteractCommand]
@@ -322,7 +322,7 @@ def _observe(w: _Work, prev: Vec3, pos: Vec3) -> None:
 def _update_guard(w: _Work, region_id: str | None) -> None:
     s = w.s
     guard = SCENARIO.guard
-    if s.facts['dragon.distracted'] or not s.facts['dragon.alive']:
+    if s.facts.get('dragon.freed') or s.facts['dragon.distracted'] or not s.facts['dragon.alive']:
         return
     barrier = next((b for b in s.navigation.barriers if b.barrier_id == guard.barrier_id), None)
     if barrier is None:
@@ -407,8 +407,14 @@ def _lookup(s: WorldState, entity_id: str, interaction_id: str):
     return entity, interaction, None
 
 
+def _interaction_point(entity: Entity) -> Vec3:
+    x, y, z = entity.position
+    # The solid dragon occupies two grid cells across; approach its flank.
+    return (x, y, z + .85) if entity.entity_id == DRAGON_ID else entity.position
+
+
 def _reach_problem(s: WorldState, pos: Vec3, entity: Entity) -> str | None:
-    target = entity.position
+    target = _interaction_point(entity)
     ignore = _footprints_of(s, entity.entity_id)
     own = _own_barriers(s, entity.entity_id)
     if nav_lib.within_reach(pos, target, s.navigation, ignore_footprint_ids=ignore, ignore_barrier_ids=own):
@@ -427,7 +433,7 @@ def _reach_rejection(code: str, entity: Entity) -> CommandRejection:
 def _approach_path(s: WorldState, entity: Entity) -> list[Vec3] | None:
     """Shortest route to a valid use position (cell centre within reach). Ties: path length, x, z."""
     nav = s.navigation
-    target = entity.position
+    target = _interaction_point(entity)
     ignore = _footprints_of(s, entity.entity_id)
     own = _own_barriers(s, entity.entity_id)
     reach = RULES.interaction_reach_m
@@ -460,7 +466,29 @@ def _apply_effect(w: _Work, entity: Entity, interaction) -> CommandRejection | N
     s = w.s
     player = s.player_id
     if interaction.type == 'inspect':
+        if (entity.entity_id == DRAGON_ID and SEAL_ID in s.inventory and s.facts['dragon.alive']
+                and not s.facts.get('dragon.freed') and INSPECT_WITH_SEAL not in s.recorded_milestone_ids):
+            w.emit('guardian_inspected_with_seal', DRAGON_ID, 'The seal bearer returned to inspect the bound dragon.',
+                   milestone=INSPECT_WITH_SEAL)
+            return None
         w.emit('entity_inspected', entity.entity_id, f'{player} inspected {entity.entity_id}.')
+        return None
+    if interaction.type == 'release':
+        if (entity.entity_id != SHACKLE_ID or interaction.interaction_id != RELEASE_ID
+                or interaction.parameters.target_entity_id != DRAGON_ID or SEAL_ID not in s.inventory
+                or INSPECT_WITH_SEAL not in s.recorded_milestone_ids or not s.facts['dragon.alive']
+                or s.facts.get('dragon.freed')):
+            return _rejection('UNAVAILABLE', 'The royal seal can only unlock the living, bound guardian once.')
+        _mark_activated(w, RELEASE_ID)
+        w.fact('dragon.freed', True)
+        w.fact('dragon.alert', False)
+        s.navigation = nav_lib.set_barrier(s.navigation, SCENARIO.guard.barrier_id, True)
+        dragon = next(e for e in s.entities if e.entity_id == DRAGON_ID)
+        dragon.position = (11.0, 2.0, 14.0)
+        for footprint in s.navigation.solid_footprints:
+            if footprint.entity_id == DRAGON_ID:
+                footprint.x, footprint.z = (10, 12), (13, 15)
+        w.emit('guardian_freed', DRAGON_ID, 'The royal seal broke the binding. The dragon stepped away from the stairs.')
         return None
     if interaction.type == 'ring':
         target = interaction.parameters.target_entity_id

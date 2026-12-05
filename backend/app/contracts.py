@@ -28,16 +28,16 @@ Dimension = Annotated[float, Field(strict=True, ge=0.1, le=12)]
 Dimensions = tuple[Dimension, Dimension, Dimension]
 FactValue = StrictBool | StrictStr
 FactKey = Literal[
-    'dragon.alive', 'dragon.can_hear', 'dragon.distracted', 'dragon.alert', 'gate.open',
+    'dragon.freed', 'dragon.alive', 'dragon.can_hear', 'dragon.distracted', 'dragon.alert', 'gate.open',
     'seal.owner', 'route.side_entered', 'bridge.active', 'player.region',
 ]
 # Every allowlisted fact has exactly one value type. String facts hold IDs, never free text or code.
 FACT_TYPES: dict[str, type] = {
-    'dragon.alive': bool, 'dragon.can_hear': bool, 'dragon.distracted': bool, 'dragon.alert': bool,
+    'dragon.freed': bool, 'dragon.alive': bool, 'dragon.can_hear': bool, 'dragon.distracted': bool, 'dragon.alert': bool,
     'gate.open': bool, 'seal.owner': str, 'route.side_entered': bool, 'bridge.active': bool,
     'player.region': str,
 }
-MechanicTag = Literal['sound_distraction', 'bridge_crossing', 'switch_door', 'item_retrieval']
+MechanicTag = Literal['sound_distraction', 'bridge_crossing', 'switch_door', 'item_retrieval', 'guardian_rescue']
 IntentTag = Literal['retrieve_seal', 'no_harm', 'escape']
 GenerationStatus = Literal['planning', 'selecting', 'awaiting_client', 'active', 'completed', 'rejected', 'failed', 'superseded']
 SceneStatus = Literal['awaiting_client', 'active', 'failed', 'superseded']
@@ -45,12 +45,12 @@ SceneErrorCode = Literal['UNSUPPORTED_TEMPLATE', 'UNSUPPORTED_VERSION', 'UNSUPPO
 OutcomeKind = Literal[
     'gate_opened', 'gate_closed', 'dragon_distracted', 'dragon_alerted', 'dragon_calmed',
     'seal_collected', 'route_side_entered', 'region_entered', 'objective_completed',
-    'bridge_activated', 'entity_inspected',
+    'bridge_activated', 'entity_inspected', 'guardian_inspected_with_seal', 'guardian_freed',
 ]
 # Milestones are the subset of committed outcomes that may trigger a fresh generation.
 MilestoneKind = Literal[
     'gate_opened', 'dragon_distracted', 'dragon_alerted', 'seal_collected', 'route_side_entered',
-    'region_entered', 'objective_completed', 'bridge_activated',
+    'region_entered', 'objective_completed', 'bridge_activated', 'guardian_inspected_with_seal',
 ]
 RejectionCode = Literal[
     'STALE_INPUT', 'INVALID_TARGET', 'UNREACHABLE', 'OUT_OF_REACH', 'OBSTRUCTED', 'UNAVAILABLE', 'GATE_OCCUPIED',
@@ -194,6 +194,11 @@ class RingInteraction(InteractionBase):
     parameters: RingParameters
 
 
+class ReleaseInteraction(InteractionBase):
+    type: Literal['release']
+    parameters: RingParameters
+
+
 class ToggleInteraction(InteractionBase):
     type: Literal['toggle']
     parameters: ToggleParameters
@@ -204,7 +209,7 @@ class InspectInteraction(InteractionBase):
     parameters: EmptyParameters
 
 
-Interaction = Annotated[Union[PickupInteraction, PlaceInteraction, RingInteraction, ToggleInteraction, InspectInteraction], Field(discriminator='type')]
+Interaction = Annotated[Union[PickupInteraction, PlaceInteraction, RingInteraction, ReleaseInteraction, ToggleInteraction, InspectInteraction], Field(discriminator='type')]
 
 
 class InteractionRef(Contract):
@@ -219,7 +224,7 @@ class Entity(Contract):
     and are not rendered in the world.
     """
     entity_id: Id
-    template: Literal['player', 'dragon', 'seal', 'tunnel', 'terrain', 'npc', 'bridge', 'bell', 'gate', 'switch']
+    template: Literal['player', 'dragon', 'seal', 'tunnel', 'terrain', 'npc', 'bridge', 'bell', 'gate', 'switch', 'shackle']
     position: Vec3
     yaw: Number
     status: Literal['prepared', 'pending', 'active', 'carried']
@@ -386,7 +391,7 @@ Movement = Annotated[Union[RouteMovement, DirectionMovement], Field(discriminato
 
 
 class SceneSpec(Contract):
-    template: Literal['bridge', 'bell']
+    template: Literal['bridge', 'bell', 'shackle']
     dimensions_m: Dimensions
     template_version: Literal[1]
     detail: Literal['none', 'railings']
@@ -400,8 +405,8 @@ class SceneSpec(Contract):
 
     @model_validator(mode='after')
     def supported_detail(self):
-        if self.template == 'bell' and self.detail != 'none':
-            raise ValueError('Bell supports detail=none only.')
+        if self.template != 'bridge' and self.detail != 'none':
+            raise ValueError('Only bridges support railings.')
         return self
 
 

@@ -56,8 +56,8 @@ function SceneLoader({ snapshot, summary, report, onUse }: {
   const entity = snapshot.entities.find(entity => entity.entity_id === prepared.entity.entity_id) ?? prepared.entity;
   const active = summary.status === 'active' && entity.status === 'active';
   return <>
-    <GeneratedScene record={{ ...prepared.record, status: summary.status }} entity={entity} onResult={report} />
-    {active && entity.interactions.length > 0 && <mesh position={[entity.position[0], entity.position[1] + .8, entity.position[2]]}
+    <GeneratedScene record={{ ...prepared.record, status: summary.status }} entity={entity} onResult={report} released={!!snapshot.facts['dragon.freed']} />
+    {active && !(entity.template === 'shackle' && snapshot.facts['dragon.freed']) && entity.interactions.length > 0 && <mesh position={[entity.position[0], entity.position[1] + .8, entity.position[2]]}
       onClick={event => { event.stopPropagation(); onUse(entity.entity_id); }}>
       <boxGeometry args={[1, 1.6, 1]} /><meshBasicMaterial visible={false} />
     </mesh>}
@@ -267,7 +267,7 @@ export function LivePlayableWorld() {
       (snapshot.movement?.mode === 'route' && snapshot.movement.pending_interaction ? 'Walking to the selected object…' : '') ||
       (preparing ? 'The next chapter is taking shape…' : '')}</p>
       <div className="local-actions" role="group" aria-label="Live world actions">
-        {snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried' && entity.interactions.length > 0).map(entity => {
+        {snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried' && !(entity.template === 'shackle' && snapshot.facts['dragon.freed']) && entity.interactions.length > 0).map(entity => {
           const guided = entity.entity_id === target?.id && !!target.interaction;
           const interaction = (guided ? target.interaction : undefined) ?? entity.interactions.find(item => item.type !== 'inspect') ?? entity.interactions[0];
           return <button key={entity.entity_id} disabled={!canPlay} data-entity-id={entity.entity_id} data-guided={guided || undefined} onClick={() => onUse(entity.entity_id)}>

@@ -5,12 +5,13 @@ from pydantic import Field, create_model, model_validator
 from app.director import (DraftModel, DirectorDraft, CandidateDraft, ObjectiveDraft, PreconditionDraft,
     DirectorContext, InteractionDraft, EntityDraft, NavigationPatchDraft, SceneSpecDraft, DialogueDraft, SYSTEM_PROMPT,
     destination_objective_schema, bind_objective, mechanic_problems, _predicate_reasons)
+from app.scenario import DRAGON_ID, INSPECT_WITH_SEAL, RELEASE_ID, SHACKLE_ID
 from app.contracts import MechanicTag, IntentTag
 
 Key = Literal['a','b']
 
 class GeometryBrief(DraftModel):
-    template: Literal['bridge','bell']
+    template: Literal['bridge','bell','shackle']
     socket_id: str | None
     entity_id: str
 
@@ -105,6 +106,13 @@ def available_actions(ctx: DirectorContext) -> dict[str, AvailableAction]:
                     mechanic=tag, description='Place and ring a new bell on active ground.',
                     interaction=interaction,
                     geometry=GeometryBrief(template='bell', socket_id=None, entity_id=new_id))
+    if (INSPECT_WITH_SEAL in ctx.trigger.milestone_ids and ctx.facts.get('seal.owner') == ctx.player.entity_id
+            and ctx.facts.get('dragon.alive') and not ctx.facts.get('dragon.freed') and SHACKLE_ID not in entities):
+        actions[RELEASE_ID] = AvailableAction(
+            mechanic='guardian_rescue', description='Unlock the guardian shackle with the carried royal seal.',
+            interaction={'type': 'release', 'entity_id': SHACKLE_ID, 'interaction_id': RELEASE_ID,
+                         'parameters': {'target_entity_id': DRAGON_ID}},
+            geometry=GeometryBrief(template='shackle', entity_id=SHACKLE_ID, socket_id=None))
     for socket in ctx.sockets:
         if (socket.kind != 'bridge' or ctx.facts.get('bridge.active') is not False or socket.entity_id in entities
                 or not any(d.requires_bridge_socket == socket.socket_id for d in ctx.reachable_destinations.values())):
@@ -162,6 +170,15 @@ def brief_problems(briefs: BriefBatch, ctx: DirectorContext) -> list[str]:
     existing = {e.entity_id for e in ctx.entities}
     authored = {i.interaction_id: i for e in ctx.entities for i in e.interactions}
     sockets = {s.socket_id: s for s in ctx.sockets}
+    if INSPECT_WITH_SEAL in ctx.trigger.milestone_ids:
+        def rescue_brief(brief):
+            predicates = brief.objective.all_of
+            return (brief.geometry is not None and brief.geometry.template == 'shackle'
+                    and [i.interaction_id for i in brief.interactions] == [RELEASE_ID]
+                    and len(predicates) == 1 and predicates[0].type == 'interaction_activated'
+                    and predicates[0].parameters.interaction_id == RELEASE_ID)
+        if not any(rescue_brief(brief) for brief in briefs.candidates):
+            reasons.append('Select release_guardian alone for one candidate; its objective requires interaction_activated(release_guardian).')
     for brief in briefs.candidates:
         prefix = f'candidate[{brief.key}]'
         geometry = brief.geometry

@@ -57,17 +57,17 @@ from app.contracts import (
     SceneLimits, CandidatePlan, CandidateValidation, Entity, Interaction, IntentTag, MechanicTag, Navigation,
     NavigationPatch, Objective, SelectionRanking, SelectionResult, ValidationCheck,
 )
-from app.scenario import SCENARIO, SEAL_ID, BridgeSocket
+from app.scenario import DRAGON_ID, INSPECT_WITH_SEAL, RELEASE_ID, SHACKLE_ID, SHACKLE_POSITION, SCENARIO, SEAL_ID, BridgeSocket
 from app.state import WorldState
 
 # --- Policy constants -------------------------------------------------------------------------------
 
-PREPARATION_UNITS: dict[str, int] = {'prepared': 0, 'bell': 1, 'bridge': 2}
+PREPARATION_UNITS: dict[str, int] = {'prepared': 0, 'shackle': 1, 'bell': 1, 'bridge': 2}
 SUPPORTED_MECHANICS: frozenset[str] = frozenset(get_args(MechanicTag))
 GOAL_INTENTS: frozenset[str] = frozenset({'retrieve_seal', 'escape'})
 PREFERENCE_INTENTS: frozenset[str] = frozenset({'no_harm'})
-GENERATED_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
-SUPPORTED_TEMPLATE_VERSIONS = {'bridge': (1,), 'bell': (1,)}
+GENERATED_TEMPLATES: tuple[str, ...] = ('bridge', 'bell', 'shackle')
+SUPPORTED_TEMPLATE_VERSIONS = {'bridge': (1,), 'bell': (1,), 'shackle': (1,)}
 MAX_NEW_ENTITIES = 1
 MAX_CANDIDATES = 2
 # Placement tolerances and template bounds are proposed defaults, not measured limits.
@@ -121,22 +121,23 @@ class SelectionContext:
     scene_limits: SceneLimits | None = None
     seal_bypass: bool = False
     guard_encounter: bool = False
+    rescue: bool = False
 
 
 def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = (),
                  supported_mechanics: Iterable[str] = SUPPORTED_MECHANICS,
                  scene_limits: SceneLimits | None = None, seal_bypass: bool = False,
-                 guard_encounter: bool = False) -> SelectionContext:
+                 guard_encounter: bool = False, rescue: bool = False) -> SelectionContext:
     """Convenience: derive the unfinished objective and completed IDs from the state."""
     completed = frozenset(state.completed_objective_ids)
-    objective = None if guard_encounter else state.active_objective
+    objective = None if guard_encounter or rescue else state.active_objective
     if objective is not None and (objective.objective_id in completed or _objective_satisfied(objective, state)):
         objective = None
     return SelectionContext(
         unfinished_objective=objective.model_copy(deep=True) if objective else None,
         completed_objective_ids=completed, stated_intents=tuple(stated_intents),
         supported_mechanics=frozenset(supported_mechanics), scene_limits=scene_limits, seal_bypass=seal_bypass,
-        guard_encounter=guard_encounter,
+        guard_encounter=guard_encounter, rescue=rescue,
     )
 
 
@@ -565,6 +566,13 @@ def _check_consistent(a: _Analysis) -> ValidationCheck:
         elif interaction.type == 'place':
             problems.append(f'place interaction {iid} is not supported by the ruin_v1 rules')
 
+    rescue = is_rescue(c)
+    if ('guardian_rescue' in tags or any(i.type == 'release' for i in a.plan_interactions)
+            or (c.scene_spec and c.scene_spec.template == 'shackle')):
+        if (not rescue or INSPECT_WITH_SEAL not in state.recorded_milestone_ids or SEAL_ID not in state.inventory
+                or not facts['dragon.alive'] or facts.get('dragon.freed')):
+            problems.append('Rescue requires inspecting the living, bound dragon with the seal and unlocking its own shackle.')
+
     if 'sound_distraction' in tags:
         if not rings:
             problems.append('sound_distraction is declared but the plan has no ring interaction on a bell aimed at a dragon')
@@ -889,7 +897,11 @@ def _check_scene(a: _Analysis, ctx: SelectionContext) -> ValidationCheck:
         problems.append(f'scene_spec template {spec.template} has no matching new {spec.template} entity')
     else:
         entity = matching[0]
-        problems += bridge_fit_problems(entity, c) if spec.template == 'bridge' else _bell_fit(entity, c, state)
+        if spec.template == 'shackle':
+            if entity.position != SHACKLE_POSITION or tuple(spec.dimensions_m) != (1, 1.2, 1) or entity.yaw != 0:
+                problems.append('The shackle must fit its terrace anchor at [8.5,2,12.5] with dimensions [1,1.2,1] and yaw 0.')
+        else:
+            problems += bridge_fit_problems(entity, c) if spec.template == 'bridge' else _bell_fit(entity, c, state)
     if spec.template == 'bridge' and matching:
         socket = _socket_for_entity(matching[0].entity_id)
         ok = (f'{_num(spec.dimensions_m[0])} m bridge {matching[0].entity_id} (template v{spec.template_version}) fits socket '
@@ -1020,6 +1032,18 @@ def _score(c: CandidatePlan, ctx: SelectionContext) -> SelectionRanking:
     return SelectionRanking(candidate_id=c.candidate_id, goal_match=goal, preference_match=preference, preparation_units=units)
 
 
+def is_rescue(c: CandidatePlan) -> bool:
+    interactions = _plan_interactions(c)
+    return bool(c.scene_spec and c.scene_spec.template == 'shackle'
+                and [e.entity_id for e in c.entities] == [SHACKLE_ID]
+                and c.mechanic_tags == ['guardian_rescue']
+                and len(interactions) == 1 and interactions[0].type == 'release'
+                and interactions[0].interaction_id == RELEASE_ID and interactions[0].entity_id == SHACKLE_ID
+                and interactions[0].parameters.target_entity_id == DRAGON_ID
+                and len(c.objective.all_of) == 1 and c.objective.all_of[0].type == 'interaction_activated'
+                and c.objective.all_of[0].parameters.interaction_id == RELEASE_ID)
+
+
 def uses_generated_bell(c: CandidatePlan) -> bool:
     if c.scene_spec is None or c.scene_spec.template != 'bell':
         return False
@@ -1041,7 +1065,7 @@ def rank(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValidati
     """Rank eligible candidates by goal, preference, route response, and cost. Ties retain proposal order."""
     eligible = {v.candidate_id for v in validations if v.eligible}
     scored = [(c, _score(c, ctx)) for c in cands if c.candidate_id in eligible]
-    scored.sort(key=lambda item: (-item[1].goal_match, -item[1].preference_match,
+    scored.sort(key=lambda item: (ctx.rescue and not is_rescue(item[0]), -item[1].goal_match, -item[1].preference_match,
                                   ctx.guard_encounter and not guard_bell_objective(item[0]),
                                   ctx.seal_bypass and not _objective_uses_scene(item[0]), item[1].preparation_units))
     return [ranking for _, ranking in scored]
@@ -1067,7 +1091,9 @@ def _reason(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValid
         runner = ranking[1]
         scene_ids = {c.candidate_id for c in cands if ctx.seal_bypass and _objective_uses_scene(c)}
         bell_ids = {c.candidate_id for c in cands if ctx.guard_encounter and guard_bell_objective(c)}
-        if win.goal_match != runner.goal_match:
+        if ctx.rescue and any(c.candidate_id == win.candidate_id and is_rescue(c) for c in cands):
+            parts.append('The player returned to the guardian with the seal. Unlocking its shackle follows that action.')
+        elif win.goal_match != runner.goal_match:
             parts.append(f'It has the higher goal match ({win.goal_match} vs {runner.goal_match} for {runner.candidate_id}).')
         elif win.preference_match != runner.preference_match:
             parts.append(f'Goal match ties at {win.goal_match}; it has the higher preference match '
@@ -1086,7 +1112,7 @@ def _reason(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValid
     if _goal_applicable(ctx) is None and not _applicable_tags(ctx):
         parts.append('No unfinished objective or stated intent applies, so goal and preference scores are neutral (0).')
     parts.append('Scores (goal/preference/preparation units): ' + '; '.join(_triple(r) for r in ranking) + '.')
-    parts.append('Preparation units are an estimated preparation complexity (prepared 0, bell 1, bridge 2), not measured time.')
+    parts.append('Preparation units are an estimated preparation complexity (prepared 0, bell 1, shackle 1, bridge 2), not measured time.')
     return _clip(' '.join(parts))
 
 
