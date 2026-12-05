@@ -62,3 +62,56 @@ def test_agent_evidence_roundtrip():
     assert AgentRunRecord.model_validate_json(record.model_dump_json())==record
     with pytest.raises(ValidationError): task.model_validate({**task.model_dump(),'duration_ms':float('nan')})
     with pytest.raises(ValidationError): record.model_validate({**record.model_dump(),'tasks':[task]*17})
+
+
+def test_post_bell_director_schema_and_canonical_binding():
+    from app.agents import action_batch_schema, available_actions, resolve_briefs
+
+    ctx = seal_owned_ctx()
+    ctx.facts['dragon.distracted'] = True
+    next(b for b in ctx.barriers if b.kind == 'gate').open = True
+    actions = available_actions(ctx)
+    assert set(actions) == {'cross_bridge_1', 'toggle_gate_1'}
+    assert actions['toggle_gate_1'].description.startswith('Close')
+    schema = action_batch_schema(tuple(actions))
+    briefs, _ = split_draft()
+    candidates = [
+        dict(**b.model_dump(exclude={'mechanic_tags', 'interactions', 'geometry'}), action_ids=[action])
+        for b, action in zip(briefs.candidates, ('cross_bridge_1', 'toggle_gate_1'))
+    ]
+    bound = resolve_briefs(schema(candidates=candidates), actions)
+    assert bound.candidates[0].geometry.entity_id == ctx.sockets[0].entity_id
+    assert bound.candidates[1].mechanic_tags == ['switch_door']
+    assert bound.candidates[1].interactions[0].interaction_id == 'toggle_gate_1'
+    candidates[1]['action_ids'] = ['ring_bell_1']
+    with pytest.raises(ValidationError):
+        schema(candidates=candidates)
+
+
+def test_new_bell_and_authored_interactions_can_be_combined():
+    from app.agents import available_actions, action_batch_schema, resolve_briefs
+    from test_director import start_ctx
+
+    actions = available_actions(start_ctx())
+    briefs, _ = split_draft()
+    candidates = [
+        dict(**b.model_dump(exclude={'mechanic_tags','interactions','geometry'}), action_ids=ids)
+        for b, ids in zip(briefs.candidates, (['place_bell_2','pickup_seal_1'], ['toggle_gate_1']))
+    ]
+    resolved = resolve_briefs(action_batch_schema(tuple(actions))(candidates=candidates), actions)
+    first = resolved.candidates[0]
+    assert first.mechanic_tags == ['sound_distraction', 'item_retrieval']
+    assert first.geometry.template == 'bell'
+    assert first.interactions[0].entity_id == first.geometry.entity_id
+    assert first.interactions[1].interaction_id == 'pickup_seal_1'
+
+
+@pytest.mark.parametrize('facts', [{'bridge.active': True}, {}])
+def test_bridge_requires_an_unused_socket_and_missing_dragon_facts_offer_no_distraction(facts):
+    from app.agents import available_actions
+
+    ctx = seal_owned_ctx()
+    ctx.facts = facts
+    actions = available_actions(ctx)
+    assert 'cross_bridge_1' not in actions
+    assert 'ring_bell_1' not in actions

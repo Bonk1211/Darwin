@@ -1,32 +1,54 @@
 """Role-specific contracts and pure assembly into existing candidate drafts."""
+from functools import lru_cache
 from typing import Literal
-from pydantic import Field, model_validator
+from pydantic import Field, create_model, model_validator
 from app.director import (DraftModel, DirectorDraft, CandidateDraft, ObjectiveDraft, PreconditionDraft,
-    InteractionDraft, EntityDraft, NavigationPatchDraft, SceneSpecDraft, DialogueDraft, SYSTEM_PROMPT)
+    DirectorContext, InteractionDraft, EntityDraft, NavigationPatchDraft, SceneSpecDraft, DialogueDraft, SYSTEM_PROMPT)
 from app.contracts import MechanicTag, IntentTag
 
 Key = Literal['a','b']
 
 class GeometryBrief(DraftModel):
     template: Literal['bridge','bell']
-    socket_id: str
+    socket_id: str | None
     entity_id: str
 
 class NarrativeBrief(DraftModel):
     speaker_id: str
     purpose: str = Field(max_length=500)
 
-class CandidateBrief(DraftModel):
+class BeatBrief(DraftModel):
     key: Key
     title: str
     grounded_in_event_ids: list[int] = Field(max_length=32)
     objective: ObjectiveDraft
-    mechanic_tags: list[MechanicTag] = Field(min_length=1,max_length=4)
     preconditions: list[PreconditionDraft] = Field(max_length=10)
-    interactions: list[InteractionDraft] = Field(max_length=10)
     intent_matches: list[IntentTag] = Field(max_length=3)
-    geometry: GeometryBrief | None
     narrative: NarrativeBrief | None
+
+
+class ActionBrief(BeatBrief):
+    action_ids: list[str] = Field(min_length=1, max_length=4)
+
+
+class ActionBatch(DraftModel):
+    candidates: list[ActionBrief] = Field(min_length=2, max_length=2)
+
+
+@lru_cache(maxsize=64)
+def action_batch_schema(action_ids: tuple[str, ...]) -> type[ActionBatch]:
+    """The provider can emit only the IDs available in this committed world."""
+    action_id = Literal.__getitem__(action_ids)
+    choice = create_model('DirectorActionBrief', __base__=ActionBrief,
+                          action_ids=(list[action_id], Field(min_length=1, max_length=4)))
+    return create_model('DirectorActionBatch', __base__=ActionBatch,
+                        candidates=(list[choice], Field(min_length=2, max_length=2)))
+
+
+class CandidateBrief(BeatBrief):
+    mechanic_tags: list[MechanicTag] = Field(min_length=1, max_length=4)
+    interactions: list[InteractionDraft] = Field(max_length=10)
+    geometry: GeometryBrief | None
 
 class BriefBatch(DraftModel):
     candidates: list[CandidateBrief] = Field(min_length=2,max_length=2)
@@ -38,6 +60,76 @@ class BriefBatch(DraftModel):
         if set(self.candidates[0].mechanic_tags)==set(self.candidates[1].mechanic_tags):
             raise ValueError('Two different mechanisms are required.')
         return self
+
+class AvailableAction(DraftModel):
+    mechanic: MechanicTag
+    description: str
+    interaction: InteractionDraft | None = None
+    geometry: GeometryBrief | None = None
+
+
+def available_actions(ctx: DirectorContext) -> dict[str, AvailableAction]:
+    actions = {}
+    can_distract = (ctx.facts.get('dragon.alive') is True and ctx.facts.get('dragon.can_hear') is True
+                    and ctx.facts.get('dragon.distracted') is False)
+    entities = {e.entity_id for e in ctx.entities}
+    for entity in ctx.entities:
+        if entity.status in ('pending', 'carried'):
+            continue
+        for item in entity.interactions:
+            if item.type == 'ring' and can_distract:
+                tag, effect = 'sound_distraction', 'Ring the bell to distract its target.'
+            elif item.type == 'pickup' and item.parameters.item_id not in ctx.player.inventory:
+                tag, effect = 'item_retrieval', 'Pick up the item.'
+            elif item.type == 'toggle':
+                gate = next((b for b in ctx.barriers if b.kind == 'gate' and b.entity_id == item.parameters.target_entity_id), None)
+                if gate is None:
+                    continue
+                direction = 'Close' if gate.open else 'Open'
+                tag, effect = 'switch_door', f'{direction} the gate from its current state.'
+            else:
+                continue
+            actions[item.interaction_id] = AvailableAction(mechanic=tag, description=effect,
+                                                           interaction=item.model_dump())
+            if item.type == 'ring':
+                # A generated bell reuses the supported ring effect with its own entity and interaction.
+                n = 1
+                while f'bell_{n}' in entities:
+                    n += 1
+                new_id = f'bell_{n}'
+                interaction = item.model_dump()
+                interaction.update(entity_id=new_id, interaction_id=f'ring_{new_id}')
+                actions[f'place_{new_id}'] = AvailableAction(
+                    mechanic=tag, description='Place and ring a new bell on active ground.',
+                    interaction=interaction,
+                    geometry=GeometryBrief(template='bell', socket_id=None, entity_id=new_id))
+    for socket in ctx.sockets:
+        if socket.kind != 'bridge' or ctx.facts.get('bridge.active') is not False or socket.entity_id in entities:
+            continue
+        geometry = GeometryBrief(
+            template='bridge', socket_id=socket.socket_id, entity_id=socket.entity_id)
+        actions[f'cross_{socket.socket_id}'] = AvailableAction(
+            mechanic='bridge_crossing', description=f'Cross to arrival cell {list(socket.arrival_cell)}.',
+            geometry=geometry)
+    return actions
+
+
+def resolve_briefs(choices: ActionBatch, actions: dict[str, AvailableAction]) -> BriefBatch:
+    candidates = []
+    for choice in choices.candidates:
+        if len(set(choice.action_ids)) != len(choice.action_ids) or any(i not in actions for i in choice.action_ids):
+            raise ValueError(f'candidate {choice.key}: select distinct IDs from available_actions.')
+        selected = [actions[i] for i in choice.action_ids]
+        geometry = [a.geometry for a in selected if a.geometry is not None]
+        if len(geometry) > 1:
+            raise ValueError(f'candidate {choice.key}: select at most one action that adds geometry.')
+        candidates.append(CandidateBrief(
+            **choice.model_dump(exclude={'action_ids'}),
+            mechanic_tags=list(dict.fromkeys(a.mechanic for a in selected)),
+            interactions=[a.interaction for a in selected if a.interaction is not None],
+            geometry=geometry[0] if geometry else None))
+    return BriefBatch(candidates=candidates)
+
 
 class BuildOutput(DraftModel):
     key: Key
@@ -79,7 +171,16 @@ def assemble(briefs: BriefBatch, built: BuildBatch) -> DirectorDraft:
 
 
 ROLE_PROMPTS = {
- 'director': SYSTEM_PROMPT + '\nROLE OVERRIDE: Return BriefBatch, two candidates keyed a then b. Delegate geometry as geometry(template,socket_id,entity_id); do not author dimensions, entity placements or dialogue. Use geometry=null for authored reuse. For a candidate introducing generated geometry, delegate useful route-specific character guidance via narrative(speaker_id,purpose) to an existing non-player speaker. The narrative worker must have a concrete contribution: explain the changed route or react to the actual player choice, not a generic acknowledgement. Existing-content candidates may omit narrative if it adds nothing. All original rules apply to the final assembled plans. Use only supplied socket IDs. Your objective is independent of Builder choices. Be concise: titles <=8 words, objective descriptions <=20 words, narrative purpose <=20 words. Use only necessary preconditions; avoid player.region preconditions that become obsolete when the player walks.',
+ 'director': SYSTEM_PROMPT + """
+ROLE OVERRIDE: Select action_ids from available_actions for two distinct candidates keyed a then b.
+Each ID binds the exact executable interaction, mechanic and optional geometry. Use those bindings when
+writing the objective. Include only actions the player will actually perform. The different candidates
+must have different sets of bound mechanics. Facts and past interaction IDs describe what already happened.
+An already activated interaction cannot serve as a new completion predicate. A gate toggle is repeatable,
+but its old activation flag cannot measure another toggle. Use a reachable new destination when appropriate.
+For a new crossing, use the reserved socket's arrival_cell. Describe how this player's past choices motivate
+the next action. When adding geometry, request route guidance via narrative from an existing speaker.
+Keep titles and objectives short. Return only the action brief fields. On repair, revise the cited error.""",
  'builder': SYSTEM_PROMPT.split('Hard rules:',1)[1] + '\nROLE OVERRIDE: Return BuildBatch only, one item per non-null geometry brief, keyed by candidate key. Preserve requested entity_id/template. Copy the requested authored socket position and navigation regions exactly. A bridge uses span_m, thickness 0.3, deck_width_m, yaw 0, no barrier updates. Do not change objectives, authored interactions or invent mechanics. SceneSpec has template, template_version, dimensions_m, detail. Entities have entity_id, template, position, yaw.',
  'narrative': SYSTEM_PROMPT.split('Hard rules:',1)[1] + '\nROLE OVERRIDE: Return NarrativeBatch only for the supplied narrative briefs, keyed by candidate key. At most two lines, each <=200 characters. Give useful route/objective guidance linked to the actual player history. Only the selected plan will speak after activation. Use the exact existing speaker from the brief. Never claim objective completion or an uncommitted consequence. Conditions use only supported predicate grammar. No world mutations or new character behaviours.'
 }
