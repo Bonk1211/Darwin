@@ -113,11 +113,6 @@ function LiveScene({ snapshot, target, report, onUse, onGroundClick }: {
   </ScenarioScene>;
 }
 
-function GraphicsUnavailable({ fail }: { fail: () => void }) {
-  useEffect(fail, [fail]);
-  return <p role="alert">This browser cannot create the 3D view. The server world is retained.</p>;
-}
-
 export function LivePlayableWorld() {
   const runtime = useRuntime();
   const { snapshot, connection } = runtime;
@@ -250,8 +245,9 @@ export function LivePlayableWorld() {
       <div ref={surface} className="canvas-wrap local-surface" role="group" tabIndex={0} aria-label="Live playable ruins" aria-describedby="live-controls"
         onPointerDown={() => surface.current?.focus({ preventScroll: true })}>
         <GraphicsBoundary key={viewKey} onFailed={graphicsFailed}>
+          {/* Canvas fallback is mounted as HTML even when WebGL works. Renderer errors reach GraphicsBoundary. */}
           <Canvas orthographic shadows camera={camera} dpr={[1, 1.5]} onCreated={() => setGraphicsStatus('ready')}
-            fallback={<GraphicsUnavailable fail={graphicsFailed} />}>
+            fallback={<p>This browser cannot display the 3D view. The server world is retained.</p>}>
             <WatchGraphics onStatus={setGraphicsStatus} />
             <LiveScene snapshot={snapshot} target={target} report={report} onUse={entityId => { if (canPlay) onUse(entityId); }} onGroundClick={walkTo} />
           </Canvas>
