@@ -79,6 +79,6 @@ export function AgentIsland({ state, active, idleMotion, onActivity }: { state: 
         {role.errors.length > 0 && <div className="error"><strong>Recorded error</strong>{role.errors.map((error, i) => <p key={i}>{error}</p>)}</div>}
       </aside>
     </div>
-    <div className="island-footer"><span>Figures represent pipeline roles, including deterministic services.</span><span>{reduced ? 'Reduced motion enabled' : idleMotion ? 'Work follows recorded events' : 'Static recorded view'}</span></div>
+    <div className="island-footer">{reduced ? 'Reduced motion enabled' : idleMotion ? 'Work follows recorded events' : 'Static recorded view'}</div>
   </div>;
 }
