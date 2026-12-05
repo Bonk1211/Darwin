@@ -53,7 +53,7 @@
   & .monitor-step h4 { color: var(--ivory); }
   & .monitor-storyline h4 { font-size: 18px; }
   & .monitor-storyline p { max-width: 88ch; }
-  & .route-columns > section + section, & .monitor-facts > div, & .monitor-goals, & details, & .caption { border-color: var(--inset); }
+  & .monitor-facts > div, & .monitor-goals, & details, & .caption { border-color: var(--inset); }
   & :is(.muted, .monitor-reference, .caption, .monitor-facts dt, .session-line, summary) { color: var(--muted); }
   & a { color: var(--ivory); text-underline-offset: .2em; }
   & .selection-reason { border-color: var(--brass); }
