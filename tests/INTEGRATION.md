@@ -1,5 +1,13 @@
 # Integration evidence
 
+## Push reconciliation — latest main 666e90d
+
+Merged the newer monitor commits while preserving the Supabase/OpenRouter/live Three.js implementation and game-owned judge controls. The monitor now fetches persisted scene details and linked failure reasons. Failed scene reads recover on reconnect even when the event cursor is unchanged.
+
+- **114 frontend tests**, both production builds and diff checks passed.
+- Controlled browser scene, judge and narration regressions passed with zero page errors; scene checks include unchanged-cursor recovery, wrong-branch rejection, no monitor mutations/audio and a 500px layout.
+- Backend and canonical contracts were unchanged from the preceding 313-test verification. Hosted Supabase/OpenRouter and five real model/browser trials still await credentials.
+
 ## Merge verification — latest main 4b5e55f
 
 Integrated the Supabase/OpenRouter/live-game implementation with the independently developed v3 contracts and monitor/judge changes from main. Preserved route comparison, replay refusal/retry handling and generation refresh after conflict recovery. Added unchanged-cursor reconnect recovery for latest, pinned and retired records. Both v3 template-version error spellings are accepted, and fixture bundles retain upstream's bounded `scenes` list.
@@ -144,3 +152,17 @@ Post-pull verification: all 261 backend tests, 103 frontend tests, both producti
 The monitor now explicitly compares the committed `route_side_entered` outcome with the latest proposals whose publication event precedes that action. It lists each candidate's declared gate interactions, side-ramp activation and gate-barrier update; it does not label missing fields as proof of surprise or infer the model's intent. The authored passage is distinguished from the generated continuation. Missing publication events or generation records produce an unavailable-history message rather than falling back to unrelated or newer proposals.
 
 All 105 frontend tests pass, including cases where a proposal does declare the gate, the newer proposal record is unavailable, and only facts/another branch's events are present. Both builds pass. The 500px browser fixture check showed the original proposal event #2 and committed route event #9, with no horizontal overflow or page errors. This is MOCK presentation evidence, not a live gameplay rehearsal. Canonical contract files are unchanged; v3 and live graphical activation remain the external handoffs required for the full completion gate.
+
+## Contract v3 handoff and scene-record recovery (2026-12-05)
+
+Pulled main `4b5e55f` (including `e2ed004`). The canonical scene contract blocker is resolved: the published types, endpoints, events, fixtures and backend now use v3. The remote change already migrated the basic monitor status display and removed the legacy build/asset path. It retains SQLite; Supabase is still pending. The live app still renders `WorldPreview`, and there is no `GeneratedScene`/live readiness integration yet, so a full graphical adaptation trial remains unproven.
+
+Member 4 completed the remaining monitor migration: scene details are fetched from the existing read-only endpoint, including the generation's referenced scene when absent from the bounded snapshot summaries. Persisted failure codes and recipe identity/specification survive loss of event-window details. Responses with another branch/generation/scene identity are rejected. An unavailable scene record never becomes a claim of prepared-world reuse; that label requires the selected candidate's null `scene_spec`. The monitor issues no readiness acknowledgments or audio. Failed/rejected generations now show their actual linked error/rejection event on refresh, or an explicit unavailable-history notice.
+
+`tests/browser/member4-scenes.js` passed four scene states, historical record lookup without summaries, persisted failure without events, failed retrieval, wrong-branch rejection, and prepared reuse. The checks recorded no monitor mutations/audio/page errors and no overflow at 500px. Judge and narration browser regressions passed with v3 payloads after correcting leftover v2 health/replay/envelope assumptions. These are controlled UI tests, not proof of real Three.js preparation or model generation.
+
+The old v2 MOCK process on port 8000 was stopped and replaced with the actual v3 backend using a fresh temporary database, `darwin-member4-v3-20261205.sqlite3`; older databases were preserved. This transport test deliberately supplied no model credentials. Real session `s_23f38eaf191a4d6e936d` persisted a failed initial generation `gen_a0a13461613d45a18b68`. The monitor recovered `DIRECTOR_NOT_CONFIGURED` from event #2 after reload, with one native SSE stream, GET requests only, no page errors and no 500px overflow. It did not fabricate proposals or scene activation. That test configuration says nothing about whether credentials are available elsewhere.
+
+All 294 backend tests and both canonical schema/OpenAPI drift checks passed after the pull. No canonical contracts were modified by these follow-up monitor changes. Full completion still requires live controls and trusted Three.js rendering/readiness, Supabase integration, five real model/browser trials with timing evidence, and the labelled recording backup. No complete rehearsal is claimed here.
+
+Final frontend verification for this handoff: 107 tests and both production builds passed. The scene-state browser regression also passed after the generation-failure display change. The existing game bundle-size warning remains; no new build failure or schema drift was introduced.

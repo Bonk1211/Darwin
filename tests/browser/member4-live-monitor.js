@@ -21,7 +21,7 @@ async (page) => {
     const healthResponse = await context.request.get(`${origin}/api/v1/health`);
     check(healthResponse.ok(), 'Backend health request failed');
     const health = await healthResponse.json();
-    check(health.contract_version === 2, 'Requires contract v2');
+    check(health.contract_version === 3, 'Requires contract v3');
     for (const route of ['side_route', 'distraction']) {
       stage = `${route}: create session`;
       const commandPrefix = `m4_live_${route}_${Date.now()}`;

@@ -1,5 +1,5 @@
 async (page) => {
-  // Controlled UI regression, NOT a live judge/model rehearsal.
+  // Controlled contract-v3 UI regression, NOT a live judge/model rehearsal.
   // Requires the live game on 5173 and monitor on 5174; all test-session API/SSE traffic is stubbed.
   const context = await page.context().browser().newContext();
   const p = await context.newPage();
@@ -55,6 +55,7 @@ async (page) => {
       if (path.endsWith('/health')) return route.fulfill({ json: {
         contract_version: 3, status: 'ok', renderer: 'threejs', director_status: 'not_configured', demo_tools_enabled: demoEnabled,
       } });
+      if (path.includes('/scenes/')) return route.fulfill({ json: fixture.scenes.find(scene => path.endsWith('/' + scene.recipe.scene_id)) });
       if (path.includes('/generations/')) {
         if (generationUnavailable && path.endsWith('/' + generation.generation_id)) {
           return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Generation temporarily unavailable.' } } });
