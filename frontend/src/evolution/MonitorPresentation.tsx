@@ -50,6 +50,7 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
         }}>{name}</button>)}
     </div>
       {dataMode !== 'local' && <div className="island-generation" ref={controls}>
+        {snapshot && <span className="session-identifiers">Session {snapshot.session_id} · branch {snapshot.branch_id}</span>}
         {selectedGenerationId && <div className="generation-pin">
           <span>Pinned generation <code>{selectedGenerationId}</code></span>
           <button type="button" onClick={() => {
@@ -60,10 +61,10 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
         <div className="generation-picker"><GenerationPicker /></div>
       </div>}
     </div>
-    {(!standalone || scriptedDirector || snapshot) && <div className="island-context">
+    {(!standalone || scriptedDirector) && <div className="island-context">
       {!standalone && <span role="status">{dataMode === 'local' ? 'No Game Master connected.' : connection}</span>}
       {scriptedDirector && <span className="pill">Scripted director</span>}
-      <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>
+      {!standalone && !snapshot && <span>{dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>}
     </div>}
     <div role="tabpanel" id={panel} aria-labelledby={panel + options.indexOf(view)}>
     <div hidden={view !== 'Agent Island'}>

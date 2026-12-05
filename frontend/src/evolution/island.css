@@ -8,6 +8,7 @@
 .island-context { padding: 10px 0; border-top: 1px solid #34463b; overflow-wrap: anywhere; }
 .island-context > span:last-child:not(:first-child) { margin-left: auto; }
 .island-generation { justify-content: space-between; padding: 4px 0 16px; }
+.session-identifiers { overflow-wrap: anywhere; }
 .island-generation select { max-width: 100%; font: inherit; padding: 8px; border: 1px solid #415749; border-radius: 4px; background: #18241f; color: #dfebda; }
 .island-generation label { margin-right: 8px; }
 .agent-island { background: #18231f; border: 1px solid #3b5043; border-radius: 8px; overflow: hidden; }
