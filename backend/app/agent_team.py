@@ -160,9 +160,9 @@ class TeamJob:
             failed_role='director'
             try:
                 if redo_director:
-                    schema = action_batch_schema(tuple(self.available_actions))
+                    schema = action_batch_schema(tuple(self.available_actions), tuple(self.ctx.reachable_destinations))
                     self.action_choices = await self._generate('director', schema, feedback=feedback)
-                    self.briefs = resolve_briefs(self.action_choices, self.available_actions)
+                    self.briefs = resolve_briefs(self.action_choices, self.available_actions, self.ctx)
                     if self.narrative_task:
                         self.narrative_task.cancel()
                         await asyncio.gather(self.narrative_task,return_exceptions=True)

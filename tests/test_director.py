@@ -12,12 +12,13 @@ from pydantic import ValidationError
 from openai.lib._parsing._responses import type_to_text_format_param
 
 from app import director as d
+from app import navigation
 from app.contracts import CandidatePlan, Evidence, GenerationTrigger, OutcomeCommittedEvent
 from app.director import (
     DirectorContext, DirectorDraft, DirectorError, FakeDirector, OpenAIDirector, ProposalOutcome, StatedIntent,
     SupersededSummary, build_context, propose_candidates, rehearsal_drafts,
 )
-from app.scenario import PLAYER_ID, SEAL_ID, initial_state
+from app.scenario import GATE_BARRIER, PLAYER_ID, SEAL_ID, initial_state
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
 SECRET = 'sk-test-SECRET-do-not-leak-1234567890'
@@ -49,6 +50,7 @@ def seal_owned_ctx(**kwargs) -> DirectorContext:
     state = initial_state('sess_1', 'branch_1', NOW)
     state = state.model_copy(update={
         'revision': 5, 'inventory': [SEAL_ID], 'player_position': (10.5, 2.0, 13.5),
+        'navigation': navigation.set_barrier(state.navigation, GATE_BARRIER, True),
         'facts': {**state.facts, 'seal.owner': PLAYER_ID, 'gate.open': True, 'route.side_entered': True,
                   'player.region': 'seal_terrace'},
         'active_objective': None, 'completed_objective_ids': ['retrieve_seal'],
@@ -65,6 +67,23 @@ def draft_dict(ctx: DirectorContext) -> dict:
 
 def draft(data: dict) -> DirectorDraft:
     return DirectorDraft.model_validate(data)
+
+
+def named_objective(objective, ctx):
+    data = objective.model_dump()
+    for index, predicate in enumerate(data['all_of']):
+        if predicate['type'] == 'at_cell':
+            cell = tuple(predicate['parameters']['cell'])
+            destination = next(key for key, d in ctx.reachable_destinations.items() if d.cell == cell)
+            data['all_of'][index] = {'type': 'at_destination', 'destination_id': destination}
+    return data
+
+
+def provider_draft(ctx):
+    data = rehearsal_drafts(ctx)
+    return d.director_output_schema(tuple(ctx.reachable_destinations))(candidates=[
+        {**c.model_dump(exclude={'objective'}), 'objective': named_objective(c.objective, ctx)} for c in data.candidates
+    ])
 
 
 # --------------------------------------------------------------------------- happy path
@@ -314,11 +333,11 @@ def test_openai_client_config_and_structured_parse(monkeypatch):
     client = StubClient.instances[0]
     assert client.kwargs == {'api_key': SECRET, 'base_url': 'https://openrouter.ai/api/v1', 'timeout': 7.5, 'max_retries': 0}
     ctx = seal_owned_ctx()
-    client.responses.result = SimpleNamespace(output_parsed=rehearsal_drafts(ctx), output=[], status='completed')
+    client.responses.result = SimpleNamespace(output_parsed=provider_draft(ctx), output=[], status='completed')
     out = run(propose_candidates(provider, ctx, source_revision=5, branch_id='branch_1', id_factory=ids()))
     assert out.accepted and out.provider == 'openrouter'
     call = client.responses.calls[0]
-    assert call['model'] == 'openai/model-under-test' and call['text_format'] is DirectorDraft and call['store'] is False
+    assert call['model'] == 'openai/model-under-test' and call['text_format'] is type(provider_draft(ctx)) and call['store'] is False
     assert call['instructions'] == d.SYSTEM_PROMPT and call['max_output_tokens'] == d.MAX_OUTPUT_TOKENS
     sent = json.dumps(call['input'])
     assert SECRET not in sent and SECRET not in d.SYSTEM_PROMPT
@@ -331,10 +350,36 @@ def test_openai_repair_note_is_sent_in_input(monkeypatch):
     provider = OpenAIDirector.from_env(env())
     ctx = seal_owned_ctx()
     note = d.RepairNote(attempt=1, reasons=['Both candidates use the same mechanism'], previous_draft={'candidates': []})
-    StubClient.instances[0].responses.result = SimpleNamespace(output_parsed=rehearsal_drafts(ctx), output=[], status='completed')
+    StubClient.instances[0].responses.result = SimpleNamespace(output_parsed=provider_draft(ctx), output=[], status='completed')
     run(provider.propose(ctx, repair=note))
     content = StubClient.instances[0].responses.calls[0]['input'][0]['content']
     assert 'REPAIR: attempt 1' in content and 'same mechanism' in content and 'PREVIOUS OUTPUT JSON' in content
+
+
+def test_single_director_moves_only_to_verified_destinations(monkeypatch):
+    ctx = seal_owned_ctx()
+    output = provider_draft(ctx)
+    schema = type(output)
+    data = output.model_dump()
+    first = data['candidates'][0]['objective']['all_of']
+    assert first == [{'type': 'at_destination', 'destination_id': 'far_landing'}]
+    first[0] = {'type': 'at_destination', 'destination_id': 'seal_plinth'}
+    with pytest.raises(ValidationError):
+        schema.model_validate(data)
+    first[0] = {'type': 'at_cell', 'parameters': {'entity_id': 'player_1', 'cell': [10, 12]}}
+    with pytest.raises(ValidationError):
+        schema.model_validate(data)
+
+    monkeypatch.setattr(d, 'AsyncOpenAI', StubClient)
+    provider = OpenAIDirector.from_env(env())
+    responses = StubClient.instances[-1].responses
+    responses.result = SimpleNamespace(output_parsed=output, output=[], status='completed')
+    assert run(provider.propose(ctx)).candidates[0].objective.all_of[0].parameters.cell == [18, 12]
+    data = output.model_dump()
+    data['candidates'][1]['objective'] = data['candidates'][0]['objective']
+    responses.result = SimpleNamespace(output_parsed=schema.model_validate(data), output=[], status='completed')
+    with pytest.raises(DirectorError, match='requires the bridge'):
+        run(provider.propose(ctx))
 
 
 REQUEST = httpx2.Request('POST', 'https://api.openai.com/v1/responses')
@@ -431,12 +476,13 @@ def walk(node, depth=0):
 
 @pytest.mark.parametrize('schema_source', ['pydantic', 'sdk'])
 def test_director_draft_schema_meets_openai_strict_constraints(schema_source):
-    if schema_source == 'sdk':  # exactly what responses.parse(text_format=DirectorDraft) sends
-        fmt = type_to_text_format_param(DirectorDraft)
+    output_schema = d.director_output_schema(tuple(seal_owned_ctx().reachable_destinations))
+    if schema_source == 'sdk':  # exactly what responses.parse sends
+        fmt = type_to_text_format_param(output_schema)
         assert fmt['type'] == 'json_schema' and fmt['strict'] is True
         schema = fmt['schema']
     else:  # our own schema must already be strict, so the SDK's forced `required` changes no semantics
-        schema = DirectorDraft.model_json_schema()
+        schema = output_schema.model_json_schema()
     assert schema['type'] == 'object' and 'anyOf' not in schema
     objects, properties = 0, 0
     for node, depth in walk(schema):
@@ -495,7 +541,7 @@ def test_openrouter_sdk_wire_request_and_structured_response():
                 'id': 'resp_test', 'object': 'response', 'created_at': 1,
                 'status': 'completed', 'model': 'openai/gpt-4.1-mini',
                 'output': [{'id': 'msg_test', 'type': 'message', 'role': 'assistant', 'status': 'completed',
-                            'content': [{'type': 'output_text', 'text': expected.model_dump_json(), 'annotations': []}]}],
+                            'content': [{'type': 'output_text', 'text': provider_draft(ctx).model_dump_json(), 'annotations': []}]}],
             })
 
         async with httpx2.AsyncClient(transport=httpx2.MockTransport(respond)) as transport:

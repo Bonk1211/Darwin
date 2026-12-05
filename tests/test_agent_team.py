@@ -5,7 +5,7 @@ from app.agents import ActionBatch, BuildBatch, NarrativeBatch
 from app.model_client import ModelResponse
 from app.model_router import ModelPool
 from test_agents import split_draft
-from test_director import seal_owned_ctx
+from test_director import named_objective, seal_owned_ctx
 from test_model_router import answer
 
 
@@ -23,7 +23,8 @@ class Client:
             from app.agents import NarrativeBrief
             briefs.candidates[0].narrative=NarrativeBrief(speaker_id='dragon_1',purpose='Guide the crossing')
             result=output_type(candidates=[dict(
-                **brief.model_dump(exclude={'mechanic_tags','interactions','geometry'}),
+                **brief.model_dump(exclude={'mechanic_tags','interactions','geometry','objective'}),
+                objective=named_objective(brief.objective, seal_owned_ctx()),
                 action_ids=[i.interaction_id for i in brief.interactions] + (['cross_bridge_1'] if brief.geometry else []),
             ) for brief in briefs.candidates])
         elif output_type is BuildBatch:

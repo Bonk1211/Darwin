@@ -24,6 +24,7 @@ import logging
 import math
 import os
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Callable, Literal, Mapping, Protocol, Sequence, Union, runtime_checkable
 
 import pydantic
@@ -31,13 +32,14 @@ from openai import (
     APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI, ContentFilterFinishReasonError,
     LengthFinishReasonError, OpenAIError,
 )
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from app.contracts import (
     FACT_TYPES, Barrier, CandidatePlan, Entity, Facts, FactKey, GenerationTrigger, IntentTag, Interaction, MechanicTag,
     Objective, OutcomeCommittedEvent, OutcomeKind, Predicate, Region,
 )
 from app.navigation import region_at
+from app.destinations import ReachableDestination, reachable_destinations
 from app.scenario import BELL_ID, BRIDGE_ID, DRAGON_ID, GATE_ID, SCENARIO, SEAL_ID, Scenario
 from app.state import WorldState
 
@@ -217,6 +219,7 @@ class DirectorContext(ContextModel):
     barriers: list[Barrier]
     reserved_region_ids: list[str]
     sockets: list[SocketView]
+    reachable_destinations: dict[str, ReachableDestination]
     scene_limits: SceneLimits
 
     def prompt_json(self) -> str:
@@ -299,6 +302,7 @@ def build_context(
     return DirectorContext(
         scenario_id=state.scenario_id, branch_id=state.branch_id, source_revision=state.revision,
         trigger=trigger.model_copy(deep=True), seal_bypass=seal_bypass, facts=dict(state.facts),
+        reachable_destinations=reachable_destinations(state, scenario),
         player=PlayerView(entity_id=state.player_id, position=(x, y, z), cell=(math.floor(x), math.floor(z)),
                           region_id=region.region_id if region else None, inventory=list(state.inventory)),
         active_objective=state.active_objective.model_copy(deep=True) if state.active_objective else None,
@@ -414,6 +418,39 @@ class ObjectiveDraft(DraftModel):
     all_of: list[PredicateDraft] = Field(min_length=1, max_length=10)
 
 
+class AtDestination(DraftModel):
+    type: Literal['at_destination']
+    destination_id: str
+
+
+@lru_cache(maxsize=64)
+def destination_objective_schema(destination_ids: tuple[str, ...]) -> type[ObjectiveDraft]:
+    """The model names an engine-verified destination. Only the engine writes at_cell coordinates."""
+    predicate = OwnsItemDraft | InteractionActivatedDraft
+    if destination_ids:
+        destination = create_model('AtVerifiedDestination', __base__=AtDestination,
+                                   destination_id=(Literal.__getitem__(destination_ids), ...))
+        predicate = predicate | destination
+    return create_model('DestinationObjective', __base__=ObjectiveDraft,
+                        all_of=(list[predicate], Field(min_length=1, max_length=10)))
+
+
+def bind_objective(objective: ObjectiveDraft, ctx: DirectorContext, bridge_socket: str | None) -> ObjectiveDraft:
+    predicates = []
+    for predicate in objective.all_of:
+        if isinstance(predicate, (OwnsItemDraft, InteractionActivatedDraft)):
+            predicates.append(predicate)
+            continue
+        if not isinstance(predicate, AtDestination) or predicate.destination_id not in ctx.reachable_destinations:
+            raise ValueError('A movement objective must name an ID from reachable_destinations.')
+        destination = ctx.reachable_destinations[predicate.destination_id]
+        if destination.requires_bridge_socket and destination.requires_bridge_socket != bridge_socket:
+            raise ValueError(f'Destination {predicate.destination_id} requires the bridge at {destination.requires_bridge_socket}.')
+        predicates.append(AtCellDraft(type='at_cell', parameters=AtCellParamsDraft(
+            entity_id=ctx.player.entity_id, cell=list(destination.cell))))
+    return ObjectiveDraft(objective_id=objective.objective_id, description=objective.description, all_of=predicates)
+
+
 class EntityDraft(DraftModel):
     """A new entity this candidate introduces (needs a matching scene_spec)."""
     entity_id: str
@@ -479,6 +516,14 @@ class DirectorDraft(DraftModel):
         return _const_to_enum(super().model_json_schema(*args, **kwargs))
 
 
+@lru_cache(maxsize=64)
+def director_output_schema(destination_ids: tuple[str, ...]) -> type[DirectorDraft]:
+    candidate = create_model('DestinationCandidate', __base__=CandidateDraft,
+                             objective=(destination_objective_schema(destination_ids), ...))
+    return create_model('DestinationDirectorDraft', __base__=DirectorDraft,
+                        candidates=(list[candidate], Field(min_length=CANDIDATE_COUNT, max_length=CANDIDATE_COUNT)))
+
+
 class RepairNote(BaseModel):
     """Concrete reasons the previous attempt was rejected, sent back once."""
     model_config = ConfigDict(extra='forbid')
@@ -508,10 +553,10 @@ Hard rules:
 5. Reference only entity, interaction, region and barrier IDs present in context, or a new entity declared in the same candidate. An interaction on an existing entity must copy an authored interaction exactly (same interaction_id, entity_id, type and parameters).
 6. A new bridge goes only at the reserved socket in context.sockets: use its entity_id and position, activate exactly its activates_region_ids in navigation_patch, and give scene_spec template "bridge". Use dimensions_m [span_m, thickness <= 1, deck_width_m]. At most one new entity per candidate, and it must match the candidate's single scene_spec; a candidate without a new entity has scene_spec null.
 7. The two candidates must use different mechanisms (different mechanic_tags sets). Two variants of one mechanism are not variation. Every tag must be backed by the plan (ring for sound_distraction, toggle for switch_door, pickup or an owns_item goal for item_retrieval, a bridge scene or an active bridge for bridge_crossing).
-8. Preconditions are equality checks (op "eq") on allowlisted facts with correctly typed values: booleans for boolean facts, IDs for seal.owner and player.region. Objectives use 1-10 predicates: at_cell, owns_item, interaction_activated. Use a new objective_id for a new beat.
+8. Preconditions are equality checks (op "eq") on allowlisted facts with correctly typed values: booleans for boolean facts, IDs for seal.owner and player.region. Objectives use 1-10 predicates: at_destination, owns_item, interaction_activated. Use a new objective_id for a new beat.
 9. Dialogue: at most 2 short lines (200 characters or fewer) per candidate, spoken by an existing entity. A line that depends on something not yet true lists it in requires; never promise a bridge or outcome as already done.
 10. intent_matches lists only supported intent tags the plan genuinely serves; the server verifies them independently.
-11. Only context.player.entity_id can move. A crossing objective is at_cell with that PLAYER entity_id and the socket arrival_cell, never the bridge entity_id. Static entities cannot walk. all_of is a simultaneous AND of final success conditions, not a sequence of actions: use the smallest sufficient objective, usually ONE predicate. Put current-world requirements in preconditions, not extra objective predicates. Do not add already-activated interaction predicates or conflicting player destinations.
+11. For a movement objective use {"type":"at_destination","destination_id":"<ID from context.reachable_destinations>"}. The engine supplies the player and cell. An entry with requires_bridge_socket is only usable in the candidate that adds that socket's bridge. Choose the far_landing destination for that crossing when offered. Other objective predicates are owns_item and interaction_activated. all_of describes simultaneous final conditions: usually ONE predicate is enough. Put current-world requirements in preconditions. Do not add already-activated interaction predicates or conflicting player destinations.
 12. Bridge preparation and activation are automatic server/browser operations. There is no build, activate or toggle bridge interaction, and no bridge barrier to update. A bridge plan has interactions [] and barrier_updates []; only the socket region IDs go in activate_region_ids. After activation the player walks across it.
 13. Copy authored interaction objects exactly from context.entities. Never invent an interaction or barrier ID. For existing-world reuse, entities is [] and scene_spec is null. The player is not a dialogue speaker: choose an ID from context.entities or omit dialogue with []. Keep descriptions and dialogue short.
 14. Before returning, check BOTH candidates against the committed facts and the rules above. A completed bell distraction cannot be proposed again under a new objective ID. Do not claim seal retrieval as a new beat after the seal is owned.
@@ -528,7 +573,7 @@ def build_user_input(ctx: DirectorContext, repair: RepairNote | None) -> str:
         parts += [f'REPAIR: attempt {repair.attempt} was rejected for these reasons:']
         parts += [f'- {reason}' for reason in repair.reasons]
         parts += ['Repair the invalid fields, preserve valid mechanics, and recheck both complete candidates. '
-                  'For a bridge use the PLAYER at the socket arrival_cell; no bridge interaction/barrier exists. '
+                  'For a bridge crossing use its verified landing destination; no bridge interaction/barrier exists. '
                   'Use only authored interaction IDs and existing entity speakers, or omit dialogue.']
         if repair.previous_draft is not None:
             previous = json.dumps(repair.previous_draft, separators=(',', ':'), ensure_ascii=False)
@@ -601,7 +646,7 @@ class OpenAIDirector:
         request = dict(
             model=self.model, instructions=SYSTEM_PROMPT,
             input=[{'role': 'user', 'content': build_user_input(ctx, repair)}],
-            text_format=DirectorDraft, store=False, max_output_tokens=self.max_output_tokens,
+            text_format=director_output_schema(tuple(ctx.reachable_destinations)), store=False, max_output_tokens=self.max_output_tokens,
         )
         try:
             response = await asyncio.wait_for(self._client.responses.parse(**request), timeout=self.timeout_s)
@@ -621,7 +666,19 @@ class OpenAIDirector:
             raise DirectorError('DIRECTOR_MALFORMED', 'Director output did not match the DirectorDraft schema.') from None
         except OpenAIError as error:
             raise DirectorError('DIRECTOR_UNAVAILABLE', f'Director provider error ({type(error).__name__}).') from None
-        return self._extract(response)
+        parsed = self._extract(response)
+        candidates = []
+        for candidate in parsed.candidates:
+            bridge_socket = next((s.socket_id for s in ctx.sockets
+                                  if candidate.scene_spec and candidate.scene_spec.template == 'bridge'
+                                  and any(e.template == 'bridge' and e.entity_id == s.entity_id for e in candidate.entities)
+                                  and set(s.activates_region_ids) == set(candidate.navigation_patch.activate_region_ids)), None)
+            try:
+                objective = bind_objective(candidate.objective, ctx, bridge_socket)
+            except ValueError as error:
+                raise DirectorError('DIRECTOR_MALFORMED', str(error)) from None
+            candidates.append(CandidateDraft(**candidate.model_dump(exclude={'objective'}), objective=objective))
+        return DirectorDraft(candidates=candidates)
 
     @staticmethod
     def _extract(response: Any) -> DirectorDraft:
