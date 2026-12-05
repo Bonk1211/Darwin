@@ -122,9 +122,9 @@ function interaction(state: LocalState, entityId: EntityId, action: Action, allo
   return approach ? { approach } : { code: 'UNREACHABLE', reason: 'There is no reachable approach to this target.' };
 }
 
-export function interactionStatus(state: LocalState, entityId: EntityId, action: Action):
+export function interactionStatus(state: LocalState, entityId: EntityId, action: Action, allowsApproach = true):
   { enabled: boolean; reason: string | null; approach: Vec3[] | null } {
-  const result = interaction(state, entityId, action, true);
+  const result = interaction(state, entityId, action, allowsApproach);
   return 'code' in result
     ? { enabled: false, reason: result.reason, approach: null }
     : { enabled: true, reason: null, approach: result.approach };
