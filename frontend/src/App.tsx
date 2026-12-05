@@ -26,27 +26,35 @@ export function App() {
     const original = new URLSearchParams(window.location.search).get('original');
     if (original) monitorUrl.searchParams.set('original', original);
   }
-  return <main className={isLocal || dataMode === 'live' ? "local-app" : undefined}>
+  return <main className={dataMode === 'mock' ? 'game-page' : 'game-page local-app'}>
     <header className="app-header">
       <div>{!isLocal && <span className="eyebrow">Server-authoritative world</span>}<h1>Darwin Engine<span className="accent">.</span></h1></div>
       <div className="header-actions"><span className={`pill ${isMock && !isLocal ? 'mock' : ''}`}>{isLocal ? 'LOCAL SCENARIO' : isMock ? 'MOCK' : connection}</span>
         {isLocal && <nav aria-label="Display mode">{viewModes.map((mode) => <button key={mode} aria-pressed={viewMode === mode}
           onClick={() => setViewMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}</nav>}
-        {monitorUrl && <a href={monitorUrl.href} target="_blank" rel="noopener">Open Evolution Monitor</a>}
       </div>
     </header>
-    {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line"><span>{snapshot?.session_id ?? 'Connecting to session…'}</span>
+    {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line">
+      {monitorUrl && snapshot
+        ? <a href={monitorUrl.href} target="_blank" rel="noopener" title="Open Evolution Monitor">{snapshot.session_id}</a>
+        : <span>{snapshot?.session_id ?? 'Connecting to session…'}</span>}
       <span>Revision {snapshot?.revision ?? '—'} · contract v{snapshot?.contract_version ?? '—'}</span></div>}
     {dataMode === 'live' && <ReplayNotice />}
     {error && <p role="alert" className="error">{error}</p>}
     {isLocal && viewMode === 'inspect' && <p className="notice">The local world continues while this tab is visible. Inspect releases movement keys and cancels pending object use.</p>}
     {isLocal ? <div className={`workspace mode-${viewMode}`}>
-      <div hidden={viewMode === 'inspect'}>{local ? <PlayableWorld runtime={local} /> : <p>Preparing the ruins…</p>}</div>
-      <div hidden={viewMode === 'play'}><EvolutionMonitor /></div>
-    </div> : dataMode === 'live' ? <LivePlayableWorld key={`world-${snapshot?.session_id ?? 'connecting'}`} /> : <WorldPreview />}
-    <GoalInput />
-    {dataMode === 'live' && <JudgeControls key={`judge-${snapshot?.session_id}`} />}
-    {!isLocal && <Narration />}
-    {!isLocal && <footer className="app-footer">One shared session · separate game and monitor</footer>}
+      <div className="game-viewport" hidden={viewMode === 'inspect'}>{local ? <PlayableWorld runtime={local} /> : <p>Preparing the ruins…</p>}</div>
+      <div className="game-sidebar" hidden={viewMode === 'play'}><EvolutionMonitor /></div>
+    </div> : <div className="workspace game-with-sidebar">
+      <div className="game-viewport">
+        {dataMode === 'live' ? <LivePlayableWorld key={`world-${snapshot?.session_id ?? 'connecting'}`} /> : <WorldPreview />}
+      </div>
+      <aside className="game-sidebar" aria-label="Session controls">
+        <GoalInput />
+        {dataMode === 'live' && <JudgeControls key={`judge-${snapshot?.session_id}`} />}
+        <Narration />
+        <footer className="app-footer">One shared session · separate game and monitor</footer>
+      </aside>
+    </div>}
   </main>;
 }

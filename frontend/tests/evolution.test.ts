@@ -107,3 +107,13 @@ test('generation failure survives replay and never borrows another generation or
   assert.equal(generationFailure(snapshot, generation, [error]), null);
   assert.match(generationFailure(snapshot, failed, [])!.message, /unavailable/);
 });
+
+test('route timeline keeps proposal alternatives at one event and orders recorded player outcomes', () => {
+  const timeline = comparePreparedRoute(fixture.snapshot, fixture.generations, [...fixture.events].reverse())!.timeline;
+  assert.deepEqual(timeline.map(e => e.event_id), [2, 3, 6, 9, 12, 14, 17, 18]);
+  const truncated = fixture.events.filter(e => e.event_id >= 9);
+  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, truncated)!.timeline[0].event_id, 9);
+  const next = fixture.events.find(e => e.type === 'generation.started')!;
+  const interrupted = comparePreparedRoute(fixture.snapshot, fixture.generations, [...fixture.events, {...next, event_id: 11}])!;
+  assert.deepEqual(interrupted.timeline.map(e => e.event_id), [2, 3, 6, 9]);
+});

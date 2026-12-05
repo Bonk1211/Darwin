@@ -27,7 +27,6 @@ export function SceneStatusPanel() {
       return <article className="candidate" key={id}>
         <h4>Scene {id} · {status ?? 'Loading persisted status'}</h4>
         {status === 'awaiting_client' && <p>Recipe prepared; awaiting browser readiness and backend activation. Not yet playable.</p>}
-        {status === 'active' && <p>Activated by the backend after the browser reported ready.</p>}
         {status === 'superseded' && <p>Obsolete recipe; it can never activate.</p>}
         {status === 'failed' && <p className="error">Preparation failed{record?.status === 'failed' ? `: ${record.error_code}` : '; loading the recorded reason'}. The scene was not activated.</p>}
         {error && <p role="alert" className="error">Scene details unavailable: {error}</p>}
