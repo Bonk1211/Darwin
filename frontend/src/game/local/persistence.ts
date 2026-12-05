@@ -53,17 +53,15 @@ function validIntent(value: unknown): boolean {
 
 function validReceipts(value: unknown, runId: string, lastSequence: number): boolean {
   if (!Array.isArray(value) || value.length > maxReceipts) return false;
-  const ids = new Set<string>();
   let sequence = 0;
   for (const entry of value) {
     if (!record(entry) || !record(entry.command) || !record(entry.receipt)) return false;
     const { command, receipt } = entry;
-    if (command.runId !== runId || !nonempty(command.id) || ids.has(command.id)
-      || !counter(command.sequence) || command.sequence <= sequence || !validIntent(command.intent)
-      || receipt.id !== command.id) return false;
+    if (command.runId !== runId || !counter(command.sequence) || command.sequence <= sequence
+      || command.id !== `${runId}:${command.sequence}` || receipt.id !== command.id
+      || !validIntent(command.intent)) return false;
     if (receipt.status === 'accepted' ? receipt.code !== undefined
       : receipt.status !== 'rejected' || typeof receipt.code !== 'string' || !commandRejections.has(receipt.code)) return false;
-    ids.add(command.id);
     sequence = command.sequence;
   }
   return sequence === lastSequence;
@@ -132,8 +130,9 @@ export function decodeLocalState(raw: string): LocalState | null {
     const farLanding = SCENARIO.regions.find(region => region.id === 'far_landing');
     if (farLanding && position[0] >= farLanding.x[0] && saved.bridge !== 'active') return null;
 
-    // Capped history may omit milestones. Those still present must agree with current facts.
-    let gateOpen: boolean | undefined;
+    // Only a complete history must contain every milestone that produced a durable fact.
+    const completeHistory = saved.events.length === saved.nextEventId;
+    let gateOpen = completeHistory ? false : undefined;
     const milestones = new Map([
       ['dragon.distracted', saved.dragon === 'distracted'],
       ['seal.collected', saved.sealOwned],
@@ -142,13 +141,17 @@ export function decodeLocalState(raw: string): LocalState | null {
       ['bridge.activated', saved.bridge === 'active'],
       ['objective.completed', saved.objective === 'complete'],
     ]);
+    const seen = new Set<string>();
     for (const { type } of saved.events) {
       if (type === 'gate.opened' || type === 'gate.closed') gateOpen = type === 'gate.opened';
-      if (milestones.get(type) === false) return null;
-      // Each milestone can occur at most once in a run.
-      if (milestones.has(type)) milestones.set(type, false);
+      if (milestones.has(type) && (!milestones.get(type) || seen.has(type))) return null;
+      seen.add(type);
     }
     if (gateOpen !== undefined && gateOpen !== saved.gateOpen) return null;
+    if (completeHistory) {
+      for (const [type, achieved] of milestones) if (achieved && !seen.has(type)) return null;
+      if (saved.dragon === 'alert' && !seen.has('dragon.alerted')) return null;
+    }
 
     let previous = position;
     if (!canTraverse(position, position, saved)) return null;

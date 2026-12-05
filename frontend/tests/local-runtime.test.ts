@@ -57,15 +57,19 @@ test('recovery releases held direction and retains a capped receipt history', ()
 });
 
 test('recovery_clears_motion and continues sequencing', () => {
-  const runtime = createLocalRuntime('saved', {
-    ...initialState('saved'), sealOwned: true, sideEntered: true, gateOpen: true, objective: 'explore',
-    player: { position: [9.5, 2, 12.5], inventory: ['seal_1'] },
-  });
+  const runtime = createLocalRuntime('saved');
+  assert.equal(runtime.send({ type: 'use', entityId: 'gate_1', action: 'toggle' }).status, 'accepted');
+  for (let frame = 0; frame < 27; frame++) runtime.elapse(100);
+  assert.equal(runtime.getState().gateOpen, true);
+  assert.equal(runtime.send({ type: 'use', entityId: 'seal_1', action: 'pickup' }).status, 'accepted');
+  for (let frame = 0; frame < 100; frame++) runtime.elapse(100);
+  assert.equal(runtime.getState().sealOwned, true);
   runtime.send({ type: 'use', entityId: 'bell_1', action: 'ring' });
   const moving = runtime.getState();
   assert.ok(moving.motion.pendingUse && moving.motion.path.length);
   const restored = decodeLocalState(encodeLocalState(moving))!;
-  assert.deepEqual(restored.player, { position: [9.5, 2, 12.5], inventory: ['seal_1'] });
+  assert.deepEqual(restored.player.position, moving.player.position);
+  assert.deepEqual(restored.player.inventory, ['seal_1']);
   assert.deepEqual(restored.motion, { direction: [0, 0], expiresAtTick: 0, path: [], pendingUse: null });
   const resumed = createLocalRuntime('saved', restored);
   assert.equal(resumed.send({ type: 'cancel' }).status, 'accepted');
@@ -112,4 +116,37 @@ test('history cannot contradict current gate, seal, or dragon facts', () => {
     const corrupt = { ...state, events: [{ id: 0, tick: 0, type, text: 'Claimed outcome' }], nextEventId: 1 };
     assert.equal(decodeLocalState(encodeLocalState(corrupt)), null, type);
   }
+});
+
+test('a forged receipt cannot reserve the next generated command ID', () => {
+  const runtime = createLocalRuntime('saved');
+  runtime.send({ type: 'cancel' });
+  const forged = structuredClone(runtime.getState());
+  forged.receipts[0].command.id = 'saved:2';
+  forged.receipts[0].receipt.id = 'saved:2';
+  assert.equal(decodeLocalState(encodeLocalState(forged)), null);
+});
+
+test('complete history must include the events that granted current facts', () => {
+  const state = initialState('saved');
+  const owned = { ...state, sealOwned: true, player: { ...state.player, inventory: ['seal_1'] } };
+  const forged: LocalState[] = [
+    { ...state, gateOpen: true },
+    { ...state, sideEntered: true },
+    { ...state, dragon: 'distracted' },
+    { ...owned, objective: 'explore' },
+    { ...owned, objective: 'explore', bridge: 'preparing', bridgeReadyTick: 60 },
+  ];
+  for (const candidate of forged) assert.equal(decodeLocalState(encodeLocalState(candidate)), null);
+});
+
+test('recovery retains facts whose milestone has aged out of the event history', () => {
+  const runtime = createLocalRuntime('saved');
+  runtime.send({ type: 'use', entityId: 'gate_1', action: 'toggle' });
+  for (let frame = 0; frame < 27; frame++) runtime.elapse(100);
+  assert.equal(runtime.getState().gateOpen, true);
+  for (let index = 0; index < 200; index++) runtime.send({ type: 'destination', point: [-1, 0, 0] });
+  const restored = decodeLocalState(encodeLocalState(runtime.getState()));
+  assert.equal(restored?.events[0].id, 1);
+  assert.equal(restored?.gateOpen, true);
 });
