@@ -17,6 +17,11 @@ interface Runtime {
   snapshot: WorldSnapshot | null;
   generation: GenerationRecord | null;
   events: EngineEvent[];
+  selectedGenerationId: string | null;
+  selectGeneration: (id: string | null) => void;
+  refreshSnapshot: () => Promise<void>;
+  historyUnavailable: boolean;
+  historicalGenerations: GenerationRecord[];
   health: HealthResponse | null;
   connection: Connection;
   error: string | null;
@@ -77,6 +82,48 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     updateViewMode(mode);
     try { sessionStorage.setItem(VIEW_MODE_KEY, mode); } catch { /* Preference is optional. */ }
   }
+
+  const [selectedGenerationId, setSelectedGenerationId] = useState<string | null>(null);
+  const [historyUnavailable, setHistoryUnavailable] = useState(false);
+  const [inspected, setInspected] = useState<GenerationRecord | null>(null);
+  const [inspectionError, setInspectionError] = useState<string | null>(null);
+  const [historicalGenerations, setHistoricalGenerations] = useState<GenerationRecord[]>(fixtureMode ? fixture.generations : []);
+  const retiredIds = snapshot?.generation_summaries.filter(item => item.status === 'superseded').map(item => item.generation_id).join(',') ?? '';
+  useEffect(() => {
+    if (fixtureMode) { setHistoricalGenerations(fixture.generations); return; }
+    setHistoricalGenerations([]);
+    if (!snapshot || !retiredIds) return;
+    const controller = new AbortController();
+    void Promise.allSettled(retiredIds.split(',').map(id => api.generation(snapshot.session_id, id, controller.signal))).then(results => {
+      if (controller.signal.aborted) return;
+      setHistoricalGenerations(results.flatMap(result => result.status === 'fulfilled' && result.value.branch_id === snapshot.branch_id ? [result.value] : []));
+    });
+    return () => controller.abort();
+  }, [snapshot?.session_id, snapshot?.branch_id, retiredIds, fixtureMode]);
+  const selectionKey = snapshot ? 'darwin.monitor.generation.' + snapshot.session_id : null;
+  useEffect(() => {
+    try { setSelectedGenerationId(selectionKey ? sessionStorage.getItem(selectionKey) : null); }
+    catch { setSelectedGenerationId(null); }
+  }, [selectionKey]);
+  function selectGeneration(id: string | null) {
+    setSelectedGenerationId(id);
+    try { if (selectionKey) { if (id) sessionStorage.setItem(selectionKey, id); else sessionStorage.removeItem(selectionKey); } } catch { /* Optional preference. */ }
+  }
+  async function refreshSnapshot() {
+    if (!snapshot || fixtureMode) return;
+    const next = await api.snapshot(snapshot.session_id);
+    setSnapshot(current => acceptSnapshot(current, next));
+  }
+  useEffect(() => {
+    setInspected(null); setInspectionError(null);
+    if (!snapshot || !selectedGenerationId) return;
+    if (fixtureMode) { setInspected(fixture.generations.find(record => record.generation_id === selectedGenerationId) ?? null); return; }
+    const controller = new AbortController();
+    void api.generation(snapshot.session_id, selectedGenerationId, controller.signal).then(record => {
+      if (!controller.signal.aborted && record.branch_id === snapshot.branch_id) setInspected(record);
+    }).catch(cause => { if (!controller.signal.aborted) setInspectionError(String(cause)); });
+    return () => controller.abort();
+  }, [snapshot?.session_id, snapshot?.branch_id, snapshot?.last_event_id, selectedGenerationId, fixtureMode]);
 
   useEffect(() => {
     if (dataMode !== 'local') return;
@@ -151,13 +198,14 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
 
   useEffect(() => {
     if (dataMode !== 'live') return;
+    setSnapshot(null); setGeneration(null); setEvents([]); setHealth(null); setError(null);
+    setConnection('connecting'); setHistoryUnavailable(false);
     const controller = new AbortController();
     const { signal } = controller;
     let stream: EventSource | undefined;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let cursor = 0;
     let historyThrough = 0;
-    let skipHistoryOnRecovery = false;
     let session = '';
     let refreshing = false;
     let refreshAgain = false;
@@ -179,7 +227,11 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
         do {
           refreshAgain = false;
           const next = await api.snapshot(session, signal);
-          if (!signal.aborted) setSnapshot((current) => acceptSnapshot(current, next));
+          if (!signal.aborted) {
+            setSnapshot((current) => acceptSnapshot(current, next));
+            const latest = next.generation_summaries.at(-1)?.generation_id ?? next.active_generation_id;
+            if (latest) void loadGeneration(latest);
+          }
         } while (refreshAgain && !signal.aborted);
       } catch (cause) { showError(cause); }
       finally { refreshing = false; }
@@ -190,20 +242,20 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       setEvents((current) => appendEvent(current, event));
       // The initial replay fills the monitor; the loaded snapshot already includes these events.
       if (event.event_id <= historyThrough) return;
-      if (event.generation_id) void loadGeneration(event.generation_id);
-      if (['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'job.updated', 'asset.ready', 'generation.superseded'].includes(event.type)) void refresh();
+      // Latest identity comes from the snapshot, not a late historical event.
+      if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'job.updated', 'asset.ready', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
       if (event.type === 'system.error' || event.type === 'command.rejected') setError(event.payload.message);
     }
     function openStream() {
       if (signal.aborted) return;
       let opened = false;
       stream = connectEvents(session, cursor, onEvent, (connected) => {
-        if (connected) opened = true;
+        if (connected) { opened = true; setHistoryUnavailable(false); }
         if (signal.aborted) return;
         setConnection(connected ? 'connected' : 'reconnecting');
         if (!connected) {
           // A server may no longer retain the requested history.
-          skipHistoryOnRecovery = !opened && cursor < historyThrough;
+          if (!opened && cursor < historyThrough) setHistoryUnavailable(true);
           stream?.close();
           reconnectTimer = setTimeout(recover, 2000);
         }
@@ -220,7 +272,6 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
           setEvents([]);
           setSnapshot(next);
         } else {
-          if (skipHistoryOnRecovery) cursor = next.last_event_id;
           setSnapshot((current) => acceptSnapshot(current, next));
         }
         const latestGeneration = next.generation_summaries.at(-1)?.generation_id ?? next.active_generation_id;
@@ -270,8 +321,12 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     }
   }
 
-  return <RuntimeContext.Provider value={{ dataMode, local, snapshot, generation, events, health, connection, error,
-    isMock: dataMode !== 'live' || health?.status === 'mock', viewMode, setViewMode, sendCommand }}>{children}</RuntimeContext.Provider>;
+  const expectedGenerationId = selectedGenerationId ?? snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
+  const candidateRecord = selectedGenerationId ? inspected : generation;
+  const visibleGeneration = candidateRecord?.generation_id === expectedGenerationId && candidateRecord?.branch_id === snapshot?.branch_id ? candidateRecord : null;
+  return <RuntimeContext.Provider value={{ dataMode, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, events, health, connection, error: inspectionError ?? error,
+    selectedGenerationId, selectGeneration, refreshSnapshot, historyUnavailable, historicalGenerations,
+    isMock: dataMode !== 'live' || health?.status === 'mock', sendCommand }}>{children}</RuntimeContext.Provider>;
 }
 
 export function useRuntime(): Runtime {

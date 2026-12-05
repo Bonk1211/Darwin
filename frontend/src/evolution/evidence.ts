@@ -25,7 +25,7 @@ export function collectEvolutionEvidence(
     .filter((event) => event.type === 'command.committed')
     .filter((event) => !describedEvents.has(event.event_id));
   const consequences = branchEvents
-    .filter((event) => event.type === 'world.changed' || event.type === 'objective.completed')
+    .filter((event) => event.type === 'world.changed' || event.type === 'objective.completed' || event.type === 'outcome.committed')
     .filter((event) => !generation || sourceIds.has(event.event_id) || sourceCommands.has(event.command_id));
 
   return {

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { LocalRuntime } from './shared/localRuntime';
 import { EvolutionMonitor } from './evolution/EvolutionMonitor';
+import { Narration } from './evolution/Narration';
 import { GoalInput } from './evolution/GoalInput';
 import { PlayableWorld } from './game/PlayableWorld';
 import { WorldPreview } from './game/WorldPreview';
@@ -36,6 +37,7 @@ export function App() {
       <div hidden={viewMode === 'play'}><EvolutionMonitor /></div>
     </div> : <WorldPreview />}
     <GoalInput />
+    {!isLocal && <Narration />}
     {!isLocal && <footer className="app-footer">One shared session · separate game and monitor</footer>}
   </main>;
 }
