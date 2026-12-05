@@ -2,15 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import type { FixtureBundle } from '../../contracts/types';
-import { acceptSnapshot, appendEvent, parseViewMode } from '../src/shared/state.ts';
+import { acceptSnapshot, appendEvent } from '../src/shared/state.ts';
 import { parseEngineEvent } from '../src/shared/api.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8')) as FixtureBundle;
-
-test('view mode validates saved preferences and defaults to demo', () => {
-  for (const value of [null, '', 'invalid', 'DEMO']) assert.equal(parseViewMode(value), 'demo');
-  for (const value of ['play', 'inspect', 'demo']) assert.equal(parseViewMode(value), value);
-});
 
 test('snapshot recovery rejects older revisions and progress cursors', () => {
   const current = fixture.snapshot;

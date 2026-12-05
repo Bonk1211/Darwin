@@ -2,11 +2,10 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import fixtureData from '../../../contracts/fixtures/demo.json';
 import type { Command, CommandReceipt, EngineEvent, FixtureBundle, GenerationRecord, HealthResponse, WorldSnapshot } from '../../../contracts/types';
 import { api, ApiError, connectEvents } from './api';
-import { acceptSnapshot, appendEvent, parseViewMode, VIEW_MODE_KEY, type ViewMode } from './state';
+import { acceptSnapshot, appendEvent } from './state';
 
 // JSON tuples are checked by the backend contract tests.
 const fixture = fixtureData as unknown as FixtureBundle;
-const fixtureMode = import.meta.env.VITE_DATA_MODE !== 'live';
 type Connection = 'mock' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
 
 interface Runtime {
@@ -17,17 +16,10 @@ interface Runtime {
   connection: Connection;
   error: string | null;
   isMock: boolean;
-  viewMode: ViewMode;
-  setViewMode: (mode: ViewMode) => void;
   sendCommand: (command: Command) => Promise<CommandReceipt>;
 }
 
 const RuntimeContext = createContext<Runtime | null>(null);
-
-function readPreference(): ViewMode {
-  try { return parseViewMode(sessionStorage.getItem(VIEW_MODE_KEY)); }
-  catch { return 'demo'; }
-}
 
 function sessionCommandId(): string {
   const key = 'darwin.sessionCommand';
@@ -40,14 +32,18 @@ function sessionCommandId(): string {
   } catch { return crypto.randomUUID(); }
 }
 
-export function RuntimeProvider({ children }: { children: ReactNode }) {
+export function RuntimeProvider({ children, sessionId, preview = false }: {
+  children: ReactNode;
+  sessionId?: string;
+  preview?: boolean;
+}) {
+  const fixtureMode = preview || (!sessionId && import.meta.env.VITE_DATA_MODE !== 'live');
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(fixtureMode ? fixture.snapshot : null);
   const [generation, setGeneration] = useState<GenerationRecord | null>(fixtureMode ? fixture.generation : null);
   const [events, setEvents] = useState<EngineEvent[]>(fixtureMode ? fixture.events : []);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [connection, setConnection] = useState<Connection>(fixtureMode ? 'mock' : 'connecting');
   const [error, setError] = useState<string | null>(null);
-  const [viewMode, updateViewMode] = useState<ViewMode>(readPreference);
 
   useEffect(() => {
     if (fixtureMode) return;
@@ -56,6 +52,8 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     let stream: EventSource | undefined;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let cursor = 0;
+    let historyThrough = 0;
+    let skipHistoryOnRecovery = false;
     let session = '';
     let refreshing = false;
     let refreshAgain = false;
@@ -86,16 +84,22 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
       if (event.event_id <= cursor) return;
       cursor = event.event_id;
       setEvents((current) => appendEvent(current, event));
+      // The initial replay fills the monitor; the loaded snapshot already includes these events.
+      if (event.event_id <= historyThrough) return;
       if (event.generation_id) void loadGeneration(event.generation_id);
       if (['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'job.updated', 'asset.ready', 'generation.superseded'].includes(event.type)) void refresh();
       if (event.type === 'system.error' || event.type === 'command.rejected') setError(event.payload.message);
     }
     function openStream() {
       if (signal.aborted) return;
+      let opened = false;
       stream = connectEvents(session, cursor, onEvent, (connected) => {
+        if (connected) opened = true;
         if (signal.aborted) return;
         setConnection(connected ? 'connected' : 'reconnecting');
         if (!connected) {
+          // A server may no longer retain the requested history.
+          skipHistoryOnRecovery = !opened && cursor < historyThrough;
           stream?.close();
           reconnectTimer = setTimeout(recover, 2000);
         }
@@ -107,10 +111,14 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
         if (signal.aborted) return;
         // A reset backend may have a shorter event history; ordinary reconnects replay from our cursor.
         if (next.last_event_id < cursor) {
-          cursor = next.last_event_id;
+          cursor = 0;
+          historyThrough = next.last_event_id;
           setEvents([]);
           setSnapshot(next);
-        } else setSnapshot((current) => acceptSnapshot(current, next));
+        } else {
+          if (skipHistoryOnRecovery) cursor = next.last_event_id;
+          setSnapshot((current) => acceptSnapshot(current, next));
+        }
         const latestGeneration = next.generation_summaries.at(-1)?.generation_id ?? next.active_generation_id;
         if (latestGeneration) void loadGeneration(latestGeneration);
         setError(null);
@@ -124,10 +132,13 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
       try {
         const currentHealth = await api.health(signal);
         if (!signal.aborted) setHealth(currentHealth);
-        const initial = await api.createSession({ command_id: sessionCommandId(), seed: 'dragon_demo' }, signal);
+        const initial = sessionId
+          ? await api.snapshot(sessionId, signal)
+          : await api.createSession({ command_id: sessionCommandId(), seed: 'dragon_demo' }, signal);
         if (signal.aborted) return;
         session = initial.session_id;
-        cursor = initial.last_event_id;
+        historyThrough = initial.last_event_id;
+        if (!sessionId) cursor = historyThrough;
         setSnapshot(initial);
         const latestGeneration = initial.generation_summaries.at(-1)?.generation_id ?? initial.active_generation_id;
         if (latestGeneration) void loadGeneration(latestGeneration);
@@ -139,12 +150,8 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     }
     void start();
     return () => { controller.abort(); stream?.close(); clearTimeout(reconnectTimer); };
-  }, []);
+  }, [fixtureMode, sessionId]);
 
-  function setViewMode(mode: ViewMode) {
-    updateViewMode(mode);
-    try { sessionStorage.setItem(VIEW_MODE_KEY, mode); } catch { /* Storage may be disabled. */ }
-  }
   async function sendCommand(command: Command): Promise<CommandReceipt> {
     if (fixtureMode) throw new ApiError(503, 'MOCK_READ_ONLY', 'Fixture preview is read-only. Connect the backend to send commands.');
     if (!snapshot) throw new ApiError(503, 'NO_SESSION', 'Wait for the session to connect.');
@@ -159,7 +166,7 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
   }
 
   return <RuntimeContext.Provider value={{ snapshot, generation, events, health, connection, error,
-    isMock: fixtureMode || health?.status === 'mock', viewMode, setViewMode, sendCommand }}>{children}</RuntimeContext.Provider>;
+    isMock: fixtureMode || health?.status === 'mock', sendCommand }}>{children}</RuntimeContext.Provider>;
 }
 
 export function useRuntime(): Runtime {

@@ -1,13 +1,5 @@
 import type { EngineEvent, WorldSnapshot } from '../../../contracts/types';
 
-export type ViewMode = 'play' | 'inspect' | 'demo';
-export const VIEW_MODE_KEY = 'darwin.viewMode';
-export const viewModes: ViewMode[] = ['play', 'inspect', 'demo'];
-
-export function parseViewMode(value: string | null): ViewMode {
-  return viewModes.includes(value as ViewMode) ? value as ViewMode : 'demo';
-}
-
 export function acceptSnapshot(current: WorldSnapshot | null, incoming: WorldSnapshot): WorldSnapshot {
   if (current && (incoming.session_id !== current.session_id || incoming.revision < current.revision ||
       (incoming.revision === current.revision && incoming.last_event_id < current.last_event_id))) {
