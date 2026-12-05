@@ -121,7 +121,7 @@ export interface WorldSnapshot {
   active_objective: Objective | null; jobs: JobRecord[]; generation_summaries: GenerationSummary[];
   navigation: Navigation; movement: Movement | null;
 }
-export interface HealthResponse { status: 'ok' | 'degraded' | 'mock'; contract_version: 2; builder_status: WorkerState | 'not_configured'; demo_tools_enabled: boolean }
+export interface HealthResponse { status: 'ok' | 'degraded' | 'mock'; contract_version: 2; builder_status: WorkerState | 'not_configured'; demo_tools_enabled: boolean; director_status: 'configured' | 'not_configured' }
 export interface CreateSessionRequest { command_id: Id; seed: 'dragon_demo' }
 /** Movement-related commands are ordered by a strictly increasing per-session input_seq. */
 type InputCommandBase = { command_id: Id; input_seq: number };

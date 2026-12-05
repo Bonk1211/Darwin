@@ -675,6 +675,7 @@ class HealthResponse(Contract):
     contract_version: Literal[2]
     builder_status: WorkerState | Literal['not_configured']
     demo_tools_enabled: StrictBool
+    director_status: Literal['configured', 'not_configured']  # static configuration only; not proof of reachability
 
 
 class CreateSessionRequest(Contract):

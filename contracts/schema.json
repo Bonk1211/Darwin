@@ -3221,13 +3221,22 @@
         "demo_tools_enabled": {
           "title": "Demo Tools Enabled",
           "type": "boolean"
+        },
+        "director_status": {
+          "enum": [
+            "configured",
+            "not_configured"
+          ],
+          "title": "Director Status",
+          "type": "string"
         }
       },
       "required": [
         "status",
         "contract_version",
         "builder_status",
-        "demo_tools_enabled"
+        "demo_tools_enabled",
+        "director_status"
       ],
       "title": "HealthResponse",
       "type": "object"

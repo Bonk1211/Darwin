@@ -95,7 +95,7 @@ Reserved bridge socket `bridge_1`: entry [13,2,12.5], exit [16,2,12.5], 3 m span
 - `GenerationSummary` is `{generation_id,parent_generation_id,status,selected_candidate_id}`. A normal generation has exactly two candidates; planning and terminal records may contain fewer. Candidate IDs and source branch/revision must agree.
 - Asset kinds are `bridge` and `bell`; details are `none` and bridge-only `railings`. Manifest `bounds_m`/`anchors` are local; `transform` positions the asset; `collision` is world space.
 - Build progress is `{stage:"modeling"|"exporting"|"checking",message}`. The internal `BuildResult.local_path` never belongs in public responses. Its [internal fixture](fixtures/build-result.internal.json) must not be imported into the frontend.
-- `HealthResponse.status="mock"` and `builder_status="not_configured"` identify the development scaffold. Display mode is frontend-only and absent from wire contracts.
+- `HealthResponse` = `{status, contract_version, builder_status, demo_tools_enabled, director_status}`. The live backend reports `status="ok"`; `"mock"` is reserved for fixture transport. `builder_status="not_configured"` until a builder is wired. `director_status` (`configured|not_configured`, added in v2 Phase 3) is static configuration only, not proof the model is reachable. Display mode is frontend-only and absent from wire contracts.
 
 ## Fixture meaning
 

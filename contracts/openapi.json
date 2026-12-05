@@ -1577,6 +1577,14 @@
             "title": "Demo Tools Enabled",
             "type": "boolean"
           },
+          "director_status": {
+            "enum": [
+              "configured",
+              "not_configured"
+            ],
+            "title": "Director Status",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "ok",
@@ -1591,7 +1599,8 @@
           "status",
           "contract_version",
           "builder_status",
-          "demo_tools_enabled"
+          "demo_tools_enabled",
+          "director_status"
         ],
         "title": "HealthResponse",
         "type": "object"
@@ -3338,9 +3347,9 @@
     }
   },
   "info": {
-    "description": "Read-only fixture transport. Gameplay, persistence, AI and asset publication are not implemented.",
-    "title": "Darwin Engine \u2014 MOCK scaffold",
-    "version": "1.0.0"
+    "description": "Authoritative Darwin Engine backend (contract v2 draft): durable sessions, deterministic commands and SSE.",
+    "title": "Darwin Engine API",
+    "version": "2.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3775,7 +3784,7 @@
             "content": {
               "text/event-stream": {}
             },
-            "description": "MOCK event replay followed by heartbeat comments."
+            "description": "Persisted events strictly after the cursor, then live events; heartbeat comments keep the stream open."
           },
           "403": {
             "content": {
