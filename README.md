@@ -1,6 +1,19 @@
 # Darwin Engine
 
-An adaptive Three.js adventure with authoritative FastAPI gameplay, Supabase Postgres persistence, and an OpenRouter Director calling an OpenAI model. The Director proposes bounded encounter data; trusted browser templates render bridge/bell scenes. There is no Blender worker, GLB export, or Supabase Storage requirement.
+Darwin Engine is an adaptive 3D adventure where player actions and written goals shape what happens next. Explore floating ruins, distract a dragon, collect the royal seal and discover new routes as AI agents propose encounters, build playable scene recipes and write NPC guidance.
+
+The project has two connected views:
+
+- **Playable game:** a Three.js world with movement, interactions, generated bridge and bell scenes, and optional NPC speech and music.
+- **Evolution Monitor:** a companion dashboard showing generation history, alternative proposals, selection reasons, agent contributions and recorded outcomes for the same session.
+
+FastAPI validates gameplay and scene changes before committing them to Supabase Postgres. Models run through OpenRouter; their bounded outputs become playable geometry through trusted browser templates. The optional five-agent team coordinates model routing, direction, world building, narrative and music. Scripted rehearsal and a separate offline simulator support demos without model access.
+
+## Project screenshot
+
+![Darwin Engine gameplay showing floating ruins, a generated bridge, the player character and NPC guidance](docs/images/darwin-gameplay.png)
+
+*Captured live-session demo: the player has collected the royal seal and crossed the generated bridge to the far landing.*
 
 ## Setup
 
