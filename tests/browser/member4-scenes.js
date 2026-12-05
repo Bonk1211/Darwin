@@ -53,6 +53,7 @@ async (page) => {
     async function open() {
       const start = requests.length;
       await p.goto('http://127.0.0.1:5174/?session=session_mock');
+      await p.getByRole('button', { name: 'Build tools', exact: true }).click();
       await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
       return start;
     }
