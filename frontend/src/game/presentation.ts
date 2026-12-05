@@ -13,8 +13,8 @@ export function avatarPose(previous: Vec3, current: Vec3, heading: number, phase
   return { heading: Math.atan2(dx, dz), phase: nextPhase, stride: reducedMotion ? 0 : Math.sin(nextPhase) * .35 };
 }
 
-export function dragonLookTarget(mood: LocalState['dragon']): Vec3 | null {
-  if (mood === 'distracted') return [...SCENARIO.entities.find(entity => entity.id === 'bell_1')!.position];
+export function dragonLookTarget(mood: LocalState['dragon'], bellPosition?: Vec3): Vec3 | null {
+  if (mood === 'distracted') return bellPosition ?? [...SCENARIO.entities.find(entity => entity.id === 'bell_1')!.position];
   if (mood === 'alert') return [6.5, 2, 10];
   return null;
 }

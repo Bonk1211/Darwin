@@ -3284,6 +3284,16 @@
         "additionalProperties": false,
         "description": "`revision` counts committed world changes; motion does not bump it. `movement_seq` counts\nchanges to the movement plan. `last_input_seq` is the highest accepted input sequence, so a\nreloaded client can continue above it. `simulated_at` is the server time the state was integrated to.",
         "properties": {
+          "activated_interaction_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "title": "Activated Interaction Ids",
+            "type": "array"
+          },
           "active_generation_id": {
             "anyOf": [
               {

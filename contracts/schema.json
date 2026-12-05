@@ -6025,6 +6025,16 @@
             }
           ]
         },
+        "activated_interaction_ids": {
+          "items": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "title": "Activated Interaction Ids",
+          "type": "array"
+        },
         "scene_summaries": {
           "items": {
             "$ref": "#/$defs/SceneSummary"

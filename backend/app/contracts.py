@@ -603,6 +603,7 @@ class WorldSnapshot(Contract):
     facts: Facts
     evidence: list[Evidence]
     active_objective: Objective | None
+    activated_interaction_ids: list[Id] = Field(default_factory=list)
     scene_summaries: Annotated[list[SceneSummary], Field(max_length=MAX_SNAPSHOT_SCENES)]
     generation_summaries: list[GenerationSummary]
     navigation: Navigation

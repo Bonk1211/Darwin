@@ -116,6 +116,7 @@ export interface WorldSnapshot {
   contract_version: 3; session_id: Id; branch_id: Id; scenario_id: Id; revision: number; movement_seq: number;
   last_input_seq: number; last_event_id: number; simulated_at: string;
   active_generation_id: Id | null; player: Player; entities: Entity[]; facts: Facts; evidence: Evidence[];
+  activated_interaction_ids?: Id[];
   active_objective: Objective | null; scene_summaries: SceneSummary[]; generation_summaries: GenerationSummary[];
   navigation: Navigation; movement: Movement | null;
 }

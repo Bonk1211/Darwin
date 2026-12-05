@@ -10,6 +10,7 @@ import { ScenarioScene, type ScenePresentation } from './ScenarioScene';
 import { GeneratedScene } from './GeneratedScene';
 import { ScenePreparationError, validateSceneRecipe } from './sceneRecipes';
 import { GraphicsBoundary, WatchGraphics, type GraphicsStatus } from './PlayableWorld';
+import { actionLabel, guardedStairsApproach, playerGuidance, type GuidanceTarget } from './playerGuidance';
 
 const camera = { manual: true, zoom: 12, near: .1, far: 100 };
 type Report = (sceneId: string, status: 'ready' | 'failed', errorCode: SceneErrorCode | null) => void;
@@ -62,8 +63,28 @@ function SceneLoader({ snapshot, summary, report, onUse }: {
   </>;
 }
 
-function LiveScene({ snapshot, report, onUse, onGroundClick }: {
-  snapshot: WorldSnapshot; report: Report; onUse: (entityId: string) => void; onGroundClick: (point: Vec3) => void;
+function ObjectiveWaypoint({ target, player, onActivate }: { target: GuidanceTarget; player: Vec3; onActivate: () => void }) {
+  const dx = target.position[0] - player[0], dz = target.position[2] - player[2];
+  return <group name="objective-waypoint">
+    <group position={target.position}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .055, 0]}>
+        <ringGeometry args={[.72, .84, 32]} /><meshBasicMaterial color="#ffd574" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, target.interaction ? 2.45 : .8, 0]} scale={[1, 1.55, 1]}
+        onClick={event => { event.stopPropagation(); onActivate(); }}>
+        <octahedronGeometry args={[.22]} /><meshBasicMaterial color="#ffe39c" toneMapped={false} />
+      </mesh>
+    </group>
+    {Math.hypot(dx, dz) > 3 && <group position={player} rotation={[0, Math.atan2(dx, dz), 0]}>
+      <mesh position={[0, .34, 1.05]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[.17, .45, 4]} /><meshBasicMaterial color="#ffe39c" toneMapped={false} />
+      </mesh>
+    </group>}
+  </group>;
+}
+
+function LiveScene({ snapshot, target, report, onUse, onGroundClick }: {
+  snapshot: WorldSnapshot; target?: GuidanceTarget; report: Report; onUse: (entityId: string) => void; onGroundClick: (point: Vec3) => void;
 }) {
   const [position, setPosition] = useState(snapshot.player.position);
   const positionRef = useRef(position);
@@ -85,6 +106,8 @@ function LiveScene({ snapshot, report, onUse, onGroundClick }: {
     sealOwned: snapshot.player.inventory.includes('seal_1'), bridge: snapshot.facts['bridge.active'] ? 'active' : 'absent',
   };
   return <ScenarioScene state={state} snapshot={snapshot} onUse={() => {}} onLiveUse={onUse} onGroundClick={onGroundClick}>
+    {target && <ObjectiveWaypoint target={target} player={position}
+      onActivate={() => target.interaction ? onUse(target.id) : onGroundClick(target.position)} />}
     {snapshot.scene_summaries.filter(scene => scene.status === 'active' || scene.status === 'awaiting_client').map(summary =>
       <SceneLoader key={summary.scene_id} snapshot={snapshot} summary={summary} report={report} onUse={onUse} />)}
   </ScenarioScene>;
@@ -106,10 +129,14 @@ export function LivePlayableWorld() {
   const pendingInputs = useRef(0);
   const mounted = useRef(true);
   const callbacks = useRef(new Map<string, { status: 'ready' | 'failed'; code: SceneErrorCode | null; timer?: ReturnType<typeof setTimeout>; done?: boolean }>());
-  const [notice, setNotice] = useState('Explore the courtyard and upper ruins.');
+  const [notice, setNotice] = useState('');
   const [graphics, setGraphics] = useState<GraphicsStatus>('loading');
   const [viewKey, setViewKey] = useState(0);
   const canPlay = graphics === 'ready' && connection === 'connected';
+  const alreadyAlerted = runtime.events.some(e => e.type === 'milestone.recorded' && e.payload.kind === 'dragon_alerted');
+  const guidance = snapshot && playerGuidance(snapshot, alreadyAlerted);
+  const target = guidance?.target;
+  const stairDestination = snapshot && guardedStairsApproach(snapshot, alreadyAlerted);
 
   const clearKeys = useCallback(() => { held.current.clear(); clearInterval(heartbeat.current); heartbeat.current = undefined; }, []);
   const send = useCallback((intent: InputIntent) => {
@@ -119,7 +146,7 @@ export function LivePlayableWorld() {
       if (!receipt) return;
       if (receipt.status === 'rejected') setNotice(receipt.rejection?.code === 'STALE_INPUT'
         ? 'A newer input was already applied. Try your action again.' : receipt.rejection?.message ?? 'The server rejected this action.');
-      else if (intent.type === 'interact') setNotice('Approaching and using the selected object.');
+      else setNotice('');
     }).catch(error => setNotice(error instanceof Error ? error.message : 'Command could not be confirmed.'))
       .finally(() => { pendingInputs.current--; });
   }, []);
@@ -180,11 +207,17 @@ export function LivePlayableWorld() {
   }
   const onUse = useCallback((entityId: string) => {
     const entity = latest.current.snapshot?.entities.find(entity => entity.entity_id === entityId && entity.status !== 'pending' && entity.status !== 'carried');
-    const interaction = entity?.interactions.find(item => item.type !== 'inspect') ?? entity?.interactions[0];
+    const interaction = (target?.id === entityId ? target.interaction : undefined)
+      ?? entity?.interactions.find(item => item.type !== 'inspect') ?? entity?.interactions[0];
     if (!interaction) return;
     clearKeys(); surface.current?.focus({ preventScroll: true });
     send({ type: 'interact', payload: { entity_id: entityId, interaction_id: interaction.interaction_id, approach: true } });
-  }, [clearKeys, send]);
+  }, [clearKeys, send, target]);
+  function walkTo(destination: Vec3) {
+    if (!canPlay) return;
+    clearKeys(); surface.current?.focus({ preventScroll: true });
+    send({ type: 'move_to', payload: { destination } });
+  }
   function keyDown(event: KeyboardEvent) {
     if (event.code === 'Escape') { event.preventDefault(); if (!event.repeat) suspend(); return; }
     if (!canPlay) return;
@@ -220,10 +253,7 @@ export function LivePlayableWorld() {
           <Canvas orthographic shadows camera={camera} dpr={[1, 1.5]} onCreated={() => setGraphicsStatus('ready')}
             fallback={<GraphicsUnavailable fail={graphicsFailed} />}>
             <WatchGraphics onStatus={setGraphicsStatus} />
-            <LiveScene snapshot={snapshot} report={report} onUse={entityId => { if (canPlay) onUse(entityId); }} onGroundClick={destination => {
-              if (!canPlay) return;
-              clearKeys(); send({ type: 'move_to', payload: { destination } });
-            }} />
+            <LiveScene snapshot={snapshot} target={target} report={report} onUse={entityId => { if (canPlay) onUse(entityId); }} onGroundClick={walkTo} />
           </Canvas>
         </GraphicsBoundary>
       </div>
@@ -231,15 +261,20 @@ export function LivePlayableWorld() {
         <button onClick={() => { setGraphicsStatus('loading'); setViewKey(key => key + 1); }}>Reload view</button></div>}
     </div>
     <div className="ruin-objective"><h2 id="live-world-title">{snapshot.active_objective?.description ?? 'Explore the ruins'}</h2>
+      <p className="ruin-guidance" role="status" data-guidance-target={target?.id}>{guidance?.text}</p>
       <span>Royal seal <strong>{snapshot.player.inventory.includes('seal_1') ? '1' : '0'} / 1</strong></span></div>
-    <div className="world-footer ruin-hud"><div className="ruin-feedback"><p role="status">{notice}</p>
+    <div className="world-footer ruin-hud"><div className="ruin-feedback"><p role="status">{notice ||
+      (snapshot.movement?.mode === 'route' && snapshot.movement.pending_interaction ? 'Walking to the selected object…' : '')}</p>
       <div className="local-actions" role="group" aria-label="Live world actions">
         {snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried' && entity.interactions.length > 0).map(entity => {
-          const interaction = entity.interactions.find(item => item.type !== 'inspect') ?? entity.interactions[0];
-          return <button key={entity.entity_id} disabled={!canPlay} onClick={() => onUse(entity.entity_id)}>
-            {interaction.type === 'toggle' ? snapshot.facts['gate.open'] ? 'Close' : 'Open' : interaction.type} {entity.template}
+          const guided = entity.entity_id === target?.id && !!target.interaction;
+          const interaction = (guided ? target.interaction : undefined) ?? entity.interactions.find(item => item.type !== 'inspect') ?? entity.interactions[0];
+          return <button key={entity.entity_id} disabled={!canPlay} data-entity-id={entity.entity_id} data-guided={guided || undefined} onClick={() => onUse(entity.entity_id)}>
+            {actionLabel(entity, interaction, snapshot)}
           </button>;
         })}
+        {target && !target.interaction && <button data-guided="true" disabled={!canPlay} onClick={() => walkTo(target.position)}>Walk to marker</button>}
+        {stairDestination && <button disabled={!canPlay} onClick={() => walkTo(stairDestination)}>Approach guarded stairs</button>}
         <button disabled={!snapshot.movement} onClick={suspend}>Cancel walk</button>
       </div></div>
       <div className="ruin-help"><p id="live-controls">WASD / arrows · Click to walk · E to use · Esc to cancel</p><span>Live server · {snapshot.player.region_id}</span></div>
