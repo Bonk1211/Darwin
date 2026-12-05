@@ -548,3 +548,20 @@ def test_scene_spec_out_of_range_dimensions_become_repair_reasons():
     out = run(propose_candidates(provider, ctx, source_revision=5, branch_id='branch_1', id_factory=ids()))
     assert out.accepted and out.attempts == 2
     assert any('scene_spec.dimensions_m' in r for r in provider.calls[1][1].reasons)
+
+
+def test_director_switch_defaults_to_openai_and_rehearsal_is_explicit():
+    assert isinstance(d.director_from_env({}), OpenAIDirector)
+    assert isinstance(d.director_from_env({'DARWIN_DIRECTOR': 'openai', **env()}), OpenAIDirector)
+    rehearsal = d.director_from_env({'DARWIN_DIRECTOR': ' Rehearsal ', **env()})
+    assert isinstance(rehearsal, d.FakeDirector) and rehearsal.status() == 'fake'
+    with pytest.raises(ValueError):
+        d.director_from_env({'DARWIN_DIRECTOR': 'gpt'})
+
+
+def test_rehearsal_director_is_labelled_mock_in_health(settings, clock):
+    rehearsal = d.director_from_env({'DARWIN_DIRECTOR': 'rehearsal'})
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    with TestClient(create_app(clock=clock, settings=settings, autorun=False, director=rehearsal)) as client:
+        assert client.get('/api/v1/health').json()['status'] == 'mock'  # never presented as a live model

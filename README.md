@@ -20,6 +20,8 @@ Install Node.js 22.18+, Python 3.11+ and `uv`, then run `make setup`.
 
 The model is configurable but must use an `openai/` identifier available to your OpenRouter account. The SDK is explicitly pinned to `https://openrouter.ai/api/v1`; it does not silently route to a direct OpenAI endpoint. Requests use the [OpenRouter Responses API](https://openrouter.ai/docs/api/api-reference/responses/create-responses) with strict structured output with one repair maximum and a 30-second total proposal deadline. Missing model credentials leave gameplay available and generation honestly unconfigured. Missing database credentials prevent live backend startup.
 
+To rehearse without model credentials, set `DARWIN_DIRECTOR=rehearsal`. It uses the scripted Director, makes no model calls, and health reports `status: "mock"` so the UI labels it as scripted. The default is `openai`; any other value fails startup.
+
 Start each service in its own terminal:
 
 | Service | Command | URL |

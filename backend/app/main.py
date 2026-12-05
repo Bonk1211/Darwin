@@ -38,7 +38,7 @@ from app.contracts import (
     SetGoalCommand,
     WorldSnapshot,
 )
-from app.director import DirectorProvider, OpenAIDirector
+from app.director import DirectorProvider, director_from_env
 from app.engine import Engine, EngineError
 from app.scenario import initial_state
 from app.state import WorldState, to_snapshot
@@ -454,7 +454,7 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     settings = settings or Settings.from_env()
     clock = clock or SystemClock()
     owns_director = director is None
-    director = director or OpenAIDirector.from_env()
+    director = director or director_from_env()
     runtime = EngineRuntime(settings=settings, clock=clock, id_factory=id_factory)
     engine = Engine(runtime, director=director, settings=settings, autorun=autorun)
     runtime.commit_listeners.append(engine.on_commit)
