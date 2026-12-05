@@ -1,6 +1,6 @@
 # DARWIN ENGINE — Hackathon MVP PRD
 
-Version 3.2 · Updated 4 December 2026 · Proposed, not implemented
+Version 3.3 · Updated 5 December 2026 · Player-discovered paths; runtime behaviour remains proposed
 
 Event: 5 December 2026, 10:00–16:30 build window. Team: four people. Demo device: MacBook Pro M4; memory configuration unconfirmed.
 
@@ -8,18 +8,18 @@ Event: 5 December 2026, 10:00–16:30 build window. Team: four people. Demo devi
 
 **Darwin Engine** is the system identity. The player-facing game name remains undecided; “Elsewhere” is an optional suggestion, not an approved name. Keep this existing document path so shared links still work.
 
-**One-line demo: The judge skips the dragon and states a goal; Darwin Engine generates two possible continuations, selects a feasible one using that goal and inherited world facts, then builds it into a playable encounter while judges inspect the evolution.**
+**One-line demo: The player discovers a valid path outside Darwin’s current proposals; Darwin records what actually happened, retires obsolete plans and generates the next playable storyline from the resulting world state.**
 
-Pitch: **“Your decisions become the starting conditions for what comes next.”**
+Pitch: **“The story follows the path you discover—even when it wasn’t the path the game expected.”**
 
 Primary achievement: player decisions cause meaningful changes to subsequent encounters. Equally important: the evolution is inspectable, from evidence to alternatives to selected playable result. Live Blender geometry supports this proof.
 
 ### What “evolution” means here
 
 ```text
-OBSERVE                 Record actions and explicit intent
+OBSERVE                 Commit actual actions, outcomes and optional stated intent
     ↓
-VARIATION               Generate two compact encounter candidates
+VARIATION               Generate two internal next-storyline proposals from those consequences
     ↓
 SELECTION               Reject impossible candidates; rank feasible candidates
     ↓
@@ -27,17 +27,29 @@ INHERITANCE             Preserve world facts and record the selected plan's line
     ↓
 EXPRESSION              Build and play the selected encounter
     ↓
-FEEDBACK                Record the outcome for the next decision
+FEEDBACK                Player may bypass the plan; actual consequences seed the next chapter
 ```
 
 This is an evolution-inspired software design, not a biological simulation, genetic algorithm, model training or demonstrated long-term learning. Candidates are encounter plans, not evolved model weights. “Generation 1” means the first selected continuation from this session.
+
+### Player-discovered paths are the core loop
+
+The game presents a situation the player can explore. Candidate A and B are internal planning alternatives shown in the Evolution Monitor; they are never a mandatory player choice menu. A player may use either, combine existing interactions, ignore both or discover another valid route. No “choose neither” button or typed goal is required to make that action count.
+
+**Worked example:** the dragon guards the seal. Pending proposals anticipate a bell distraction or an alternate bridge. The player discovers a prepared drainage passage, opens its gate using a supported interaction, enters from below and collects the seal. The backend commits the passage traversal, gate state and item transfer. The dragon remains alive. Retrieval plans are now obsolete; Darwin generates a new continuation from the player’s real location, inventory, opened passage and surviving characters. The continuation could concern the player’s onward journey through the opened ruins; its objective, route and dialogue must be generated and validated against that state, not selected from a hardcoded “drain ending.”
+
+The drainage route is prepared traversable level design, not proof that AI invented a new movement mechanic. What is generated is the subsequent story beat and supported encounter composition. The MVP needs at least one independently discoverable route outside the current proposals; the player must actually traverse/use it. That route must remain available without selecting a candidate, submitting a prompt or waiting for a new asset.
+
+“Unexpected” means outside the current proposals, not unknowable to the level designer. Do not manufacture a surprise label when the actual proposals already include the route. Do not infer a permanent stealth/pacifist personality from this one action. Preserve unfinished goals and explicit preferences; if the seal is already owned, never regenerate its retrieval quest or silently assign a new player preference. Offer the next situation for exploration, retaining the freedom to depart again.
+
+A new storyline is generated one playable beat at a time. New text alone is insufficient: at least one supported objective, route, interaction or executable NPC behaviour must change because of committed consequences. The game remains bounded by existing mechanics, world rules and validated geometry.
 
 ### Player evidence and selection policy
 
 - Record observed actions as facts: “left chamber without taking seal.” Do not infer a permanent pacifist/stealth personality from a single escape.
 - Record explicit intent separately: “retrieve the seal without hurting the dragon.” Preserve its source event and scope; a later instruction can supersede it.
 - Hard validation comes first: legal actions, existing references, reachable routes, objective feasibility, world consistency, explicit prohibitions and resource budgets.
-- Among valid plans, prefer those satisfying the stated goal; then those matching a relevant expressed preference; then the smaller estimated build workload. Use stable candidate order for a final tie. Estimated workload is not a latency guarantee.
+- Among valid plans, prefer those satisfying the current unfinished objective and any applicable stated goal; then those matching a relevant expressed preference; then the smaller estimated build workload. Completed goals cannot be reissued. If no explicit goal exists, ground the next encounter in committed consequences and the current exploration context; do not invent a preference. Use stable candidate order for a final tie. Estimated workload is not a latency guarantee.
 - Use structured predicates and code checks for supported goals/preferences. If free text cannot be mapped confidently, request a short clarification rather than inventing a preference.
 - If neither candidate is valid, allow one bounded regeneration attempt with actual rejection reasons, then explain the limitation. Never relax a safety or world invariant to force a winner.
 - Observed behaviour can inform the Director's alternatives, but the MVP does not claim validated psychological profiling. Explicit intent outranks tentative inference.
@@ -66,6 +78,7 @@ Build a stylised top-down 3D diorama with click-to-move, a simple walkability gr
 - The player can leave through an accessible tunnel into a small playable transition area.
 - The dragon, seal, tunnel, base terrain, one reusable NPC model and core interactions already exist. Label them as prepared content.
 - A bounded adjacent build area provides space for the generated continuation.
+- Include a prepared, discoverable alternate passage and gate connected to the same authoritative navigation/interactions. Its use can bypass the current proposals; its consequences are not a hardcoded storyline ending.
 - Exiting preserves the dragon and seal. The player is not teleported back.
 
 ### Supported game grammar
@@ -82,22 +95,22 @@ Valid unconventional play changes the story. Engine faults, such as falling outs
 
 ## 3. Judge demo: show evolution, not just generation
 
-Target: three minutes. Times are rehearsal budgets, not measured performance. The examples below are supported possibilities, not fixed whole-story branches.
+Target: three minutes. Times are rehearsal budgets, not measured performance. The examples below are supported possibilities, not fixed whole-story branches. Opening proposals must come from the actual starting snapshot and retain their real status; do not fabricate anticipated routes to stage a surprise. If generation includes the discovered route, show that honestly and still continue from the resulting consequences.
 
 | Time | Stage | Live action and expected evidence |
 |---|---|---|
-| 0:00–0:20 | Generation 0 | Show the dragon, seal and escape route. State which assets/mechanics are prepared. Open inherited facts: dragon alive, seal guarded, player outside chamber. |
-| 0:20–0:40 | Observe | Judge escapes and supplies a goal in their own words, e.g. “Get the seal without hurting the dragon.” Show the committed escape and exact instruction. No permanent player-type label appears. |
-| 0:40–1:00 | Variation | One real Director request returns two distinct compact candidate plans. Two cards branch from Generation 0, each showing its actual mechanism, preconditions and objective. |
-| 1:00–1:20 | Selection | Show real rule results and ranking explanation. For example, a bell distraction and an alternate access bridge may both satisfy nonviolence; the simpler supported build can win. Selection is code-driven, not a presenter clicking a favourite. |
-| 1:20–2:10 | Expression | Build only the selected candidate in Blender. Show job ID, timing and exported object. Player can explore the transition area while waiting. Activate only after load, route and state checks. |
-| 2:10–2:35 | Play and inherit | Judge uses the new interaction to pursue the objective. Facts panel shows what changed and what did not: the dragon is still alive, and the seal moves only if actually collected. The committed encounter becomes Generation 1. |
-| 2:35–3:00 | Feedback / challenge | Judge inspects the saved lineage and changes one relevant condition. Revalidate the actual plan and show a new selection decision; do not require a second fresh Blender build to complete this short demo. |
+| 0:00–0:20 | Situation | Show the prepared dragon/seal encounter and current internal proposals in the monitor, with their real status. The game offers movement and interactions, not candidate-selection buttons. |
+| 0:20–0:50 | Player discovery | Judge explores a valid alternate passage, operates its gate and retrieves the seal through ordinary gameplay. No new goal submission or debug fact toggle is needed. |
+| 0:50–1:10 | Observe and inherit | Show committed action IDs and before/after state: gate open, seal owned, dragon alive. Mark incompatible pending plans superseded with a concrete reason. |
+| 1:10–1:40 | Next storyline | A real Director request uses that resulting state to propose two internal next-beat candidates. Validate/select one; do not regenerate the completed retrieval objective. |
+| 1:40–2:20 | Expression | Build only the selected new asset if needed; show real stages, load acknowledgment and backend activation while existing exploration continues. |
+| 2:20–2:45 | Play | Enter/use the new continuation and show a gameplay consequence causally connected to the discovered route. |
+| 2:45–3:00 | Explain | Trace actual action → facts → superseded assumptions → generated continuation. A judge fact-change replay is a supplementary stress test, not the main proof of player freedom. |
 
 Suggested presenter lines:
 
-- Opening: **“This encounter expects you to face the dragon. Give us another goal.”**
-- Variation: **“These alternatives were proposed from your instruction and the current world.”**
+- Opening: **“The engine has ideas about what comes next. You can find your own way.”**
+- Variation: **“You took another route. These new continuations start from what actually happened.”**
 - Selection: **“Here is why this plan is feasible and why it was selected.”**
 - Inheritance: **“The world kept the consequences: the dragon did not disappear because you chose another route.”**
 - Closing: **“Darwin Engine carries your decisions forward into the next playable encounter.”**
@@ -112,7 +125,7 @@ A deaf dragon must not be distracted by sound. An unaffected plan may remain sel
 
 ### Evidence limits and fallback
 
-The proof is the connection between an unprepared instruction, actual alternatives, executable selection checks, inherited facts and a playable result. A decorative branching tree or random variation alone does not demonstrate adaptation. Do not claim this one cycle proves long-term personalisation.
+The proof is the connection between a player-discovered valid approach, committed consequences, obsolete plans, freshly generated internal alternatives and a playable continuation. A typed prompt or judge fact toggle alone does not demonstrate this loop. A decorative branching tree or random variation alone does not demonstrate adaptation. Do not claim this one cycle proves long-term personalisation.
 
 On missed generation deadlines, keep the existing scene playable and disclose use of a prepared fallback. The fixed transition must not become an endless corridor. Report whether the live build succeeded; a fallback is not evidence that it did.
 
@@ -120,7 +133,7 @@ On missed generation deadlines, keep the existing scene playable and disclose us
 
 | Role | Responsibility | Implementation |
 |---|---|---|
-| Director | Read evidence and inherited facts; propose two compact encounter variants using supported mechanics. | One hosted-model call returning two distinct structured candidates, each with a short dialogue draft. |
+| Director | Read committed action outcomes, unfinished goals and inherited facts; propose two internal next-storyline beats using supported mechanics. | One hosted-model call returning two distinct structured candidates, each with a short dialogue draft. |
 | World Builder | Turn an approved specification into procedural geometry and a GLB export. | Python orchestration through Blender MCP and approved modelling operations. |
 | Character Performer | Deliver approved dialogue with captions and appropriate existing animation. | TTS and presentation; reuse Director dialogue instead of requiring another model call. |
 | Validator | Enforce state/mechanics/reachability/budgets; select feasible candidates using the declared policy. | Pydantic plus explicit code checks. Optional model review is not a correctness/security boundary. |
@@ -147,7 +160,8 @@ Autonomy means the team completes plan → build → validate → activate after
 Assumption: cloud inference/voice is acceptable; confirm credentials and budget at the opening gate. Rendering, backend, persistence and Blender run locally. This is not an offline-AI claim.
 
 ```text
-Player action → FastAPI → two Director candidates → validate + select
+Player explores → authoritative action/outcome commit → milestone trigger
+    → retire incompatible plans → two internal next-beat proposals → validate + select
                                                 │
                          ┌──────────────────────┴──────────────┐
                          ↓                                     ↓
@@ -193,6 +207,16 @@ At activation, check branch identity and relevant preconditions against the late
 
 NPCs receive only available observations. A player's claim is recorded as reported information, not automatically as world truth.
 
+### Action-driven generation and supersession
+
+Generation follows meaningful committed milestones: entering a new encounter region, opening a consequential route, acquiring the objective item or completing/abandoning an objective through supported rules. Ordinary footsteps, failed commands, repeated interactions, refresh and SSE replay do not each trigger a model call. A passage traversal is derived from validated positions/region transitions; typing “I found a tunnel” is only stated evidence.
+
+Member 2 persists a deduplicated milestone trigger with its source event IDs, resulting snapshot revision and relevant dependencies. Coalesce related actions while planning/building so the newest meaningful state is considered without unbounded requests. Keep at most one pending continuation and one serial Blender operation. Optional `set_goal` refines intent; it is not the sole generation trigger.
+
+When a meaningful action invalidates a pending plan’s objective, route assumptions or dependencies, record why it is superseded, retire queued jobs and suppress stale dialogue. Never activate a late load/build result. An uncertain running Blender job remains serially blocking until it finishes or is safely reset. Existing committed world content and player achievements are preserved; superseding a future plan never rewrites history. Unrelated movement does not invalidate a compatible plan.
+
+Generate fresh alternatives when actual consequences require a new story beat, including when the old objective is already complete. Do not merely re-rank obsolete retrieval plans. Relevant fact interventions can still revalidate stored candidates when their objective remains applicable. Record source action/outcome events in the next GenerationRecord; parent lineage follows the actual committed encounter, while superseded proposal records remain inspectable history.
+
 ## 7. Blender build constraints and guardrails
 
 - One serial build queue and one collection per job. No concurrent writers to the same Blender scene.
@@ -212,7 +236,7 @@ A separate workspace or another AI reviewer is not a sandbox for arbitrary Pytho
 ### Three speeds
 
 1. Immediate local interaction: movement, inspection, existing doors and audio feedback require no model call.
-2. Story decisions: call the Director on meaningful changes, not every frame or ordinary movement.
+2. Story decisions: call the Director after deduplicated committed milestones, with optional explicit goals; not every frame or ordinary movement.
 3. Background construction: Blender builds while the player explores the current area.
 
 Generate one beat, not a whole story. Send relevant facts, recent events, inventory, goals and the mechanics catalogue; keep full history in storage. Ask for two compact candidates and short dialogue drafts in the same call. Validate and select one; build only that winner. Do not run two Blender builds to illustrate variation. Validate in code, then prepare dialogue/audio and geometry concurrently where their dependencies permit.
@@ -265,7 +289,7 @@ Game: top-down scene, objective, inventory, text input, captions, mute control, 
 Proof view:
 
 - Main heading: **Darwin Engine — Evolution Monitor**.
-- A compact lineage: Generation 0 → two candidate cards → selected Generation 1. Rejected proposals remain visible as proposals, never as real world locations.
+- A compact causal lineage: actual player action → committed consequences → internal next-beat proposals → selected continuation. Show earlier superseded proposals alongside their reasons. Rejected/unbuilt proposals remain distinguishable from actual world locations.
 - **Observed / Stated / Inherited** strip distinguishes action evidence, player instruction and persistent facts.
 - Candidate cards show supported mechanism, validation checks and selection factors. No invented “fitness 97%” score or arbitrary personality bars.
 - Winner label links to the actual built scene; pending, superseded and failed jobs retain their true status.
@@ -279,7 +303,7 @@ Proof view:
 
 Both views consume the same state and event stream. On reconnect load a consistent snapshot and replay later event IDs; deduplicate events.
 
-Evidence sequence: judge supplies an unprepared goal → inspect request/output → inspect validation → play result → judge changes a relevant condition → inspect and play the revised result. A colourful progress panel alone is not evidence. Explain that mechanics and modelling operations are programmed while plans and compositions are generated. Source inspection and logs support the claim; a short demo cannot prove the absence of every possible hidden script.
+Evidence sequence: judge discovers a route outside current proposals → commits a gameplay outcome → inspect resulting facts and superseded plans → inspect fresh continuation generation/validation → play the new beat. Optional goals and judge interventions are supplementary. A colourful progress panel alone is not evidence. Explain that mechanics and modelling operations are programmed while plans and compositions are generated. Source inspection and logs support the claim; a short demo cannot prove the absence of every possible hidden script.
 
 ## 10. Acceptance and stress tests
 
@@ -291,6 +315,10 @@ Evidence sequence: judge supplies an unprepared goal → inspect request/output 
 | Mode input/audio | Inspect blocks new game movement; accepted work continues. Typing never moves the player; captions remain available and narration does not replay. |
 | Mode refresh | Mode preference restores alongside authoritative world/job recovery; IDs and state agree across both views. |
 | Judge-tool separation | Selecting Inspect/Demo never enables backend-disabled intervention/replay endpoints. |
+| Player-discovered route | Player ignores both internal proposals, traverses another valid route and changes the world without a candidate choice or typed prompt. |
+| Action-driven continuation | A committed milestone triggers fresh next-beat generation with source event IDs and resulting state. |
+| Completed objective | Already-owned seal stays owned; obsolete retrieval plans are superseded and a new beat is generated. |
+| Trigger deduplication | Retry, replay and refresh cause no extra generation; unrelated movement preserves compatible plans. |
 | Escape | New location reached; dragon/ seal facts preserved; no forced reset. |
 | Variation | One real request yields two mechanically distinct proposals; duplicates trigger one bounded retry or an explicit inability to provide alternatives. |
 | Selection | Stored rule results and declared ranking policy reproduce the selected candidate; no presenter-picked winner. |
@@ -305,11 +333,13 @@ Evidence sequence: judge supplies an unprepared goal → inspect request/output 
 | Unreachable bridge / invalid item references | Validator rejects before activation. |
 | Duplicate command or callback | Exactly one effect/resource charge. |
 | Blender disconnect/hang | Current game stays responsive; failure visible; queue does not overlap unknown running work. |
-| Network outage | Existing mechanics remain playable; model/voice failure is explicit. |
+| Network outage | Model/voice failure leaves supported gameplay available while the backend is reachable; backend outage preserves the scene but cannot authorize new movement. |
 | Browser refresh during generation | Snapshot and replay restore consistent state and job status. |
 | Backend restart | Saved world restored; interrupted jobs are marked, never silently completed. |
 | Ten asset replacements | Retained asset count remains bounded; observe frame rate and memory trend. |
 | Five complete rehearsals | No hidden resets/manual database repairs; record latency and fallback use. |
+
+Required discovery cases: ignore both current proposals and finish through the prepared alternate route without typing; change an important fact mid-build; complete the objective before its queued asset arrives; repeat a trigger via retry/reconnect; move without changing relevant facts; refresh after the new continuation activates. Verify one committed outcome, bounded generation, preserved achievements and no stale activation.
 
 Implement focused pytest checks for escape invariants, plan preconditions, stale result rejection, idempotency, selection policy, inherited facts and failure preservation. Perform real Blender/browser round trips; mocks alone cannot validate that boundary. A recorded backup must be labelled recorded.
 
@@ -321,10 +351,10 @@ Assign actual names at kickoff. These are human team responsibilities, not four 
 
 | Member | Owns | Concrete deliverables | Done when |
 |---|---|---|---|
-| **1 — Playable world** | React/Three.js game scene | Starting chamber and transition; click-to-move grid; inventory and supported interactions; GLB loading; readiness callback; collision activation and disposal. | Receives a valid manifest, loads a new bridge/prop without restart, and the player completes its supported objective. |
-| **2 — Darwin Engine/backend** | FastAPI, Director, authoritative state and selector | Pydantic contract; two-candidate generation; evidence/intent separation; deterministic selection; SQLite commits/events; precondition checks; idempotency and stale-job protection. | A fresh instruction produces recorded variants, a reproducible selection and a valid state change; rule tests pass. |
+| **1 — Playable world** | React/Three.js game scene | Starting chamber, independently discoverable passage and transition; click-to-move grid; inventory and supported interactions; GLB loading; readiness callback; collision activation and disposal. | Receives a valid manifest, loads a new bridge/prop without restart, and the player completes its supported objective. |
+| **2 — Darwin Engine/backend** | FastAPI, Director, authoritative state and selector | Pydantic contract; milestone detection/deduplication and internal next-beat generation; evidence/intent separation; deterministic selection; SQLite commits/events; precondition checks; idempotency and stale-job protection. | A committed discovery/outcome triggers fresh grounded variants and a valid next beat without a typed prompt; rule tests pass. |
 | **3 — Blender construction** | Local asset pipeline | Working pinned MCP setup; restricted primitive/modelling operations; serial jobs; bridge/prop export; dimensions/anchors/budget validation; failure/reset procedure. | Five fresh simple builds export and load through Member 1's interface; timing and failures are recorded. |
-| **4 — Evolution proof and demo** | React proof UI, audio integration and end-to-end verification | Lineage/candidate cards; evidence and inheritance inspector; live event replay; judge intervention control; short NPC TTS/captions; stress matrix and presenter runbook. | Judge can trace one action through actual candidates, selection, build and playable result; refresh and failure status are truthful. |
+| **4 — Evolution proof and demo** | React proof UI, audio integration and end-to-end verification | Actual-versus-anticipated path and supersession proof; lineage/candidate cards; evidence and inheritance inspector; live event replay; judge intervention control; short NPC TTS/captions; stress matrix and presenter runbook. | Judge can trace one action through actual candidates, selection, build and playable result; refresh and failure status are truthful. |
 
 Member 4 is integration/rehearsal coordinator, not sole owner of all testing. Each member verifies their boundary and fixes its failures. If overloaded, cut TTS before cutting the evolution proof; captions/text remain.
 
@@ -332,9 +362,9 @@ Display-mode handoff: Member 1 supplies `viewMode` and `setViewMode` through the
 
 ### Shared contract in the first 30 minutes
 
-Member 2 publishes one versioned fixture containing WorldSnapshot, Evidence, two CandidatePlans, SelectionResult, AssetManifest and numbered EngineEvents. Member 1 approves coordinates, units, walkability and readiness semantics. Member 3 approves geometry limits and export conventions. Member 4 approves event fields needed to display real evidence.
+Member 2 updates the versioned fixture to include the pre-discovery proposals, committed alternate-route outcome, supersession reason and fresh continuation, using WorldSnapshot, Evidence, CandidatePlans, SelectionResult, AssetManifest and numbered EngineEvents. Keep the phases distinctly labelled; the current scaffold fixture does not yet cover this sequence. Member 1 approves coordinates, units, walkability and readiness semantics. Member 3 approves geometry limits and export conventions. Member 4 approves event fields needed to display real evidence.
 
-Proposed implementation ownership boundaries (paths to create, not existing code):
+Implementation ownership boundaries (scaffold paths exist; live behaviour remains to implement):
 
 - Member 1: `frontend/src/game/`.
 - Member 2: `backend/app/` and shared contract definitions/fixtures.
@@ -357,7 +387,7 @@ Avoid concurrent edits to central schemas. Member 2 coordinates schema changes; 
 |---|---|
 | 10:00–10:30 | Agree contract and names; verify model/TTS access; Member 3 starts Blender export immediately; Member 1 loads the sample GLB. Pin working versions. |
 | 10:30–11:45 | Parallel component work. By 11:45: playable starting scene, real candidate/selection output, one exported asset, and proof panel consuming the agreed fixture. |
-| 11:45–13:00 | First integrated loop: text action → two candidates → validation/selection → one Blender job → loaded playable result. Real events replace fixtures. |
+| 11:45–13:00 | First integrated loop: discovered route → committed outcome → milestone → fresh internal proposals → validation/selection → one Blender job if needed → playable next beat. Real events replace fixtures. |
 | 13:00–14:00 | Complete lineage/inheritance proof, judge intervention and optional NPC TTS. Demonstrate stale result rejection. |
 | 14:00–15:00 | Tighten latency and visual reveal; optional one-step prefetch only after the base loop is stable. No new mechanics. |
 | 15:00–16:00 | All four run unseen-input and failure trials; measure five rehearsals where feasible. Cut features if targets fail and record incomplete tests. |
@@ -365,7 +395,7 @@ Avoid concurrent edits to central schemas. Member 2 coordinates schema changes; 
 
 ### Cut order and release gate
 
-Cut optional voice input, lip-sync, speculative prefetch, autonomous background NPC extras and elaborate effects first. Preserve two real candidates, explicit selection, inherited facts, one playable result and its evidence trail: these are the Darwin Engine claim.
+Cut optional voice input, lip-sync, speculative prefetch, autonomous background NPC extras and elaborate effects first. Preserve player-discovered routes, action-driven continuation, two real internal candidates, explicit selection, inherited facts, one playable result and its evidence trail: these are the Darwin Engine claim.
 
 If Blender fails the opening gate, explicitly revise the demo to browser procedural assembly; keep the evolution loop but do not claim Blender success. Do not call the full MVP complete if it has only generated dialogue or a noninteractive model preview.
 

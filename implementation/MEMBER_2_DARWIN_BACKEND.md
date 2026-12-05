@@ -1,12 +1,22 @@
 # Member 2 — Darwin Engine and authoritative backend
 
-Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: one unexpected goal produces two real candidate plans, an explainable reproducible selection, and a committed playable continuation that preserves prior facts.
+Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: the player takes a valid route outside current proposals; committed consequences automatically produce a fresh next storyline, with internal alternatives, reproducible selection and preserved achievements.
 
 ## Supporting both deliverables and all display modes
 
 Your backend supplies **Deliverable 1: Playable Game Frontend** and **Deliverable 2: Game Logic Evolution Dashboard** from the same state/events. The frontend's Play / Inspect / Demo selector changes layout only; it must not become a backend world field, pause command or generation trigger.
 
 Continue processing existing actions/jobs while Inspect hides the game. Client readiness remains valid in any display mode. Verify a mid-build view switch preserves IDs and causes only one activation. Implement the separate `DARWIN_DEMO_TOOLS_ENABLED` setting and 403 behaviour in the [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md); selecting Demo or Inspect must never grant intervention/replay access. Expose its availability via health without secrets.
+
+## Action-driven storyline responsibility
+
+Internal candidates are engine proposals, not the player's allowed action set. Validate all supported moves/interactions independently of candidate membership. Derive passage traversal, consequential gate changes, item acquisition and objective completion from authoritative commits. Stated claims remain stated evidence.
+
+Persist and deduplicate generation triggers by their committed milestone/source event IDs. Coalesce related outcomes into the latest meaningful snapshot; ordinary steps, failed commands, duplicate retries and event replay must not create fresh model work. `set_goal` can refine intent but is not required. Carry current unfinished objectives and applicable explicit preferences into the Director; never infer a permanent player type from one route.
+
+If the player completes the seal objective by another route, preserve that achievement and supersede incompatible pending retrieval generations/jobs with a reason. Generate fresh next-beat proposals from resulting facts/location/inventory instead of merely re-ranking the obsolete plans. Keep committed history/world content intact. A late model/build/client callback cannot activate superseded work; uncertain Blender operations still block the single consumer.
+
+Use `source_event_ids`, `evidence_ids`, `inherited_facts`, revision and existing supersession events to expose causality. Parent lineage follows the committed encounter. Extend fixtures and focused rule tests to cover no-text discovery, completion during a build, deduplicated milestones, relevant versus irrelevant changes, and refresh/restart recovery. If a structured field or fact must be added, coordinate Python/TypeScript/schema/fixture updates before consumers use it; this documentation does not claim new wire fields already exist.
 
 ## Ownership
 
@@ -18,7 +28,7 @@ Use FastAPI/Uvicorn, Pydantic, SQLite and a hosted model's Python SDK. One proce
 
 1. **Freeze interface, first 30 minutes.** Publish schema version 1 and a fixture with WorldSnapshot, two distinct CandidatePlans, SelectionResult, AssetManifest and numbered events. Use the shared guide as source. Obtain coordinate approval from Members 1/3 and event-field approval from Member 4. Confirm model credentials without exposing them.
 2. **Truth before AI, by 11:45.** Implement session creation, snapshot, commands, event persistence and SSE. Create initial facts and navigation. Apply move/interact using explicit rules. Record commands with body hash and receipt for idempotency. World changes and their events commit transactionally. Persist job progress separately without incrementing world revision unnecessarily.
-3. **Director.** Send compact relevant facts, inventory, supported mechanics and explicit intent. Require two structured candidates in one call. Validate Pydantic output, legal effects, referenced entities, feasibility and different mechanisms. One bounded repair attempt for malformed/duplicate/impossible output; then explicit rejection. Never accept generated code or fabricate a second candidate.
+3. **Director.** Trigger from committed milestones as defined above. Send source action/outcome evidence, resulting facts/location/inventory, current unfinished objective, supported mechanics and any explicit intent. Require two structured candidates in one call. Validate Pydantic output, legal effects, referenced entities, feasibility and different mechanisms. One bounded repair attempt for malformed/duplicate/impossible output; then explicit rejection. Never accept generated code or fabricate a second candidate.
 4. **Darwin selection.** Store both alternatives and all checks. Evaluate hard preconditions first; independently verify supported goal/preference claims against candidate actions/completion conditions. Rank by declared policy. Start with documented component build units, e.g. prepared reuse 0, bell 1, bridge 2. This is a workload heuristic, not measured speed. Stable tie-break; no hidden presenter choice.
 5. **State and intent inheritance.** Observed escape remains a fact; an explicit nonviolence instruction becomes a scoped supported predicate. No permanent player classification from one choice. GenerationRecord references parent, source events and inherited facts. Subsequent instructions supersede intent explicitly.
 6. **Build integration, by 13:00.** Schedule only the winner. Call Member 3's `build_asset` through the single consumer. Persist returned metadata; validate/register immutable file; emit `asset.ready`. Await frontend readiness without blocking ordinary requests. Recheck branch, goal and relevant facts before activation, then commit scene/navigation/objective together.
@@ -48,6 +58,6 @@ Implement exactly the HTTP table and data/event shapes in [the shared guide](SHA
 
 Test legal escape, seal ownership, unavailable routes/items, no-harm validation, selection ranking/ties, one-observation evidence, relevant vs irrelevant fact changes, duplicate commands/callbacks, stale asset readiness, and transaction rollback on failed activation. Use fake provider/builder only for these rule tests; end-to-end must use real services.
 
-Done: an unseen request traverses the full chain and GenerationRecord explains the same result shown in game. Refresh/retry cannot duplicate effects; interruption cannot silently activate obsolete content. Report measured latency and remaining failures to Member 4.
+Done: a player-discovered valid route and its committed consequences traverse the full chain without a typed prompt and GenerationRecord explains the same result shown in game. Refresh/retry cannot duplicate effects; interruption cannot silently activate obsolete content. Report measured latency and remaining failures to Member 4.
 
 Cut extra agent roles, elaborate memory and speculative prefetch before hard validation or lineage. Never turn an invalid candidate into a successful result just to finish the demo.

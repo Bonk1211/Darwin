@@ -10,7 +10,9 @@ Known non-failing toolchain warnings: Three.js bundle size, React Three Fiber's 
 |---|---|---|---|
 | Shared state | 1 + 2 + 4 | Create a real session; both views show the same revision/cursor. Refresh and reconnect without duplicate commands/events. | Pending |
 | First GLB | 1 + 3 | Export asymmetric marker; verify metres, Y-up, X-axis bridge span and entry/exit anchors in browser. | Pending |
-| Director + selection | 2 + 4 | Unseen supported goal yields two distinct plans; stored checks/ranking reproduce winner. | Pending |
+| Player discovery | 1 + 2 + 4 | Ignore both proposals; use prepared alternate passage/gate, acquire seal without text input; source action/outcome events prove success. | Pending |
+| Director + selection | 2 + 4 | Committed milestone triggers two fresh next-beat plans from resulting facts; stored checks/ranking reproduce winner; completed retrieval goal is not reissued. | Pending |
+| Supersession + deduplication | All | Complete objective during a pending build; late result cannot activate, owned seal persists, one new continuation is scheduled; retries/refresh/ordinary steps do not duplicate work. | Pending |
 | Activation | 1 + 2 + 3 | One selected build → manifest → browser load result → backend revalidation → playable route. Failed/superseded output never activates. | Pending |
 | Mode lifecycle | All | During real build switch Demo → Inspect → Play; verify one session, request, stream, export, acknowledgment effect and activation. | Pending |
 | Judge separation | 2 + 4 | Disabled backend gate rejects direct intervention/replay calls in every display mode. | Scaffold unit check only; full UI pending |

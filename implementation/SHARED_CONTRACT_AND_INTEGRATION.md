@@ -35,6 +35,16 @@ type ViewMode = 'play' | 'inspect' | 'demo';
 - Mode controls are keyboard accessible, visibly selected and reachable in every mode. Game keyboard shortcuts run only in Play/Demo with gameplay focus, never while typing or using dashboard controls.
 - Distinguish `viewMode` from backend demo-tools enablement. Member 2 enforces an explicit `DARWIN_DEMO_TOOLS_ENABLED` setting (default false); `/interventions` and `/replays` return 403 `DEMO_TOOLS_DISABLED` when off. Health exposes `demo_tools_enabled` so the UI can hide/disable controls. This is a local-demo feature gate, not authentication for a public deployment. Switching to Inspect/Demo never changes it.
 
+## Player-discovered path semantics (PRD 3.3)
+
+Two candidates are internal next-storyline proposals visible in the monitor, not player choice options. A valid `move`/`interact` remains legal even when it matches neither proposal. A prepared alternate route must support the no-text discovery demonstration.
+
+After an authoritative action commits, Member 2 detects meaningful milestones (region traversal, consequential route opening, objective item acquisition/completion), records source events and schedules bounded continuation generation. Deduplicate persisted triggers; coalesce related actions; ordinary steps and replayed events are not new triggers. `set_goal` is optional and not the only trigger. The next generation references the resulting revision, action evidence and inherited facts.
+
+If the player has already obtained the seal, supersede incompatible pending retrieval plans/jobs, retain their history/reasons, cancel stale dialogue and generate a fresh next beat. Keep existing committed content/achievements. Revalidate dependencies at activation; late obsolete results cannot activate. Unrelated movement does not itself supersede compatible work. Maintain one pending continuation and one serial Blender operation, including when worker state is unknown.
+
+Existing fields/events support the first handoff: validated commands, `command.committed`, `objective.completed`, `world.changed`, Evidence/source event IDs, GenerationRecord source/inherited fields and `generation.superseded.reason`. There is no client-reported success or “choose neither” endpoint. Persist sufficient command/outcome detail for the monitor to reconstruct causality. Additional route facts or structured trigger fields require a coordinated schema change; do not send undocumented payload keys. Current runtime/fixtures remain the original MOCK scaffold and do not yet implement or prove this loop.
+
 ## 2. HTTP interface
 
 Base prefix: `/api/v1`. Session ID is abbreviated as `{s}`. Error body: `{"error":{"code":"STALE_REVISION","message":"Refresh the world snapshot.","retryable":true,"current_revision":8}}`.
@@ -73,7 +83,7 @@ Command variants:
 |---|---|---|
 | `move` | `{destination_cell:[x,z]}` | Backend validates path and records destination. Client animates between committed endpoints. No LLM. Block further spatial actions during traversal; backend validates travel timing/range. |
 | `interact` | `{entity_id, interaction_id}` | Backend checks range, item ownership, preconditions and applies supported effect. |
-| `set_goal` | `{text}` | Store explicit intent; start bounded generation. A new goal supersedes incompatible work. |
+| `set_goal` | `{text}` | Optionally store explicit intent and start bounded generation; committed gameplay milestones also trigger it. A new goal supersedes incompatible work. |
 | `say` | `{entity_id, text}` | Contextual NPC response; no arbitrary action execution. Optional after core goal flow. |
 
 CommandReceipt: `{command_id,status:"accepted"|"duplicate",job_id:null|string}`. For retries, deduplicate before applying revision checks; same ID/body returns the original receipt and creates no new effects. A duplicate never consumes resources twice. UI disables duplicate clicks while pending but server still enforces this.
@@ -112,7 +122,7 @@ Required fields: `contract_version, session_id, branch_id, revision, last_event_
 
 `validation`: one record per candidate, `{candidate_id,eligible,checks:[{code,passed,detail}]}`.
 
-`selection`: null or `{selected_candidate_id,ranking:[{candidate_id,goal_match,preference_match,build_units}],reason}`. Reject hard failures first. Rank eligible candidates by goal match, then explicit preference match, then lower build units; final tie uses original candidate order. Member 2 defines a small reproducible workload table for supported components; this is estimated complexity, not milliseconds. No random fitness percentage.
+`selection`: null or `{selected_candidate_id,ranking:[{candidate_id,goal_match,preference_match,build_units}],reason}`. Reject hard failures first. Rank eligible candidates by current unfinished goal match, then explicit preference match, then lower build units; final tie uses original candidate order. Member 2 defines a small reproducible workload table for supported components; this is estimated complexity, not milliseconds. No random fitness percentage. With no applicable goal/preference, use neutral scores for that factor; never invent intent. Reject already-completed objectives and require the continuation to be grounded in committed consequences before ranking.
 
 Generation status: `planning → selecting → building → awaiting_client → active → completed`; alternate terminal statuses `rejected`, `failed`, `superseded`. Simple existing-asset plans may skip building; log that explicitly.
 
@@ -193,7 +203,7 @@ Target commands once implemented: `uv run uvicorn app.main:app --host 127.0.0.1 
 
 1. Fixture integration: shared models, two candidates, selection and sample manifest; visibly mocked.
 2. State integration: real commands, SQLite, SSE and game movement without AI.
-3. Director integration: fresh text → two proposals → reproducible selection.
+3. Director integration: player-discovered route → committed milestone/outcome → two fresh internal next-beat proposals → reproducible selection; no text required.
 4. Builder integration: selected spec → real GLB → client readiness → committed scene.
 5. Proof integration: real lifecycle replaces all fake progress; inspect inherited facts.
 6. Optional TTS; benchmark and rehearse; never delay core loop for audio.
@@ -208,7 +218,8 @@ Member 4 coordinates checkpoints at 11:45, 13:00, 14:00 and 15:00. Each owner fi
 - Refresh restores valid mode preference and world state; malformed preference falls back to Demo. Narrow Demo layout stacks without overflow.
 - Disable backend demo tools, select Inspect/Demo and directly call intervention/replay: both remain forbidden.
 
-- Fresh judge input; two mechanically distinct candidates; selected plan follows policy.
+- Player ignores current proposals and discovers another valid route; its committed outcome triggers a fresh playable continuation without text or judge intervention.
+- Two mechanically distinct internal candidates; selected next beat follows policy and does not reissue a completed objective.
 - Actual playable generated geometry; entity IDs match inspector and game.
 - Change relevant fact mid-build; no stale activation. Change irrelevant fact; do not force a different winner.
 - Duplicate command/callback; one effect. Refresh mid-build; consistent state.

@@ -2,6 +2,10 @@
 
 Shared development scaffold for four members. The React shell and FastAPI transport run; game rules, persistence, Director, Blender and TTS still need implementation. All supplied data is visibly **MOCK**. The product definition is in [the PRD](MVP_PRD_Offscript.md).
 
+## Current product direction (PRD 3.3)
+
+Players can ignore the engine's internal proposals and discover another valid route through gameplay. Darwin records committed consequences, supersedes obsolete plans and generates the next playable storyline from what actually happened. Goal text is optional; candidate cards belong to the monitor as planning evidence. Read the updated [PRD](MVP_PRD_Offscript.md) and [four member guides](implementation/README.md) before implementing. This is the next implementation target; the current scaffold/fixtures do not demonstrate action-driven generation.
+
 ## Start in two terminals
 
 Install Node.js 22.18+ and `uv` with Python 3.11+. From this repository:

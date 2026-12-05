@@ -10,6 +10,14 @@ Implement `ViewMode = 'play' | 'inspect' | 'demo'`, `viewMode` and `setViewMode`
 
 Own the accessible mode selector, focus/input routing, renderer resize and preserved game instance. Switching is not a restart or pause: Inspect blocks new game input while existing actions and backend work continue. Keep asset loading and readiness acknowledgment independent of canvas visibility. Never recreate the session/store/SSE connection or trigger new generation on a switch. Member 4 supplies the dashboard and shared narration/captions, with playback state above the layout.
 
+## Player-discovered path responsibility
+
+The player explores situations and uses supported mechanics; do not render candidate A/B selection buttons or require “choose neither.” Build at least one prepared, discoverable passage/gate that can bypass the current proposals. Give it actual walkable cells, stable entity/interaction IDs and readable environmental cues. Never invent movement permissions locally or turn a collision exploit into a story success.
+
+Send ordinary `move`/`interact` commands. Member 2 derives traversal milestones and consequences from accepted state; no client “unexpected path succeeded” flag is authoritative. Goal text is optional. Keep valid existing routes usable while the engine plans/builds, and never funnel the player back because they ignored its plan.
+
+With Member 2 prove: explore the alternate passage → open gate → collect seal → automatic next-storyline generation, without submitting a goal. Keep the seal owned and dragon alive after refresh. If an obsolete retrieval asset arrives later, discard its preload; a newly selected continuation activates only through the existing handshake.
+
 ## Ownership
 
 Own `frontend/src/game/`, the React app shell, frontend dependency/lock files, `frontend/src/shared/` API client and state store, Vite proxy and GLB lifecycle. Member 4 owns the Evolution Monitor components mounted beside your canvas. Agree component props before working separately.
@@ -23,7 +31,7 @@ Use React/Vite/TypeScript, React Three Fiber/Three.js. One app, one snapshot sto
 3. **Real commands.** Send `move` and `interact` commands with unique IDs/current revision. Animate committed path using movement start/end times. Block spatial interactions while traversing; server enforces range/timing too. On conflict refetch state; never silently claim success. Local camera/highlight feedback remains immediate without LLM calls.
 4. **Shared state/events, by 13:00.** Fetch snapshot, open replay stream from `last_event_id`, deduplicate event IDs. Fetch new snapshots on world changes; do not let older HTTP responses overwrite newer state. Provide Member 4 the same snapshot, events and selected generation. Recover after refresh.
 5. **Asset handshake.** On `asset.ready`, preload the exact manifest URL off-scene. Check finite bounds, expected scale and successful parsing. POST loaded/failed to `client-result`. Enable mesh, collision and navigation only after backend activation appears in state. Discard superseded preloads. Keep old playable scene until replacement is ready.
-6. **Playable proof, by 14:00.** A generated bridge spans its declared navigation cells; player can cross and retrieve the seal. A distraction object emits its supported game event. Neither action is inferred from how the mesh looks.
+6. **Playable proof, by 14:00.** First prove the independently discovered route and automatic next beat without text input. A generated bridge spans its declared navigation cells; player can cross it toward the current objective. Never require collecting an already-owned seal again. A distraction object emits its supported game event. Neither action is inferred from how the mesh looks.
 7. **Polish only after integration.** Basic lighting, arrival animation and clear interaction prompts. Measure FPS during a real Blender job at projector resolution. Dispose removed geometries/materials/textures without destroying shared resources still in use.
 
 ## Exact interfaces you consume
@@ -46,7 +54,7 @@ For Member 4 provide shared hooks/selectors for snapshot, events, generation, co
 - You → Member 2: client readiness/failure; never report objective completion as a trusted fact.
 - You → Member 4: app slot and shared state interface early; reconcile camera/object selection with inspector entity IDs.
 
-Deliver a short reproducible test sequence: create session → move through tunnel → submit goal → load asset → cross → inspect seal ownership → refresh. Record current failures rather than masking them.
+Deliver a short reproducible test sequence: create session → discover alternate passage → open gate → collect seal → automatic next-beat generation → load/activate continuation → play → refresh. Record current failures rather than masking them.
 
 ## Completion checks
 

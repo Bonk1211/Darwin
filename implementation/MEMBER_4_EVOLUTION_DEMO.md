@@ -10,6 +10,14 @@ Consume Member 1's `viewMode` / `setViewMode`: Play hides your dashboard, Inspec
 
 Place narration/captions and shared goal input above the mode-specific layout with Member 1 so they remain available in Play, Inspect and Demo. Do not replay audio on remount/resize. Inspect displays “World continues live”; it is not a pause button. Put intervention/replay controls in Inspect/Demo only when backend demo tools are enabled; display mode itself grants no authority.
 
+## Show the player's discovery, then the new story
+
+The game is not a choose-A-or-B story menu. Label candidate cards **Internal proposals** and provide no player/presenter winner button. Lead the monitor with **What actually happened**, backed by committed source events and before/after facts; then show **What became obsolete** and **What Darwin generated next**.
+
+When current proposals omit the player's route, show that comparison truthfully. If proposals already include it, do not stage a surprise label. Distinguish prepared route geometry from a freshly generated continuation and distinguish observed actions from optional stated goals. A single route is evidence of this action, not a permanent stealth/pacifist profile.
+
+Rehearse a run with no goal submission: judge discovers the passage, opens its gate and retrieves the seal; monitor shows the authoritative consequences, superseded retrieval plans and fresh next-beat request/output. The new beat must change supported gameplay and preserve completed achievements. Judge fact intervention remains a separate stress test, not a substitute for this action-driven proof. Refresh must reconstruct the same causal evidence and statuses.
+
 ## Ownership
 
 Own `frontend/src/evolution/`, captions/audio presentation, a server-side TTS adapter in an agreed Member 4-owned module, integration scenarios and demo notes. Member 1 owns the app shell/shared API store; Member 2 owns endpoints and authoritative events. You coordinate integration, but each owner fixes/tests their component.
@@ -24,7 +32,7 @@ Do not implement a parallel game state, fake agent progress, a separate frontend
 4. **Real backend integration, by 13:00.** Consume Member 1's shared event connection. Fetch GenerationRecord when candidates/selection update; use latest JobRecord for asset progress. Replace fixture mode on the live route. Refresh must reconstruct candidate/selection/status cards from persistence, not just events held in browser memory.
 5. **Judge intervention, by 14:00.** Allow a relevant existing fact change in Inspect/Demo only when the backend demo-tools setting permits the API. Explain that this is a judge control. If the encounter is already completed, create a labelled replay from its pre-selection snapshot instead of mutating past success. Keep both histories distinct. When no candidate depends on the changed fact, show unchanged selection truthfully.
 6. **Audio after core proof.** Use approved short lines, captions and mute. Agree with Member 2 a TTS adapter that accepts approved text, returns a registered audio ID, and publishes `dialogue.ready`; credentials remain server-side. Provide a Start Demo click to unlock browser audio. Queue one important line at a time; cancel superseded lines on `dialogue.cancelled`/branch change. TTS failure leaves captions and gameplay intact. Optional voice input/Agora is out of scope until everything else passes.
-7. **Integration and rehearsal, 15:00–16:00.** Coordinate five full trials where time permits; log per-stage timings, FPS observations, failures and fallback use. Teammates bring unseen requests within the advertised grammar. Do not silently fix the database between trials.
+7. **Integration and rehearsal, 15:00–16:00.** Coordinate five full trials where time permits; log per-stage timings, FPS observations, failures and fallback use. Teammates try alternate valid action sequences and optional unseen goals within the advertised grammar. Do not silently fix the database between trials.
 
 ## API use
 
@@ -47,16 +55,16 @@ Actor summary cards are real work stages, not claims of four separate thinking m
 
 ## Three-minute runbook
 
-Start in Demo to show both deliverables. Briefly use Play for the playable reveal, then Inspect for the detailed selection/inheritance explanation; return to Demo for the judge intervention. Switching must preserve the current session and job, never replay prepared results or start another generation. Member 1 implements the selector; you rehearse the presentation and verify its evidence remains consistent.
+Start in Demo to show both deliverables. Briefly use Play for the playable reveal, then Inspect for the detailed selection/inheritance explanation; return to Demo for the new continuation. Switching must preserve the current session and job, never replay prepared results or start another generation. Member 1 implements the selector; you rehearse the presentation and verify its evidence remains consistent.
 
 1. **0:00–0:20:** “This is the prepared encounter. The dragon guards the seal.” Point to initial facts.
-2. **0:20–0:40:** Judge leaves and supplies an original goal using supported actions.
-3. **0:40–1:20:** Show two generated alternatives, feasibility checks and selection. Explain the actual reason, not a memorized winner.
-4. **1:20–2:10:** Watch the selected Blender job while moving in the existing scene. No loading loop disguised as gameplay.
-5. **2:10–2:35:** Play the result and inspect what changed versus what survived.
-6. **2:35–3:00:** Judge changes a relevant assumption. Revalidate/replay the selection; a second full build is not required within the time slot.
+2. **0:20–0:50:** Judge discovers another valid passage, operates the gate and retrieves the seal through gameplay; no candidate choice or typed goal.
+3. **0:50–1:40:** Show committed consequences and obsolete retrieval plans, then fresh internal next-beat proposals, actual validation and selection.
+4. **1:40–2:20:** Watch the selected continuation build if needed while exploration continues; validate, load and activate it.
+5. **2:20–2:45:** Play the next beat; confirm the seal remains owned and the dragon remains alive.
+6. **2:45–3:00:** Trace action → facts → retired assumptions → new storyline. Use judge fact-change replay only as a supplementary test outside this core sequence.
 
-If timing differs, show actual status. If fallback is used, say so. Opening goal examples help explain the supported grammar, but the judge supplies the actual input.
+If timing differs, show actual status. If fallback is used, say so. Explain which routes/mechanics are prepared and which continuation was freshly generated. Optional text goals supplement the core gameplay demonstration.
 
 ## Joint release checklist
 
@@ -66,7 +74,8 @@ Own the record, not every fix:
 - Keyboard focus, narrow layout, captions and non-replayed audio work across modes: Members 1/4.
 - Backend-disabled judge tools stay disabled regardless of display mode: Members 2/4.
 
-- Fresh instruction yields two real distinct candidates and deterministic selection: Member 2.
+- A discovered route triggers a fresh continuation without typed input; internal candidates are grounded in actual outcomes: Members 1/2/4.
+- Completed objectives remain completed; obsolete builds/dialogue cannot activate: Members 1/2/3/4.
 - Actual generated geometry is usable: Members 1/3.
 - Meaningful fact intervention affects dependent plans, not just wording: Member 2.
 - Refresh, replay and stale result displays agree with game: Members 1/2/4.

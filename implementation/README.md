@@ -29,7 +29,9 @@ One application/session supports **Play** (full-width game), **Inspect** (full-w
 
 ## What to integrate first
 
-**Prepared world → real state/events → two Director candidates → deterministic selection → one Blender build → browser load acknowledgment → backend activation → playable outcome.**
+**Prepared discoverable world → player takes their own route → committed consequences → retire obsolete plans → two internal next-storyline proposals → deterministic selection → one build if needed → browser readiness/backend activation → playable next beat.**
+
+Candidate cards are monitor evidence, not a mandatory player menu. Prove this loop without typing a goal. Each member guide now assigns discovery, milestone, supersession and causal-proof responsibilities; the current MOCK scaffold has not implemented them.
 
 Integrate at 11:45, 13:00 and 14:00; freeze new mechanics by 14:00. Keep 15:00–16:00 for real trials and 16:00–16:30 for submission. The full schedule remains in the PRD.
 

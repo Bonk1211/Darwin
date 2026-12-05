@@ -8,6 +8,14 @@ Your output feeds **Deliverable 1: Playable Game Frontend**; real job stages/met
 
 A view switch must never enqueue, cancel or restart Blender work. Keep job/asset IDs stable regardless of whether the game is visible. With Members 1/2, test starting a build in Demo, viewing progress in Inspect and returning to Play: one export, one acknowledgment effect and one activation. Inspect must show genuine progress while the hidden game loader still processes the asset. The Blender viewport is optional supplementary evidence, not a third required deliverable.
 
+## Construction after player discovery
+
+The player may bypass the encounter your current job was meant to support. Member 2 decides whether that plan is obsolete and supplies a new selected continuation; you never choose the story or schedule a second queue. Keep every output tied to its original job/generation/candidate/asset IDs. Never relabel an old bridge as the new storyline's asset.
+
+The discoverable alternate passage is prepared world geometry owned with Member 1 and must work before a new build is ready. Generate only the selected next beat's approved bridge/bell specification; reuse prepared assets when no new geometry is needed. A new storyline does not authorize arbitrary mechanics or Blender code.
+
+Joint failure test: start a retrieval-related build → player obtains the seal through another valid route → backend supersedes that job → let its result arrive late. It must not activate, erase the player’s route, reset the seal or overlap an uncertain running Blender operation. The next build starts only when the serial worker is safe, using fresh IDs and current placement constraints.
+
 ## Ownership
 
 Own `backend/builder/`, trusted Blender modelling/export scripts and compatibility/setup notes. Member 2 owns queue scheduling, persistent jobs and world activation. You own one build operation and its diagnostics, not another backend or a second job queue.

@@ -17,6 +17,10 @@ From `backend/`, run `uv run python -m app.export_contracts` after changing mode
 - Build progress is `{stage:"modeling"|"exporting"|"checking",message}`. Member 2 adds IDs and timestamps. The internal `BuildResult.local_path` never belongs in public responses. Its separate [internal fixture](fixtures/build-result.internal.json) must not be imported into the frontend.
 - `HealthResponse.status="mock"` and `builder_status="not_configured"` explicitly identify the development scaffold. Display mode is frontend-only and is absent from wire contracts.
 
+## Action-driven continuation handoff
+
+PRD 3.3 uses these candidates as internal planning evidence, not player choice buttons. Member 2 must trigger new generations from committed gameplay milestones and preserve causal source events/inherited facts. Existing supersession events retire incompatible pending plans after a player-discovered outcome. Optional goals are supplementary. No new fields or endpoints are introduced by this documentation update; any schema extensions need coordinated changes across both languages, exports and fixtures. The fixture below predates this behaviour and remains a transport/UI example, not proof of player discovery or a generated next storyline.
+
 ## Fixture meaning
 
 The fixture freezes a MOCK session at revision `4`, event cursor `8`, while the selected bridge is awaiting client readiness. The dragon cannot hear, so the bell candidate fails its hard precondition. The bridge candidate wins; its cells remain blocked in the snapshot until backend activation. The seal still belongs to the chamber and the dragon remains alive.
