@@ -1,5 +1,11 @@
 # Integration evidence
 
+## Agent Island and remote dashboard reconciliation — 5 December 2026
+
+Merged upstream `709d7d2` with the local Agent Island implementation, retaining the remote route timelines, game keyboard/viewport fixes and copy cleanup. Resolved the dashboard heading conflict as **Activity View** inside the shared presentation shell. PostgreSQL setup commits are retained in the reconciled history.
+
+Validation: **128 frontend tests**, both production builds, and the Agent Island browser regression passed. Browser coverage includes figure picking, keyboard access, presentation/generation preferences, preserved disclosures, narrow layout, shared reads without mutations, live stage updates, stale-generation isolation, reduced motion, hidden tabs, disconnection and WebGL loss. The existing controlled scene regression now navigates through Activity View to Build tools and scopes the connection status; persisted scene states/errors and unchanged-cursor recovery passed with no mutations, audio, page errors or 500px overflow. Bundle-size warnings remain. These controlled checks do not count toward the five real model/browser rehearsals.
+
 ## Native local PostgreSQL — 5 December 2026
 
 At the user's request, testing now uses portable PostgreSQL **17.12** on `127.0.0.1:54329`, without Docker or hosted Supabase. The official EDB archive's published SHA-256 was verified before extraction. The local cluster uses SCRAM authentication and the exact checked-in migration, with a separate restricted `darwin_local_app` login for the `darwin_local` application database. The existing setting remains named `SUPABASE_DB_URL`; no canonical schema or Store implementation was changed.
