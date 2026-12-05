@@ -3,6 +3,7 @@ import { useRuntime } from '../shared/runtime';
 import { GenerationPicker } from './MonitorTools';
 import { SessionEventLog } from './SessionEventLog';
 import { useDisclosurePreferences } from './preferences';
+import { PlayerBehavior } from './PlayerBehavior';
 import { AgentIsland } from './AgentIsland';
 import { deriveIslandState } from './islandState';
 import { islandPresence } from './islandPresence';
@@ -11,7 +12,7 @@ import { useMonitorAgents } from './monitorAgents';
 import './island.css';
 
 const viewKey = 'darwin.monitor.presentation';
-const views = ['Overview', 'Agent Island', 'Evidence'] as const;
+const views = ['Overview', 'Agent Island', 'Player behavior', 'Evidence'] as const;
 export type MonitorView = typeof views[number];
 function readView(options: readonly MonitorView[]): MonitorView {
   try {
@@ -53,7 +54,7 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
           document.getElementById(panel + index)?.focus();
         }}>{name}</button>)}
     </div>
-      {dataMode !== 'local' && <div className="island-generation" ref={controls}>
+      {dataMode !== 'local' && view !== 'Player behavior' && <div className="island-generation" ref={controls}>
         {snapshot && <span className="session-identifiers">Session {snapshot.session_id} · branch {snapshot.branch_id}</span>}
         {selectedGenerationId && <div className="generation-pin">
           <span>Pinned generation <code>{selectedGenerationId}</code></span>
@@ -83,7 +84,8 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
       </details>}
     </div>
     {/* Keep disclosures and existing scene reads mounted across presentation changes. */}
-    <div hidden={view === 'Agent Island'}>{children(view, changeView)}</div>
+    {view === 'Player behavior' && <PlayerBehavior />}
+    <div hidden={view === 'Agent Island' || view === 'Player behavior'}>{children(view, changeView)}</div>
     </div>
   </section>;
 }
