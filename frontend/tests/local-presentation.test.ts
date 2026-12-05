@@ -33,6 +33,7 @@ test('reduced motion keeps direction feedback but removes stride', () => {
 
 test('dragon attention points to the causal prop or guarded threshold', () => {
   assert.deepEqual(dragonLookTarget('distracted'),[7.5,0,4.5]);
+  assert.deepEqual(dragonLookTarget('distracted', [5.5, 0, 3.5]), [5.5, 0, 3.5]);
   assert.deepEqual(dragonLookTarget('alert'),[6.5,2,10]);
   assert.equal(dragonLookTarget('idle'),null);
   const first=dragonLookTarget('distracted')!;

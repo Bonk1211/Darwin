@@ -1,5 +1,5 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { WorldSnapshot } from '../../../contracts/types';
 import { Vector3, type Group, type OrthographicCamera } from 'three';
 import { cameraLookAt, cameraOffset, cameraZoom, followTarget } from './camera';
@@ -127,7 +127,7 @@ function Adventurer({ position, tick, reducedMotion }: { position: Vec3; tick: n
   </group>;
 }
 
-function Dragon({ mood, reducedMotion }: { mood: LocalState['dragon']; reducedMotion: React.RefObject<boolean> }) {
+function Dragon({ mood, reducedMotion, bellPosition }: { mood: LocalState['dragon']; reducedMotion: React.RefObject<boolean>; bellPosition?: Vec3 }) {
   const head = useRef<Group>(null);
   const wings = useRef<Group>(null);
   const look = useRef(new Vector3());
@@ -136,7 +136,7 @@ function Dragon({ mood, reducedMotion }: { mood: LocalState['dragon']; reducedMo
     if (!head.current || !wings.current) return;
     const idle = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.45) * .028;
     head.current.position.y = (mood === 'alert' ? .71 : .48) + idle;
-    const target = dragonLookTarget(mood);
+    const target = dragonLookTarget(mood, bellPosition);
     if (target && head.current.parent) {
       const local = head.current.parent.worldToLocal(look.current.set(...target)).sub(head.current.position);
       head.current.rotation.y = Math.atan2(-local.x, -local.z);
@@ -245,6 +245,13 @@ interface ScenarioSceneProps {
 function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, children, buildReplay = 0 }: ScenarioSceneProps) {
   const art = useSceneArt();
   const reducedMotion = useRef(false);
+  const ringingBell = useMemo(() => {
+    for (const id of snapshot?.activated_interaction_ids ?? []) {
+      const source = snapshot?.entities.find(entity => entity.interactions.some(i =>
+        i.interaction_id === id && i.type === 'ring' && i.parameters.target_entity_id === 'dragon_1'));
+      if (source) return source.position;
+    }
+  }, [snapshot?.entities, snapshot?.activated_interaction_ids]);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => { reducedMotion.current = preference.matches; };
@@ -266,10 +273,10 @@ function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, ch
       castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-21} shadow-camera-right={21}
       shadow-camera-top={19} shadow-camera-bottom={-19} shadow-camera-far={44} shadow-normalBias={.035} />
     <RuinEnvironment player={state.player.position} reducedMotion={reducedMotion} />
-    <group name="arrival-marker" position={[rules.arrivalCell[0] + .5, 2.03, rules.arrivalCell[1] + .5]}>
+    {!snapshot && <group name="arrival-marker" position={[rules.arrivalCell[0] + .5, 2.03, rules.arrivalCell[1] + .5]}>
       <Part tint="goldShade" at={[0, 0, 0]} size={[.9, .025, .9]} shadow={false} />
       <Part tint="gold" at={[0, .018, 0]} size={[.55, .015, .55]} turn={[0, Math.PI / 4, 0]} shadow={false} />
-    </group>
+    </group>}
     {(snapshot ? snapshot.navigation.regions.filter(region => region.active).map(region => ({
       id: region.region_id, x: region.x, z: region.z, heightAtZ0: region.height_at_z0, gradeZ: region.grade_z, requiresBridge: region.requires_bridge,
     })) : SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge !== 'absent'))
@@ -281,7 +288,8 @@ function ScenarioContents({ state, onGroundClick, onUse, snapshot, onLiveUse, ch
       const dragon = id === 'dragon_1';
       const seal = id === 'seal_1';
       return <group key={id} name={id} position={position}>
-        {gate ? <Gate open={state.gateOpen} /> : dragon ? <Dragon mood={state.dragon} reducedMotion={reducedMotion} />
+        {gate ? <Gate open={state.gateOpen} /> : dragon ? <Dragon mood={state.dragon} reducedMotion={reducedMotion}
+          bellPosition={ringingBell} />
           : seal ? <Seal owned={state.sealOwned} /> : <Bell />}
         {!(seal && state.sealOwned) && <mesh dispose={null} geometry={art.geometry.hitbox}
           position={gate ? (state.gateOpen ? gateHandlePosition : [0, .83, .48]) : [0, dragon ? .57 : .77, 0]}

@@ -120,6 +120,12 @@ input { min-width: 0; width: 100%; background: #101813; color: #e0e9dd; border: 
 .ruin-objective span { font-size: .8rem; color: #C5C5AE; }
 .ruin-objective strong { margin-left: 7px; color: #F2D18A; }
 .ruin-objective .seal-owned { color: #F2D18A; }
+.ruin-guidance { margin: 0; max-width: 38ch; font-size: .85rem; line-height: 1.45; }
+.ruin-guidance[data-guidance-target]::before, .local-actions button[data-guided]::before {
+  content: ""; display: inline-block; width: .46em; height: .46em; margin: 0 .65em .13em .1em;
+  background: #ffd574; transform: rotate(45deg);
+}
+.local-actions button[data-guided] { color: #ffe5a6; border-color: #bba066; }
 .ruin-hud { padding: 4px 16px 12px; }
 .ruin-feedback, .ruin-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .ruin-feedback { min-height: 52px; }

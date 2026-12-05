@@ -552,6 +552,9 @@ def test_results_project_to_valid_snapshots():
     snapshot = to_snapshot(g.state, last_event_id=7, scene_summaries=[], generation_summaries=[])
     WorldSnapshot.model_validate_json(snapshot.model_dump_json())
     assert snapshot.player.inventory == [SEAL_ID] and snapshot.facts['player.region'] == 'seal_terrace'
+    assert snapshot.activated_interaction_ids == [TOGGLE_GATE, PICKUP_SEAL]
+    legacy = snapshot.model_dump(exclude={'activated_interaction_ids'})
+    assert WorldSnapshot.model_validate(legacy).activated_interaction_ids == []
 
 
 def test_finished_route_with_pending_use_resolves_like_an_arrival():

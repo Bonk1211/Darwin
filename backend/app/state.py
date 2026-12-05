@@ -46,9 +46,9 @@ class WorldState(Contract):
     navigation: Navigation
     active_objective: Objective | None
     active_generation_id: Id | None
+    activated_interaction_ids: list[Id]  # committed interaction_activated predicates
     # Private bookkeeping (not in the snapshot):
     completed_objective_ids: list[Id]  # completed objectives can never be reissued
-    activated_interaction_ids: list[Id]  # for interaction_activated predicates
     recorded_milestone_ids: list[Id]  # one-shot milestones already recorded (dedupe key)
 
 
@@ -76,6 +76,7 @@ def to_snapshot(state: WorldState, *, last_event_id: int, scene_summaries: list[
         entities=[entity.model_copy(deep=True) for entity in state.entities],
         facts=dict(state.facts),
         evidence=[item.model_copy(deep=True) for item in state.evidence],
+        activated_interaction_ids=list(state.activated_interaction_ids),
         active_objective=state.active_objective.model_copy(deep=True) if state.active_objective else None,
         scene_summaries=list(scene_summaries),
         generation_summaries=list(generation_summaries),
