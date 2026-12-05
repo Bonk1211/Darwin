@@ -8,7 +8,7 @@
 .route-legend .route-key-expected { border-color: var(--route-gold); border-top-style: dashed; }
 .route-comparison-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
 .route-map-column { min-width: 0; padding: 20px; }
-.route-map { max-width: 44rem; margin: 0 auto; }
+.route-map { max-width: 40rem; margin: 0 auto; }
 .route-map-heading { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; }
 .route-map-heading > span:last-child { font-size: 12px; color: #a7baab; }
 .route-map svg { display: block; width: 100%; height: auto; border-radius: 10px; }
