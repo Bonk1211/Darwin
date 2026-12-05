@@ -34,8 +34,9 @@ async (page) => {
       const requestStart = requests.length;
       await p.goto(`${origin}/?session=${encodeURIComponent(initial.session_id)}`);
       // An empty fresh session may flush proxy headers with the first 15-second heartbeat.
-      await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor({ timeout: 25000 });
+      await p.getByRole('status', { name: 'Connection: connected' }).waitFor({ timeout: 25000 });
       check(await p.evaluate(() => EventSource.toString().includes('[native code]')), 'EventSource must be native');
+      await p.getByRole('tab', { name: 'Evidence' }).click();
       let inputSeq = initial.last_input_seq;
       const timings = [];
       let lastCommand;
@@ -100,7 +101,7 @@ async (page) => {
       if (route === 'side_route') {
         stage = `${route}: disconnected monitor`;
         await context.setOffline(true);
-        await p.getByRole('status').filter({ hasText: 'Displayed records may be stale.' }).waitFor();
+        await p.getByRole('status', { name: /Connection: (offline|reconnecting)/ }).waitFor();
         check(await p.locator('.monitor-flow').innerText() === beforeRefresh, 'Disconnect discarded the last committed state');
         // Submit through the supplied page's separate, online context while this monitor is offline.
         const response = await page.request.post(`${api}/commands`, { data: {
@@ -115,7 +116,7 @@ async (page) => {
         stage = `${route}: reconnect and replay`;
         await context.setOffline(false);
         await p.getByText('player_1 closed gate_1.', { exact: true }).waitFor({ timeout: 15000 });
-        await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+        await p.getByRole('status', { name: 'Connection: connected' }).waitFor();
         const recovered = await (await context.request.get(api)).json();
         await p.getByText(`Event trail (${recovered.last_event_id})`, { exact: true }).waitFor();
         check(recovered.facts['seal.owner'] === 'player_1' && recovered.active_objective === null, 'Reconnect lost completed achievement');

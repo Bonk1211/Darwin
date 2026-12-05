@@ -46,13 +46,13 @@ export function AgentIsland({ state, active, idleMotion, onActivity }: { state: 
             <Canvas orthographic shadows dpr={[1, 1.5]} camera={{ position: [11, 14, 17], zoom: 45, near: .1, far: 100 }}
               frameloop={reduced || !(state.live || idleMotion) ? 'demand' : 'always'}
               onCreated={({ gl }) => { gl.domElement.setAttribute('aria-hidden', 'true'); }}
-              fallback={<p>WebGL unavailable. Use the role buttons or Activity View.</p>}>
+              fallback={<p>WebGL unavailable. Use the role buttons or Overview.</p>}>
               <IslandScene state={state} selected={selected} reduced={reduced} idleMotion={idleMotion} onSelect={inspect} onLabels={setLabels} onFailure={() => setFailed(true)} />
             </Canvas>
           </IslandBoundary>}
           {!failed && labels.map(label => <span key={label.id} className={`island-map-label ${selected === label.id ? 'is-selected' : ''}`}
             style={{ left: `${label.x}%`, top: `${label.y}%` }}>{roleInfo[label.id].name}</span>)}
-          {failed && <div className="island-fallback" role="alert"><p>The 3D island is unavailable. Recorded role details remain accessible below.</p><button onClick={onActivity}>Open Activity View</button></div>}
+          {failed && <div className="island-fallback" role="alert"><p>The 3D island is unavailable. Recorded role details remain accessible below.</p><button onClick={onActivity}>Open Overview</button></div>}
           <div className="island-map-legend">Map table → Archive → Workshop → Gateway</div>
         </div>
         <div className="island-role-buttons" aria-label="Inspect pipeline roles">
