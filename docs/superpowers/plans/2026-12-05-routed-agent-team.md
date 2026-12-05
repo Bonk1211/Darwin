@@ -17,7 +17,7 @@
 - No model/network waits while holding a database transaction or session lock.
 - All LLM calls use OpenRouter; Luna Decisions chooses model tiers without deterministic complexity routing.
 - Exactly two normal candidates; retain trusted bridge/bell templates and all current geometry/navigation limits.
-- A 30-second shared proposal deadline includes routing, Director, Builder and any repair; Narrative shares that deadline but never blocks activation.
+- A 60-second shared proposal deadline includes routing, Director, Builder and any repair; Narrative shares that deadline but never blocks activation.
 - At most one repair cycle per generation; one rerouting request for failed roles and one retry per failed role within that cycle; no SDK hidden retries.
 - Cancel or ignore superseded work; never undo committed achievements or emit late dialogue for obsolete plans.
 - Keep existing v3 gameplay contracts readable; agent evidence is a new read-only API, not a breaking generation/event change.
@@ -122,3 +122,6 @@ Current working tree includes uncommitted generation/repair and input-heartbeat 
 Coverage: role ownership and conditional delegation (2–3); Luna-only model selection and OpenRouter paths (1); repair/deadline/supersession (3–4); Supabase/recovery/narrative (4); visible contributions (5); hosted gameplay and latency evidence (6). All five Review Focus conditions have named tests. Task 2 publishes shared evidence types before Tasks 3–5 consume them. Existing APIs and fake provider fixtures remain supported.
 
 Native implementation was selected by the user and completed on `codex/routed-agent-team`. Tasks 1–5 are implemented and tested; Task 6 evidence is recorded in [verification](../../scenarios/evidence/agent-team/verification.md). The whole-change review and regression fix pass are complete. This plan preserves its original task checklist as the design record; use the verification report for observed results and deviations.
+
+
+Reliability revision (5 December 2026): reject Director-owned structural errors before specialist calls; retain bounded field-level schema feedback; cancel obsolete Narrative before regenerating its Director brief. Keep exactly one repair cycle. The shared model-work deadline increased from 30s to 60s because measured repair paths exhausted 30s; this is a safety cap, not a latency target or browser-activation SLA. Persistence and readiness can add time. Luna still selects every worker tier.

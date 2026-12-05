@@ -51,7 +51,7 @@
           "items": {
             "$ref": "#/$defs/AgentTaskRecord"
           },
-          "maxItems": 16,
+          "maxItems": 24,
           "title": "Tasks",
           "type": "array"
         }
@@ -94,7 +94,8 @@
             "router",
             "director",
             "builder",
-            "narrative"
+            "narrative",
+            "composer"
           ],
           "title": "Role",
           "type": "string"
@@ -132,6 +133,18 @@
           ],
           "default": null,
           "title": "Actual Model"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Request Id"
         },
         "started_at": {
           "anyOf": [
@@ -1889,6 +1902,7 @@
                 "generation.started": "#/$defs/GenerationStartedEvent",
                 "generation.superseded": "#/$defs/GenerationSupersededEvent",
                 "milestone.recorded": "#/$defs/MilestoneRecordedEvent",
+                "music.ready": "#/$defs/MusicReadyEvent",
                 "objective.completed": "#/$defs/ObjectiveCompletedEvent",
                 "outcome.committed": "#/$defs/OutcomeCommittedEvent",
                 "scene.activated": "#/$defs/SceneActivatedEvent",
@@ -1939,6 +1953,9 @@
               },
               {
                 "$ref": "#/$defs/DialogueCancelledEvent"
+              },
+              {
+                "$ref": "#/$defs/MusicReadyEvent"
               },
               {
                 "$ref": "#/$defs/WorldChangedEvent"
@@ -3379,6 +3396,158 @@
         "destination"
       ],
       "title": "MoveToPayload",
+      "type": "object"
+    },
+    "MusicReadyEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": 3,
+          "title": "Contract Version",
+          "type": "integer"
+        },
+        "event_id": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Event Id",
+          "type": "integer"
+        },
+        "session_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "command_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command Id"
+        },
+        "generation_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Generation Id"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scene Id"
+        },
+        "type": {
+          "const": "music.ready",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MusicReadyPayload"
+        }
+      },
+      "required": [
+        "contract_version",
+        "event_id",
+        "session_id",
+        "branch_id",
+        "revision",
+        "timestamp",
+        "command_id",
+        "generation_id",
+        "scene_id",
+        "type",
+        "payload"
+      ],
+      "title": "MusicReadyEvent",
+      "type": "object"
+    },
+    "MusicReadyPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "music_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Music Id",
+          "type": "string"
+        },
+        "generation_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "requires_revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Requires Revision",
+          "type": "integer"
+        },
+        "audio_url": {
+          "pattern": "^/assets/[A-Za-z0-9_-]+\\.mp3$",
+          "title": "Audio Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "music_id",
+        "generation_id",
+        "branch_id",
+        "requires_revision",
+        "audio_url"
+      ],
+      "title": "MusicReadyPayload",
       "type": "object"
     },
     "Navigation": {
@@ -6067,6 +6236,17 @@
             }
           ],
           "title": "Movement"
+        },
+        "background_music": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MusicReadyPayload"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -6138,6 +6318,7 @@
           "generation.started": "#/$defs/GenerationStartedEvent",
           "generation.superseded": "#/$defs/GenerationSupersededEvent",
           "milestone.recorded": "#/$defs/MilestoneRecordedEvent",
+          "music.ready": "#/$defs/MusicReadyEvent",
           "objective.completed": "#/$defs/ObjectiveCompletedEvent",
           "outcome.committed": "#/$defs/OutcomeCommittedEvent",
           "scene.activated": "#/$defs/SceneActivatedEvent",
@@ -6188,6 +6369,9 @@
         },
         {
           "$ref": "#/$defs/DialogueCancelledEvent"
+        },
+        {
+          "$ref": "#/$defs/MusicReadyEvent"
         },
         {
           "$ref": "#/$defs/WorldChangedEvent"

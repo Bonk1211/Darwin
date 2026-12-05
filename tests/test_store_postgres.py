@@ -259,3 +259,85 @@ async def test_lost_engine_commit_resolves_immutable_generation_event(store,monk
     assert len(result.events)==1
     assert (await store.get_generation('s_one','gen_one')).status=='planning'
     assert len(await store.events_after('s_one',0))==1
+
+
+@pytest.mark.parametrize('owned', [True, False])
+@pytest.mark.asyncio
+async def test_cancelled_owner_check_finishes_without_cancelling_shared_connection(owned):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from app.store import RuntimeOwnershipLost
+
+    started, release = asyncio.Event(), asyncio.Event()
+    queries, interrupted = [], []
+
+    async def execute(query):
+        queries.append(query)
+        started.set()
+        try:
+            await release.wait()
+        except asyncio.CancelledError:
+            interrupted.append(True)
+            raise
+        return SimpleNamespace(fetchone=AsyncMock(return_value={'owned': owned}))
+
+    instance = Store('unused')
+    instance._owner = SimpleNamespace(execute=execute)
+    check = asyncio.create_task(instance.check_owner())
+    following = None
+    try:
+        await started.wait()
+        check.cancel()
+        await asyncio.sleep(0)
+        check.cancel()  # ASGI cancellation can repeat while the query is finishing.
+        await asyncio.sleep(0)
+        assert interrupted == [], 'Request cancellation must not reach the advisory-lock connection'
+        assert not check.done(), 'Join the protected query before releasing its serialization lock'
+        following = asyncio.create_task(instance.check_owner())
+        await asyncio.sleep(0)
+        assert len(queries) == 1
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await check
+        if owned:
+            await following
+            assert not instance._ownership_lost
+            assert len(queries) == 2
+        else:
+            with pytest.raises(RuntimeOwnershipLost):
+                await following
+            assert instance._ownership_lost
+            assert len(queries) == 1, 'A lost owner must stay fenced, never reacquire'
+    finally:
+        release.set()
+        await asyncio.gather(check, *([following] if following is not None else []), return_exceptions=True)
+
+
+@pytest.mark.parametrize(('closed', 'unlock_fails'), [(False, False), (False, True), (True, False)])
+@pytest.mark.asyncio
+async def test_close_unlocks_owner_before_pooler_disconnect_and_always_closes(closed, unlock_fails):
+    from types import SimpleNamespace
+
+    calls = []
+
+    async def execute(query):
+        assert query == 'SELECT pg_advisory_unlock(68421, 1)'
+        calls.append('unlock')
+        if unlock_fails:
+            raise psycopg.OperationalError('injected unlock failure')
+
+    async def owner_close(): calls.append('owner close')
+    async def pool_close(): calls.append('pool close')
+
+    instance = Store('unused')
+    instance._owner = SimpleNamespace(closed=closed, execute=execute, close=owner_close)
+    instance.pool = SimpleNamespace(close=pool_close)
+    if unlock_fails:
+        with pytest.raises(psycopg.OperationalError, match='injected unlock failure'):
+            await instance.close()
+    else:
+        await instance.close()
+    assert calls == ([] if closed else ['unlock']) + ['owner close', 'pool close']
+    assert instance._owner is None and instance.pool is None
+    await instance.close()
+    assert calls == ([] if closed else ['unlock']) + ['owner close', 'pool close']

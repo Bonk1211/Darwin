@@ -20,7 +20,7 @@ from typing import Literal
 
 from app.contracts import (
     CONTRACT_VERSION, Contract, Count, Entity, Evidence, Facts, GenerationSummary, Id, Movement,
-    Navigation, Objective, Player, SceneSummary, UtcDatetime, Vec3, WorldSnapshot,
+    MusicReadyPayload, Navigation, Objective, Player, SceneSummary, UtcDatetime, Vec3, WorldSnapshot,
 )
 from app.navigation import region_at
 
@@ -53,7 +53,7 @@ class WorldState(Contract):
 
 
 def to_snapshot(state: WorldState, *, last_event_id: int, scene_summaries: list[SceneSummary],
-                generation_summaries: list[GenerationSummary]) -> WorldSnapshot:
+                generation_summaries: list[GenerationSummary], background_music: MusicReadyPayload | None = None) -> WorldSnapshot:
     """Public view of the state. `last_event_id` must be read in the same transaction as the state."""
     x, y, z = state.player_position
     region = region_at(x, z, state.navigation)
@@ -70,6 +70,7 @@ def to_snapshot(state: WorldState, *, last_event_id: int, scene_summaries: list[
         last_event_id=last_event_id,
         simulated_at=state.simulated_at,
         active_generation_id=state.active_generation_id,
+        background_music=background_music,
         player=Player(entity_id=state.player_id, position=(x, y, z), cell=(math.floor(x), math.floor(z)),
                       region_id=region.region_id, inventory=list(state.inventory)),
         entities=[entity.model_copy(deep=True) for entity in state.entities],

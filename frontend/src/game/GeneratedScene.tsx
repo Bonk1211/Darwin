@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
 import type { Entity, SceneErrorCode, SceneRecord } from '../../../contracts/types';
 import { compileSceneGeometry, createSceneGeometry, disposeSceneGeometry, ScenePreparationError } from './sceneRecipes';
+import { FlyingAssembly } from './FlyingBricks';
 
 export function GeneratedScene({ record, entity, onResult }: {
   record: SceneRecord;
@@ -37,7 +38,9 @@ export function GeneratedScene({ record, entity, onResult }: {
       gl.getContext().isContextLost() ? 'failed' : 'ready', gl.getContext().isContextLost() ? 'WEBGL_CONTEXT_LOST' : null);
   });
   if (!group) return null;
-  return <group position={entity.position} rotation={[0, entity.yaw, 0]} visible={record.status === 'active' && entity.status === 'active'}>
-    <primitive object={group} dispose={null} />
+  return <group position={entity.position} rotation={[0, entity.yaw, 0]}>
+    <FlyingAssembly key={sceneId} active={record.status === 'active' && entity.status === 'active'}>
+      <primitive object={group} dispose={null} />
+    </FlyingAssembly>
   </group>;
 }

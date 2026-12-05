@@ -61,8 +61,35 @@ def test_agent_evidence_roundtrip():
     record=AgentRunRecord(generation_id='g1',branch_id='b1',source_revision=0,tasks=[task])
     assert AgentRunRecord.model_validate_json(record.model_dump_json())==record
     with pytest.raises(ValidationError): task.model_validate({**task.model_dump(),'duration_ms':float('nan')})
-    with pytest.raises(ValidationError): record.model_validate({**record.model_dump(),'tasks':[task]*17})
+    with pytest.raises(ValidationError): record.model_validate({**record.model_dump(),'tasks':[task]*25})
 
+
+def test_brief_problems_accepts_valid_roles_before_building():
+    from app.agents import brief_problems, NarrativeBrief
+    briefs,_=split_draft()
+    briefs.candidates[0].narrative=NarrativeBrief(speaker_id='dragon_1',purpose='Guide the crossing')
+    assert brief_problems(briefs,seal_owned_ctx())==[]
+
+
+def test_brief_problems_rejects_unbacked_sound_distraction():
+    from app.agents import brief_problems
+    briefs,_=split_draft()
+    briefs.candidates[1].interactions=[]
+    assert 'candidate[b]: sound_distraction requires a ring interaction.' in brief_problems(briefs,seal_owned_ctx())
+
+
+@pytest.mark.parametrize('problem',['grounding','objective','socket','socket_entity','entity_collision','speaker','authored_interaction'])
+def test_brief_problems_rejects_unknown_references_before_building(problem):
+    from app.agents import brief_problems, NarrativeBrief
+    briefs,_=split_draft(); first=briefs.candidates[0]
+    if problem=='grounding': first.grounded_in_event_ids=[99999]
+    elif problem=='objective': first.objective.all_of[0].parameters.entity_id='unknown'
+    elif problem=='socket': first.geometry.socket_id='unknown'
+    elif problem=='socket_entity': first.geometry.entity_id='another_bridge'
+    elif problem=='entity_collision': first.geometry.entity_id='dragon_1'
+    elif problem=='speaker': first.narrative=NarrativeBrief(speaker_id='player_1',purpose='Guide')
+    else: briefs.candidates[1].interactions[0].interaction_id='invented_ring'
+    assert brief_problems(briefs,seal_owned_ctx())
 
 def test_post_bell_director_schema_and_canonical_binding():
     from app.agents import action_batch_schema, available_actions, resolve_briefs
@@ -129,3 +156,24 @@ def test_bridge_requires_an_unused_socket_and_missing_dragon_facts_offer_no_dist
     actions = available_actions(ctx)
     assert 'cross_bridge_1' not in actions
     assert 'ring_bell_1' not in actions
+
+
+def test_canonical_generated_bell_without_socket_passes_early_validation():
+    from app.agents import action_batch_schema, available_actions, brief_problems, resolve_briefs
+    from test_director import start_ctx
+
+    ctx = start_ctx()
+    actions = available_actions(ctx)
+    candidates = [dict(
+        key=key, title=title, grounded_in_event_ids=[], preconditions=[], intent_matches=[], narrative=None,
+        action_ids=[action], objective={'objective_id': action, 'description': title,
+            'all_of': [{'type': 'interaction_activated', 'parameters': {'interaction_id': interaction}}]},
+    ) for key, title, action, interaction in (
+        ('a', 'Ring the new bell', 'place_bell_2', 'ring_bell_2'),
+        ('b', 'Open the side gate', 'toggle_gate_1', 'toggle_gate_1'),
+    )]
+    briefs = resolve_briefs(action_batch_schema(tuple(actions), tuple(ctx.reachable_destinations))(candidates=candidates),
+                             actions, ctx)
+    assert briefs.candidates[0].geometry.template == 'bell'
+    assert briefs.candidates[0].geometry.socket_id is None
+    assert brief_problems(briefs, ctx) == []

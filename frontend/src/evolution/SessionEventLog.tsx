@@ -19,6 +19,7 @@ function message(event: EngineEvent): string {
     case 'scene.failed': return `${event.payload.scene_id} · ${event.payload.code}`;
     case 'dialogue.ready': return `${event.payload.speaker_id} · ${event.payload.text}`;
     case 'dialogue.cancelled': return event.payload.dialogue_id;
+    case 'music.ready': return `Background score ready · ${event.payload.music_id}`;
     case 'milestone.recorded': return event.payload.milestone_id;
   }
 }

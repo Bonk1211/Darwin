@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException
 
 from app import rules
@@ -352,7 +352,7 @@ class EngineRuntime:
         if not view.world_changed and not view.outcomes:
             state = view.state
         return to_snapshot(state, last_event_id=read.last_event_id, scene_summaries=read.scene_summaries,
-                           generation_summaries=read.generation_summaries)
+                           generation_summaries=read.generation_summaries, background_music=read.background_music)
 
     async def handle_command(self, session_id: str, cmd) -> CommandReceipt:
         body_hash = body_sha256(cmd)
@@ -495,6 +495,13 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     app.state.engine_runtime = runtime
     app.state.engine = engine
     app.state.commit_listeners = runtime.commit_listeners  # the engine is registered first
+
+    @app.get('/assets/{asset_id}.mp3', response_class=FileResponse)
+    async def audio_asset(asset_id: str):
+        path = engine.audio_assets.path(asset_id)
+        if path is None:
+            api_error(404, 'AUDIO_NOT_FOUND', 'Audio is unavailable.')
+        return FileResponse(path, media_type='audio/mpeg', headers={'Cache-Control': 'public, max-age=31536000, immutable'})
 
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException):

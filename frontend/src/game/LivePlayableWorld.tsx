@@ -8,6 +8,7 @@ import { keyDirection, movementKeys } from './input';
 import { useGameKeyboard } from './useGameKeyboard';
 import { ScenarioScene, type ScenePresentation } from './ScenarioScene';
 import { GeneratedScene } from './GeneratedScene';
+import { PlanningBricks } from './FlyingBricks';
 import { ScenePreparationError, validateSceneRecipe } from './sceneRecipes';
 import { GraphicsBoundary, WatchGraphics, type GraphicsStatus } from './PlayableWorld';
 
@@ -84,7 +85,9 @@ function LiveScene({ snapshot, report, onUse, onGroundClick }: {
     dragon: snapshot.facts['dragon.distracted'] ? 'distracted' : snapshot.facts['dragon.alert'] ? 'alert' : 'idle',
     sealOwned: snapshot.player.inventory.includes('seal_1'), bridge: snapshot.facts['bridge.active'] ? 'active' : 'absent',
   };
+  const planning = snapshot.generation_summaries.filter(generation => ['planning', 'selecting'].includes(generation.status)).at(-1);
   return <ScenarioScene state={state} snapshot={snapshot} onUse={() => {}} onLiveUse={onUse} onGroundClick={onGroundClick}>
+    {planning && <PlanningBricks key={planning.generation_id} position={snapshot.player.position} />}
     {snapshot.scene_summaries.filter(scene => scene.status === 'active' || scene.status === 'awaiting_client').map(summary =>
       <SceneLoader key={summary.scene_id} snapshot={snapshot} summary={summary} report={report} onUse={onUse} />)}
   </ScenarioScene>;
@@ -212,6 +215,7 @@ export function LivePlayableWorld() {
   useGameKeyboard({ onKeyDown: keyDown, onKeyUp: keyUp, suspendInput: suspend });
 
   if (!snapshot) return <section className="world"><p role="status">Waiting for the live server session…</p></section>;
+  const preparing = snapshot.generation_summaries.some(generation => ['planning', 'selecting', 'awaiting_client'].includes(generation.status));
   return <section className="world local-world" aria-labelledby="live-world-title">
     <div className="ruin-stage">
       <div ref={surface} className="canvas-wrap local-surface" role="group" tabIndex={0} aria-label="Live playable ruins" aria-describedby="live-controls"
@@ -232,7 +236,7 @@ export function LivePlayableWorld() {
     </div>
     <div className="ruin-objective"><h2 id="live-world-title">{snapshot.active_objective?.description ?? 'Explore the ruins'}</h2>
       <span>Royal seal <strong>{snapshot.player.inventory.includes('seal_1') ? '1' : '0'} / 1</strong></span></div>
-    <div className="world-footer ruin-hud"><div className="ruin-feedback"><p role="status">{notice}</p>
+    <div className="world-footer ruin-hud"><div className="ruin-feedback"><p role="status">{preparing ? 'The next chapter is taking shape…' : notice}</p>
       <div className="local-actions" role="group" aria-label="Live world actions">
         {snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried' && entity.interactions.length > 0).map(entity => {
           const interaction = entity.interactions.find(item => item.type !== 'inspect') ?? entity.interactions[0];

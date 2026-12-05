@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import Field, create_model, model_validator
 from app.director import (DraftModel, DirectorDraft, CandidateDraft, ObjectiveDraft, PreconditionDraft,
     DirectorContext, InteractionDraft, EntityDraft, NavigationPatchDraft, SceneSpecDraft, DialogueDraft, SYSTEM_PROMPT,
-    destination_objective_schema, bind_objective)
+    destination_objective_schema, bind_objective, mechanic_problems, _predicate_reasons)
 from app.contracts import MechanicTag, IntentTag
 
 Key = Literal['a','b']
@@ -156,6 +156,43 @@ class NarrativeBatch(DraftModel):
     items: list[NarrativeOutput] = Field(max_length=2)
 
 
+def brief_problems(briefs: BriefBatch, ctx: DirectorContext) -> list[str]:
+    """Reject Director-owned errors before spending calls on dependent specialists."""
+    reasons = []
+    existing = {e.entity_id for e in ctx.entities}
+    authored = {i.interaction_id: i for e in ctx.entities for i in e.interactions}
+    sockets = {s.socket_id: s for s in ctx.sockets}
+    for brief in briefs.candidates:
+        prefix = f'candidate[{brief.key}]'
+        geometry = brief.geometry
+        known = existing | {ctx.player.entity_id} | ({geometry.entity_id} if geometry else set())
+        interactions = set(authored) | {i.interaction_id for i in brief.interactions}
+        reasons += mechanic_problems(brief.mechanic_tags, brief.interactions, brief.objective, prefix=prefix,
+            has_bridge=(geometry is not None and geometry.template == 'bridge') or ctx.facts.get('bridge.active') is True)
+        reasons += _predicate_reasons(f'{prefix} objective', brief.objective.all_of, known, interactions)
+        unknown = sorted(set(brief.grounded_in_event_ids) - ctx.known_event_ids())
+        if unknown:
+            reasons.append(f'{prefix}: grounded_in_event_ids cites unknown events {unknown[:5]}.')
+        if geometry:
+            socket = sockets.get(geometry.socket_id)
+            if socket is None and (geometry.template == 'bridge' or geometry.socket_id is not None):
+                reasons.append(f'{prefix}: geometry references unknown socket {geometry.socket_id!r}.')
+            elif geometry.template == 'bridge' and (socket.kind != 'bridge' or socket.entity_id != geometry.entity_id):
+                reasons.append(f'{prefix}: bridge must preserve its socket entity_id {socket.entity_id!r}.')
+            if geometry.entity_id in existing | {ctx.player.entity_id}:
+                reasons.append(f'{prefix}: new geometry entity collides with an existing entity.')
+        if brief.narrative and brief.narrative.speaker_id not in existing:
+            reasons.append(f'{prefix}: narrative speaker must be an existing non-player entity.')
+        for interaction in brief.interactions:
+            if interaction.entity_id in existing:
+                original = authored.get(interaction.interaction_id)
+                if original is None or original.model_dump() != interaction.model_dump():
+                    reasons.append(f'{prefix}: interaction {interaction.interaction_id!r} must copy its authored definition exactly.')
+            elif interaction.entity_id not in known:
+                reasons.append(f'{prefix}: interaction references unknown entity {interaction.entity_id!r}.')
+    return reasons
+
+
 def assemble(briefs: BriefBatch, built: BuildBatch) -> DirectorDraft:
     expected={c.key for c in briefs.candidates if c.geometry is not None}
     if len(built.items)!=len(expected) or {i.key for i in built.items}!=expected:
@@ -187,5 +224,5 @@ For a new crossing, select its cross action and matching far_landing destination
 the next action. When adding geometry, request route guidance via narrative from an existing speaker.
 Keep titles and objectives short. Return only the action brief fields. On repair, revise the cited error.""",
  'builder': SYSTEM_PROMPT.split('Hard rules:',1)[1] + '\nROLE OVERRIDE: Return BuildBatch only, one item per non-null geometry brief, keyed by candidate key. Preserve requested entity_id/template. Copy the requested authored socket position and navigation regions exactly. A bridge uses span_m, thickness 0.3, deck_width_m, yaw 0, no barrier updates. Do not change objectives, authored interactions or invent mechanics. SceneSpec has template, template_version, dimensions_m, detail. Entities have entity_id, template, position, yaw.',
- 'narrative': SYSTEM_PROMPT.split('Hard rules:',1)[1] + '\nROLE OVERRIDE: Return NarrativeBatch only for the supplied narrative briefs, keyed by candidate key. At most two lines, each <=200 characters. Give useful route/objective guidance linked to the actual player history. Only the selected plan will speak after activation. Use the exact existing speaker from the brief. Never claim objective completion or an uncommitted consequence. Conditions use only supported predicate grammar. No world mutations or new character behaviours.'
+ 'narrative': SYSTEM_PROMPT.split('Hard rules:',1)[1] + '\nROLE OVERRIDE: Return NarrativeBatch only for the supplied narrative briefs, keyed by candidate key. At most two lines, each <=200 characters. Give useful route/objective guidance linked to the actual player history. Only the selected plan will speak after activation. Use the exact existing speaker from the brief. When npc_speech_required is true, every item must start with a short nonempty line with requires=[] so the NPC speaks immediately after activation. Never claim objective completion or an uncommitted consequence. Conditions use only supported predicate grammar. No world mutations or new character behaviours.'
 }

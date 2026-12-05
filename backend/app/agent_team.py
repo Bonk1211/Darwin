@@ -6,7 +6,9 @@ import uuid
 from datetime import datetime, timezone
 
 from pydantic import ValidationError
-from app.agents import BuildBatch, NarrativeBatch, ROLE_PROMPTS, assemble, available_actions, action_batch_schema, resolve_briefs
+from app.audio import AudioClient, AudioError, MUSIC_MODEL, SPEECH_MODEL
+from app.agents import (BuildBatch, NarrativeBatch, NarrativeBrief, ROLE_PROMPTS, assemble, available_actions,
+    action_batch_schema, resolve_briefs, brief_problems)
 from app.contracts import AgentTaskRecord
 from app.director import DirectorError, _redact, _secret_values, _predicate_reasons
 from app.model_client import ModelClient
@@ -21,9 +23,10 @@ def artifact(value):
 
 
 class AgentTeam:
-    def __init__(self,client,pool,router_model='openai/gpt-6-luna-decisions'):
+    def __init__(self,client,pool,router_model='openai/gpt-6-luna-decisions', *, audio=None):
         self.client,self.pool=client,pool
         self.router=ModelRouter(client,pool,router_model)
+        self.audio=audio
 
     @classmethod
     def from_env(cls):
@@ -34,18 +37,62 @@ class AgentTeam:
         if not key: raise ValueError('OPENROUTER_API_KEY is required for the agent team')
         return cls(ModelClient(key),ModelPool(os.environ.get('DARWIN_FAST_MODEL','openai/gpt-6-luna'),
             os.environ.get('DARWIN_REASONING_MODEL','openai/gpt-6-astra')),
-            os.environ.get('DARWIN_ROUTER_MODEL','openai/gpt-6-luna-decisions'))
+            os.environ.get('DARWIN_ROUTER_MODEL','openai/gpt-6-luna-decisions'), audio=AudioClient(key))
 
     def start(self,ctx,*,validate,report):
         return TeamJob(self,ctx,validate,report)
 
-    async def close(self): await self.client.close()
+    async def speech(self,text,*,report,parent_task_id=None):
+        return await self._media('narrative',SPEECH_MODEL,{'text':text},report,parent_task_id,
+                                 lambda deadline:self.audio.synthesize(text,deadline=deadline),20)
+
+    async def compose(self,prompt,*,report,parent_task_id=None):
+        return await self._media('composer',MUSIC_MODEL,{'prompt':prompt},report,parent_task_id,
+                                 lambda deadline:self.audio.compose(prompt,deadline=deadline),60)
+
+    async def _media(self,role,model,payload,report,parent_task_id,operation,timeout_seconds):
+        if self.audio is None:
+            raise AudioError('AUDIO_NOT_CONFIGURED','Audio generation is not configured.')
+        record=AgentTaskRecord(task_id='agent_'+uuid.uuid4().hex[:20],parent_task_id=parent_task_id,
+            role=role,attempt=1,status='running',requested_model=model,
+            started_at=datetime.now(timezone.utc),input_artifact=artifact(payload))
+        start=asyncio.get_running_loop().time()
+        try:
+            await report(record)
+            async with asyncio.timeout_at(start+timeout_seconds):
+                result=await operation(start+timeout_seconds)
+            usage=result.usage or {}
+            record=record.model_copy(update={'status':'succeeded','actual_model':result.actual_model,
+                'request_id':result.request_id,'input_tokens':usage.get('input_tokens',usage.get('prompt_tokens')),
+                'output_tokens':usage.get('output_tokens',usage.get('completion_tokens')),'cost_usd':usage.get('cost'),
+                'output_artifact':artifact({'kind':'music' if role=='composer' else 'speech',**payload,
+                                           'audio_bytes':len(result.data),'request_id':result.request_id})})
+            return result
+        except asyncio.CancelledError:
+            record=record.model_copy(update={'status':'cancelled'}); raise
+        except TimeoutError:
+            message=f'{role.capitalize()} audio exceeded its {timeout_seconds}s deadline.'
+            record=record.model_copy(update={'status':'failed','validation_errors':[message]})
+            raise AudioError('AUDIO_TIMEOUT',message) from None
+        except Exception as error:
+            message=str(error) if isinstance(error,AudioError) else 'Audio generation failed.'
+            record=record.model_copy(update={'status':'failed','validation_errors':[message]})
+            raise AudioError(error.code if isinstance(error,AudioError) else 'AUDIO_UNAVAILABLE',message) from None
+        finally:
+            record=record.model_copy(update={'ended_at':datetime.now(timezone.utc),
+                'duration_ms':(asyncio.get_running_loop().time()-start)*1000})
+            await report(record)
+
+    async def close(self):
+        try: await self.client.close()
+        finally:
+            if self.audio is not None: await self.audio.close()
 
 
 class TeamJob:
     def __init__(self,team,ctx,validate,report):
         self.team,self.ctx,self.validate,self.report=team,ctx,validate,report
-        self.deadline=asyncio.get_running_loop().time()+30
+        self.deadline=asyncio.get_running_loop().time()+60
         self.attempt=1
         self.choices={}
         self.tasks=set()
@@ -80,13 +127,16 @@ class TeamJob:
         start=asyncio.get_running_loop().time()
         await self.report(record)
         try:
+            if asyncio.get_running_loop().time() >= self.deadline:
+                raise TimeoutError()
             async with asyncio.timeout_at(self.deadline): result=await operation()
             if role=='router':
                 output={'choices':{k:{'tier':v.tier,'probabilities':v.probabilities} for k,v in result.choices.items()},'questions':result.questions}
-                usage=result.response.get('usage') or {}; actual=result.response.get('model')
+                usage=result.response.get('usage') or {}; actual=result.response.get('model'); request_id=result.response.get('id')
             else:
-                output=result.parsed.model_dump(mode='json'); usage=result.usage or {}; actual=result.actual_model
+                output=result.parsed.model_dump(mode='json'); usage=result.usage or {}; actual=result.actual_model; request_id=result.request_id
             record=record.model_copy(update={'status':'succeeded','actual_model':actual,'output_artifact':artifact(output),
+                'request_id':request_id,
                 'input_tokens':usage.get('input_tokens'),'output_tokens':usage.get('output_tokens'),
                 'cost_usd':usage.get('cost')})
             return result
@@ -115,6 +165,8 @@ class TeamJob:
     async def _generate(self,role,output_type,briefs=None,feedback=()):
         model=self.team.pool.model(self.choices[role].tier)
         payload={'context':self.ctx.model_dump(mode='json'),'repair_feedback':list(feedback)}
+        if role=='narrative':
+            payload['npc_speech_required']=self.team.audio is not None
         if role == 'director':
             payload['available_actions'] = {key: action.model_dump(mode='json', exclude_none=True)
                                             for key, action in self.available_actions.items()}
@@ -132,6 +184,16 @@ class TeamJob:
             output_artifact={'reason':'Director did not request this specialist.'}))
 
     async def _narrate(self,briefs,feedback=()):
+        if self.team.audio is not None:
+            speaker=next((e for e in self.ctx.entities if e.template in ('npc','dragon')
+                and e.status in ('active','prepared')
+                and not (e.template=='dragon' and self.ctx.facts.get('dragon.alive') is False)),None)
+            if speaker is not None:
+                briefs=briefs.model_copy(deep=True)
+                for brief in briefs.candidates:
+                    if brief.narrative is None:
+                        brief.narrative=NarrativeBrief(speaker_id=speaker.entity_id,
+                            purpose=f'Give short in-character guidance for this objective: {brief.objective.description}'[:500])
         if not any(b.narrative for b in briefs.candidates):
             await self._skip('narrative'); return NarrativeBatch(items=[])
         batch = await self._generate('narrative',NarrativeBatch,briefs,feedback)
@@ -141,11 +203,15 @@ class TeamJob:
         bad = len(batch.items)!=len(expected) or {i.key for i in batch.items}!=set(expected)
         for item in batch.items:
             brief=expected.get(item.key)
+            if self.team.audio is not None:
+                bad = bad or not any(line.text.strip() and not line.requires for line in item.lines)
             for line in item.lines:
                 bad = bad or brief is None or line.speaker_id != brief.speaker_id or line.speaker_id not in entities
                 bad = bad or bool(_predicate_reasons('narrative',line.requires,entities|{self.ctx.player.entity_id},interactions))
         if bad:
             error=f'Narrative expected keys {sorted(expected)}, received {[i.key for i in batch.items]}. Return only requested keys, no empty placeholders; preserve requested speakers and existing predicate references.'
+            if self.team.audio is not None:
+                error+=' Each item must include a short nonempty line with requires=[] to speak immediately after activation.'
             await self.report(self.records['narrative'].model_copy(update={'status':'failed','validation_errors':[error]}))
             raise DirectorError('DIRECTOR_MALFORMED',error)
         return batch
@@ -160,12 +226,15 @@ class TeamJob:
             failed_role='director'
             try:
                 if redo_director:
-                    schema = action_batch_schema(tuple(self.available_actions), tuple(self.ctx.reachable_destinations))
-                    self.action_choices = await self._generate('director', schema, feedback=feedback)
-                    self.briefs = resolve_briefs(self.action_choices, self.available_actions, self.ctx)
                     if self.narrative_task:
                         self.narrative_task.cancel()
                         await asyncio.gather(self.narrative_task,return_exceptions=True)
+                    schema = action_batch_schema(tuple(self.available_actions), tuple(self.ctx.reachable_destinations))
+                    self.action_choices = await self._generate('director', schema, feedback=feedback)
+                    self.briefs = resolve_briefs(self.action_choices, self.available_actions, self.ctx)
+                    problems=brief_problems(self.briefs,self.ctx)
+                    if problems:
+                        raise DirectorError('DIRECTOR_MALFORMED','; '.join(problems)[:1500])
                     self.narrative_task=self.spawn(self._narrate(self.briefs))
                 failed_role='builder'
                 if any(c.geometry for c in self.briefs.candidates):

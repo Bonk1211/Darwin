@@ -57,6 +57,7 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
   const [pointerNotice, setPointerNotice] = useState<string | null>(null);
   const [graphics, setGraphics] = useState<GraphicsStatus>('loading');
   const [viewKey, setViewKey] = useState(0);
+  const [buildReplay, setBuildReplay] = useState(0);
   const canPlay = graphics === 'ready';
 
   const stopHeartbeat = useCallback(() => {
@@ -164,7 +165,7 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
               setPointerNotice(unreachable);
             }}>
             <WatchGraphics onStatus={updateGraphics} />
-            <ScenarioScene state={state} onUse={onUse} onGroundClick={(point) => {
+            <ScenarioScene state={state} buildReplay={buildReplay} onUse={onUse} onGroundClick={(point) => {
               if (canPlay) send({ type: 'destination', point });
             }} />
           </Canvas>
@@ -181,8 +182,9 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
       {pointerNotice && <p className="ruin-pointer-message" role="status">{pointerNotice}</p>}
     </div>
     <GameHud state={state} interactionEnabled={canPlay} onUse={onUse} onCancel={() => send({ type: 'cancel' })}
-      onRehearse={() => send({ type: 'rehearse-bridge' })} onReset={() => {
+      onRehearse={() => state.bridge === 'active' ? setBuildReplay(value => value + 1) : send({ type: 'rehearse-bridge' })} onReset={() => {
       stopHeartbeat();
+      setBuildReplay(0);
       setPointerNotice(null);
       runtime.reset(createLocalRunId());
     }} />

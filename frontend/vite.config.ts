@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => ({
     port: 5173,
     proxy: {
       '/api': backendTarget(mode),
+      '/assets/audio_': backendTarget(mode),
     },
   },
 }));

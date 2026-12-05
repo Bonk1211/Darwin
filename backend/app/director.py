@@ -841,6 +841,21 @@ def _predicate_reasons(prefix: str, predicates: Sequence[Any], entity_ids: set[s
     return reasons
 
 
+def mechanic_problems(tags, interactions, objective, *, has_bridge: bool, prefix: str) -> list[str]:
+    """Shared Director-owned checks, independent of generated scene dimensions."""
+    reasons = []
+    types = {i.type for i in interactions}
+    if 'sound_distraction' in tags and 'ring' not in types:
+        reasons.append(f'{prefix}: sound_distraction requires a ring interaction.')
+    if 'switch_door' in tags and 'toggle' not in types:
+        reasons.append(f'{prefix}: switch_door requires a toggle interaction.')
+    if 'item_retrieval' in tags and 'pickup' not in types and not any(p.type == 'owns_item' for p in objective.all_of):
+        reasons.append(f'{prefix}: item_retrieval requires a pickup interaction or an owns_item objective.')
+    if 'bridge_crossing' in tags and not has_bridge:
+        reasons.append(f'{prefix}: bridge_crossing requires a bridge scene_spec (the bridge is not active).')
+    return reasons
+
+
 def candidate_problems(plan: CandidatePlan, draft: CandidateDraft, ctx: DirectorContext, prefix: str) -> list[str]:
     """Structural checks for one converted candidate: supported grammar and known references."""
     reasons: list[str] = []
@@ -930,16 +945,8 @@ def candidate_problems(plan: CandidatePlan, draft: CandidateDraft, ctx: Director
         if update.barrier_id not in barriers:
             reasons.append(f'{prefix}: navigation_patch updates unknown barrier {update.barrier_id!r}.')
 
-    # Tags must be backed by the plan's actual mechanism.
-    types = {i.type for i in plan.interactions}
-    if 'sound_distraction' in tags and 'ring' not in types:
-        reasons.append(f'{prefix}: sound_distraction requires a ring interaction.')
-    if 'switch_door' in tags and 'toggle' not in types:
-        reasons.append(f'{prefix}: switch_door requires a toggle interaction.')
-    if 'item_retrieval' in tags and 'pickup' not in types and not any(p.type == 'owns_item' for p in plan.objective.all_of):
-        reasons.append(f'{prefix}: item_retrieval requires a pickup interaction or an owns_item objective.')
-    if 'bridge_crossing' in tags and not (scene is not None and scene.template == 'bridge') and ctx.facts.get('bridge.active') is not True:
-        reasons.append(f'{prefix}: bridge_crossing requires a bridge scene_spec (the bridge is not active).')
+    reasons += mechanic_problems(tags, plan.interactions, plan.objective, prefix=prefix,
+        has_bridge=(scene is not None and scene.template == 'bridge') or ctx.facts.get('bridge.active') is True)
     return [_clip(reason, MAX_REASON_CHARS) for reason in reasons]
 
 

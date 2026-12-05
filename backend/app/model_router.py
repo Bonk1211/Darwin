@@ -9,7 +9,7 @@ from app.model_client import ModelClient
 Role = Literal['director','builder','narrative']
 ModelTier = Literal['fast','reasoning']
 
-# At most one initial decision and one repair decision share a 30s team job.
+# At most one initial decision and one repair decision share a 60s team job.
 INITIAL_ROUTING_SECONDS = 5.0
 REPAIR_ROUTING_SECONDS = 2.0
 

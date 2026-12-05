@@ -36,6 +36,7 @@ export function GameHud({ state, onUse, onCancel, onReset, onRehearse, interacti
           {state.sealOwned && <>
             <strong>Scripted continuation</strong>
             {state.bridge === 'absent' && interactionEnabled && <button onClick={onRehearse}>Preview scripted bridge</button>}
+            {state.bridge === 'active' && interactionEnabled && <button onClick={onRehearse}>Replay build animation</button>}
           </>}
           {nearby && <button className="ruin-use" onClick={() => onUse(nearby.entityId, nearby.action)}>
             <kbd aria-hidden="true">E</kbd> {labels[nearby.entityId]}
