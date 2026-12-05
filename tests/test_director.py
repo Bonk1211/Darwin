@@ -307,6 +307,19 @@ def test_openai_without_env_is_not_configured():
     assert OpenAIDirector.from_env(env(DARWIN_DIRECTOR_TIMEOUT_SECONDS='soon')).status() == 'not_configured'
 
 
+def test_director_switch_defaults_to_openai_and_rehearsal_is_explicit_and_labelled(settings, clock):
+    assert isinstance(d.director_from_env({}), OpenAIDirector)
+    assert isinstance(d.director_from_env({'DARWIN_DIRECTOR': 'openai', **env()}), OpenAIDirector)
+    rehearsal = d.director_from_env({'DARWIN_DIRECTOR': 'rehearsal', **env()})
+    assert isinstance(rehearsal, d.FakeDirector) and rehearsal.status() == 'fake'
+    with pytest.raises(ValueError):
+        d.director_from_env({'DARWIN_DIRECTOR': 'gpt'})
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    with TestClient(create_app(clock=clock, settings=settings, autorun=False, director=rehearsal)) as client:
+        assert client.get('/api/v1/health').json()['status'] == 'mock'  # never presented as a live model
+
+
 def test_openai_client_config_and_structured_parse(monkeypatch):
     StubClient.instances.clear()
     monkeypatch.setattr(d, 'AsyncOpenAI', StubClient)

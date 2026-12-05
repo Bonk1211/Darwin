@@ -3,6 +3,7 @@ import fixtureData from '../../../contracts/fixtures/demo.json';
 import type { Command, CommandReceipt, EngineEvent, FixtureBundle, GenerationRecord, HealthResponse, WorldSnapshot } from '../../../contracts/types';
 import { decodeLocalState, encodeLocalState, LOCAL_STATE_KEY } from '../game/local/persistence';
 import { api, ApiError, connectEvents } from './api';
+import { browserLiveEnvironment, LiveSession } from './liveSession';
 import { createLocalRunId, createLocalRuntime, type LocalRuntime } from './localRuntime';
 import { acceptSnapshot, appendEvent, parseViewMode, resolveDataMode, VIEW_MODE_KEY, type DataMode, type ViewMode } from './state';
 
@@ -14,6 +15,8 @@ type Connection = 'mock' | 'local' | 'connecting' | 'connected' | 'reconnecting'
 interface Runtime {
   dataMode: DataMode;
   local: LocalRuntime | null;
+  /** Live mode: the one input/scene client for the backend session (null until connected). */
+  live: LiveSession | null;
   snapshot: WorldSnapshot | null;
   generation: GenerationRecord | null;
   events: EngineEvent[];
@@ -70,6 +73,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
 }) {
   const fixtureMode = dataMode === 'mock';
   const [local, setLocal] = useState<LocalRuntime | null>(null);
+  const [live, setLive] = useState<LiveSession | null>(null);
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(fixtureMode ? fixture.snapshot : null);
   const [generation, setGeneration] = useState<GenerationRecord | null>(fixtureMode ? fixture.generations.at(-1) ?? null : null);
   const [events, setEvents] = useState<EngineEvent[]>(fixtureMode ? fixture.events : []);
@@ -222,6 +226,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     let cursor = 0;
     let historyThrough = 0;
     let session = '';
+    let liveSession: LiveSession | undefined;
     let refreshing = false;
     let refreshAgain = false;
     const showError = (cause: unknown) => {
@@ -236,6 +241,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
           const next = await api.snapshot(session, signal);
           if (!signal.aborted) {
             setSnapshot((current) => acceptSnapshot(current, next));
+            liveSession?.applySnapshot(next);
           }
         } while (refreshAgain && !signal.aborted);
       } catch (cause) { showError(cause); }
@@ -245,11 +251,13 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       if (event.event_id <= cursor) return;
       cursor = event.event_id;
       setEvents((current) => appendEvent(current, event));
+      liveSession?.applyEvent(event);
       // The initial replay fills the monitor; the loaded snapshot already includes these events.
       if (event.event_id <= historyThrough) return;
       // Latest identity comes from the snapshot, not a late historical event.
       if (event.generation_id || ['world.changed', 'scene.activated', 'objective.completed', 'command.committed', 'scene.prepared', 'scene.failed', 'generation.superseded', 'outcome.committed', 'milestone.recorded'].includes(event.type)) void refresh();
-      if (event.type === 'system.error' || event.type === 'command.rejected') setError(event.payload.message);
+      // Command rejections are gameplay feedback shown by the game HUD, not connection errors.
+      if (event.type === 'system.error') setError(event.payload.message);
     }
     function onOffline() {
       if (signal.aborted) return;
@@ -293,6 +301,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
         } else {
           setSnapshot((current) => acceptSnapshot(current, next));
         }
+        liveSession?.applySnapshot(next);
         setError(null);
         openStream();
       } catch (cause) {
@@ -312,6 +321,10 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
         historyThrough = initial.last_event_id;
         if (!sessionId) cursor = historyThrough;
         setSnapshot(initial);
+        // One live client per session: inputs, receipts, motion presentation, scene records and readiness.
+        liveSession = new LiveSession(session, browserLiveEnvironment(api, () => { void refresh(); }));
+        liveSession.applySnapshot(initial);
+        setLive(liveSession);
         openStream();
       } catch (cause) {
         showError(cause);
@@ -322,6 +335,8 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
     void start();
     return () => {
       controller.abort(); stream?.close(); clearTimeout(reconnectTimer);
+      liveSession?.dispose();
+      setLive(null);
       window.removeEventListener('offline', onOffline);
     };
   }, [dataMode, sessionId]);
@@ -343,7 +358,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
   const expectedGenerationId = selectedGenerationId ?? snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   const candidateRecord = selectedGenerationId ? inspected : generation;
   const visibleGeneration = candidateRecord?.generation_id === expectedGenerationId && candidateRecord?.branch_id === snapshot?.branch_id ? candidateRecord : null;
-  return <RuntimeContext.Provider value={{ dataMode, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, events, health, connection, error: inspectionError ?? error,
+  return <RuntimeContext.Provider value={{ dataMode, local, live, viewMode, setViewMode, snapshot, generation: visibleGeneration, events, health, connection, error: inspectionError ?? error,
     selectedGenerationId, selectGeneration, refreshSnapshot, historyUnavailable, historicalGenerations,
     isMock: dataMode !== 'live' || health?.status === 'mock', sendCommand }}>{children}</RuntimeContext.Provider>;
 }

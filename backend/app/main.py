@@ -57,7 +57,7 @@ from app.contracts import (
     SetGoalCommand,
     WorldSnapshot,
 )
-from app.director import DirectorProvider, OpenAIDirector
+from app.director import DirectorProvider, director_from_env
 from app.engine import Engine, EngineError
 from app.scenario import initial_state
 from app.state import WorldState, to_snapshot
@@ -511,11 +511,11 @@ class EngineRuntime:
 
 def create_app(*, clock: Clock | None = None, settings: Settings | None = None, director: DirectorProvider | None = None,
                autorun: bool = True, id_factory: Callable[[str], str] = default_ids) -> FastAPI:
-    """`director`: defaults to OpenAIDirector.from_env(). `autorun=False` defers engine work until
+    """`director`: defaults to `director_from_env()` (OpenAI unless DARWIN_DIRECTOR=rehearsal). `autorun=False` defers engine work until
     `await app.state.engine.drain()` (deterministic tests)."""
     settings = settings or Settings.from_env()
     clock = clock or SystemClock()
-    director = director or OpenAIDirector.from_env()
+    director = director or director_from_env()
     runtime = EngineRuntime(settings=settings, clock=clock, id_factory=id_factory)
     engine = Engine(runtime, director=director, settings=settings, autorun=autorun)
     runtime.commit_listeners.append(engine.on_commit)

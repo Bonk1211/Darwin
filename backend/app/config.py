@@ -5,6 +5,7 @@ Environment:
 * DARWIN_DB_PATH            SQLite file (default <repo>/runtime/darwin.sqlite3; directory created on startup)
 * DARWIN_DEMO_TOOLS_ENABLED strictly "true" or "false" (default false). Local feature gate, not authentication.
 * OPENAI_API_KEY / DARWIN_DIRECTOR_MODEL / DARWIN_DIRECTOR_TIMEOUT_SECONDS  read by app.director only.
+* DARWIN_DIRECTOR            "openai" (default) or "rehearsal" (scripted FakeDirector, health status "mock").
 
 Contract v3 has no builder, asset directory or file publication: scenes are validated recipes
 rendered by trusted Three.js templates in the frontend.

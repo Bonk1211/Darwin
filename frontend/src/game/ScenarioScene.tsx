@@ -1,14 +1,19 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Vector3, type Group, type OrthographicCamera } from 'three';
 import { cameraLookAt, cameraOffset, cameraZoom, followTarget } from './camera';
 import { avatarPose, dragonLookTarget, gateHandlePosition } from './presentation';
 import { primaryAction } from './input';
 import { SCENARIO, type Region } from './local/scenario';
 import type { Action, EntityId, LocalState, Vec3 } from './local/types';
-import { Part, SceneArtProvider, useSceneArt, type Material } from './SceneArt';
+import { Part, SceneArtProvider, TemplateParts, useSceneArt, type Material } from './SceneArt';
+import { BELL_REFERENCE_DIMENSIONS, bellParts, bridgeParts } from './sceneRecipes';
 import { RuinEnvironment } from './RuinEnvironment';
 const { palette, rules } = SCENARIO;
+/** Local scripted rehearsal bridge: the same trusted bridge template a live recipe uses. */
+const SCRIPTED_BRIDGE_THICKNESS = .22;
+const authoredBell = bellParts(BELL_REFERENCE_DIMENSIONS);
+export type BridgeArt = 'scripted' | 'generated';
 
 function FollowCamera({ position, reducedMotion }: { position: Vec3; reducedMotion: React.RefObject<boolean> }) {
   const target = useRef(position);
@@ -33,7 +38,9 @@ function FollowCamera({ position, reducedMotion }: { position: Vec3; reducedMoti
   return null;
 }
 
-function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEvent<MouseEvent>) => void }) {
+function Surface({ region, onClick, bridgeArt }: {
+  region: Region; onClick: (event: ThreeEvent<MouseEvent>) => void; bridgeArt: BridgeArt;
+}) {
   const { id, x, z, gradeZ, heightAtZ0, requiresBridge } = region;
   const width = x[1] - x[0];
   const depth = z[1] - z[0];
@@ -42,31 +49,36 @@ function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEv
   const middleY = heightAtZ0 + gradeZ * depth / 2;
   const slope = Math.atan(gradeZ);
   const stairs = id === 'main_stairs';
-  const columns = requiresBridge ? 6 : Math.ceil(width / 2.15);
-  const rows = requiresBridge ? 1 : stairs ? rules.stairRisers : Math.ceil(depth / 1.65);
+  const columns = Math.ceil(width / 2.15);
+  const rows = stairs ? rules.stairRisers : Math.ceil(depth / 1.65);
   const tileX = width / columns;
   const tileZ = depth / rows;
   const stone: Material[] = ['stone', 'stone', 'chalk', 'stone', 'sandstone'];
 
+  const pick = <mesh position={[centerX, middleY, centerZ]} rotation={[-Math.PI / 2 - slope, 0, 0]} onClick={onClick}>
+    <planeGeometry args={[width, depth * Math.hypot(1, gradeZ)]} />
+    <meshBasicMaterial visible={false} />
+  </mesh>;
+  if (requiresBridge) {
+    // A live bridge is drawn by GeneratedScene from its server recipe; here only the walkable pick plane.
+    return <group name={id}>
+      {pick}
+      {bridgeArt === 'scripted' && <group position={[centerX, middleY, centerZ]}>
+        <TemplateParts parts={bridgeParts([width, SCRIPTED_BRIDGE_THICKNESS, depth], 'railings')} />
+      </group>}
+    </group>;
+  }
+
   return <group name={id}>
-    <mesh position={[centerX, middleY, centerZ]} rotation={[-Math.PI / 2 - slope, 0, 0]} onClick={onClick}>
-      <planeGeometry args={[width, depth * Math.hypot(1, gradeZ)]} />
-      <meshBasicMaterial visible={false} />
-    </mesh>
-    <Part tint={requiresBridge ? 'wood' : 'grout'} at={[centerX, middleY - .11, centerZ]}
+    {pick}
+    <Part tint="grout" at={[centerX, middleY - .11, centerZ]}
       size={[width, .22, depth * Math.hypot(1, gradeZ)]} turn={[-slope, 0, 0]} />
-    {requiresBridge && [z[0] - .1, z[1] + .1].map(railZ => <group key={railZ}>
-      <Part tint="wood" at={[centerX, middleY + .68, railZ]} size={[width, .12, .14]} />
-      <Part tint="wood" at={[centerX, middleY - .24, railZ]} size={[width, .25, .17]} />
-      {[x[0] + .14, centerX, x[1] - .14].map(postX => <Part key={postX} tint="wood"
-        at={[postX, middleY + .2, railZ]} size={[.18, .96, .16]} />)}
-    </group>)}
     {Array.from({ length: columns * rows }, (_, index) => {
       const column = index % columns;
       const row = Math.floor(index / columns);
       const distance = (row + .5) * tileZ;
       const thickness = stairs ? .3 : .09;
-      return <Part key={index} tint={requiresBridge ? 'bridge' : stone[(column * 7 + row * 3 + column * row) % stone.length]}
+      return <Part key={index} tint={stone[(column * 7 + row * 3 + column * row) % stone.length]}
         at={[x[0] + (column + .5) * tileX, heightAtZ0 + gradeZ * distance - thickness / 2 + .012, z[0] + distance]}
         size={[tileX - .012, thickness, tileZ * (stairs ? 1 : Math.hypot(1, gradeZ)) - .012]}
         turn={stairs ? undefined : [-slope, 0, 0]} shadow={false} />;
@@ -175,18 +187,7 @@ function Dragon({ mood, reducedMotion }: { mood: LocalState['dragon']; reducedMo
 }
 
 function Bell() {
-  return <>
-    <Part tint="sandstone" at={[0, .11, 0]} size={[.92, .22, .91]} />
-    {[-.33, .33].map(x => <group key={x} position={[x, 0, 0]}>
-      <Part tint="wood" at={[0, .83, 0]} size={[.144, 1.52, .215]} />
-      <Part tint="leather" at={[0, 1.35, 0]} size={[.185, .107, .256]} />
-      <Part shape="post" tint="iron" at={[0, 1.351, .136]} size={[.07, .04, .07]} turn={[Math.PI / 2, 0, 0]} />
-    </group>)}
-    <Part tint="wood" at={[0, 1.54, 0]} size={[.98, .193, .23]} />
-    <Part shape="post" tint="iron" at={[0, 1.402, 0]} size={[.078, .25, .078]} />
-    <Part shape="bell" tint="gold" at={[0, 1.07, 0]} size={[.8, .82, .8]} />
-    <Part shape="ball" tint="goldShade" at={[0, .826, 0]} size={[.12, .16, .12]} />
-  </>;
+  return <TemplateParts parts={authoredBell} />;
 }
 
 function Seal({ owned }: { owned: boolean }) {
@@ -225,11 +226,7 @@ function Gate({ open }: { open: boolean }) {
   </>;
 }
 
-function ScenarioContents({ state, onGroundClick, onUse }: {
-  state: LocalState;
-  onGroundClick: (point: Vec3) => void;
-  onUse: (entityId: EntityId, action: Action) => void;
-}) {
+function ScenarioContents({ state, onGroundClick, onUse, bridgeArt = 'scripted', children }: ScenarioSceneProps) {
   const art = useSceneArt();
   const reducedMotion = useRef(false);
   useEffect(() => {
@@ -258,7 +255,8 @@ function ScenarioContents({ state, onGroundClick, onUse }: {
       <Part tint="gold" at={[0, .018, 0]} size={[.55, .015, .55]} turn={[0, Math.PI / 4, 0]} shadow={false} />
     </group>
     {SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge === 'active')
-      .map(region => <Surface key={region.id} region={region} onClick={pickGround} />)}
+      .map(region => <Surface key={region.id} region={region} onClick={pickGround} bridgeArt={bridgeArt} />)}
+    {children}
     {SCENARIO.entities.map(({ id, position }) => {
       const gate = id === 'gate_1';
       const dragon = id === 'dragon_1';
@@ -278,10 +276,16 @@ function ScenarioContents({ state, onGroundClick, onUse }: {
   </>;
 }
 
-export function ScenarioScene(props: {
+export interface ScenarioSceneProps {
   state: LocalState;
   onGroundClick: (point: Vec3) => void;
   onUse: (entityId: EntityId, action: Action) => void;
-}) {
+  /** `scripted`: labelled local rehearsal bridge; `generated`: live bridge art comes from GeneratedScene. */
+  bridgeArt?: BridgeArt;
+  /** Extra scene content sharing the authored art (e.g. the GeneratedSceneLayer). */
+  children?: ReactNode;
+}
+
+export function ScenarioScene(props: ScenarioSceneProps) {
   return <SceneArtProvider><ScenarioContents {...props} /></SceneArtProvider>;
 }

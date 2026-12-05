@@ -50,6 +50,9 @@ logger = logging.getLogger(__name__)
 ENV_API_KEY = 'OPENAI_API_KEY'
 ENV_MODEL = 'DARWIN_DIRECTOR_MODEL'
 ENV_TIMEOUT = 'DARWIN_DIRECTOR_TIMEOUT_SECONDS'
+# Non-default switch for labelled local rehearsal: DARWIN_DIRECTOR=rehearsal selects the scripted
+# FakeDirector (health reports status "mock"). Unset or "openai" selects the OpenAI Director.
+ENV_DIRECTOR = 'DARWIN_DIRECTOR'
 DEFAULT_TIMEOUT_S = 20.0
 MAX_TIMEOUT_S = 120.0
 MAX_OUTPUT_TOKENS = 8000
@@ -659,6 +662,19 @@ class FakeDirector:
         if not isinstance(step, DirectorDraft):
             step = step(ctx, repair)
         return step.model_copy(deep=True)
+
+
+def director_from_env(env: Mapping[str, str] | None = None) -> 'OpenAIDirector | FakeDirector':
+    """The configured Director. Default: OpenAI. `DARWIN_DIRECTOR=rehearsal` (explicit, never the
+    default) selects the scripted rehearsal FakeDirector, which health labels as `mock`."""
+    env = os.environ if env is None else env
+    choice = (_env_value(env, ENV_DIRECTOR) or 'openai').lower()
+    if choice == 'openai':
+        return OpenAIDirector.from_env(env)
+    if choice == 'rehearsal':
+        logger.warning('DARWIN_DIRECTOR=rehearsal: using the scripted FakeDirector (labelled mock; no model calls).')
+        return FakeDirector.rehearsal()
+    raise ValueError(f'{ENV_DIRECTOR} must be "openai" or "rehearsal".')
 
 
 def _seal_owner(ctx: DirectorContext) -> object:

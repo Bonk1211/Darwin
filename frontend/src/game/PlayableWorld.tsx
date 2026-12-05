@@ -1,17 +1,20 @@
 import { Canvas, useThree } from '@react-three/fiber';
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
-import { createLocalRunId, type LocalRuntime } from '../shared/localRuntime';
+import type { GameView } from '../shared/liveSession';
 import { useRuntime } from '../shared/runtime';
 import { canHandleGameInput, keyDirection, nearestUse } from './input';
 import { GameHud } from './GameHud';
-import { ScenarioScene } from './ScenarioScene';
+import { ScenarioScene, type BridgeArt } from './ScenarioScene';
 import type { Action, EntityId, Intent } from './local/types';
 
 const camera = { manual: true, zoom: 12, near: 0.1, far: 100 };
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 const unreachable = 'That place is not reachable.';
 
-const graphicsUnavailable = 'The 3D view is unavailable. Your local run and reset controls are still available.';
+const graphicsUnavailable = {
+  local: 'The 3D view is unavailable. Your local run and reset controls are still available.',
+  live: 'The 3D view is unavailable. The shared session continues on the server.',
+};
 type GraphicsStatus = 'loading' | 'ready' | 'lost' | 'failed';
 
 class GraphicsBoundary extends Component<{ children: ReactNode; onFailed: () => void }, { failed: boolean }> {
@@ -48,7 +51,27 @@ function WatchGraphics({ onStatus }: { onStatus: (status: GraphicsStatus) => voi
   return null;
 }
 
-export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
+/**
+ * What the playable ruins need from a game authority: the labelled local simulator, or a live backend
+ * session (shared/liveSession.ts) whose snapshots/receipts are authoritative. One sender per world.
+ */
+export interface GameDriver {
+  readonly kind: 'local' | 'live';
+  subscribe(listener: () => void): () => void;
+  getState(): GameView;
+  send(intent: Intent): unknown;
+  /** Local simulator only: start a fresh run. */
+  reset?(): void;
+  /** Live only: this browser cannot run WebGL, so it cannot prepare pending scenes. */
+  graphicsUnavailable?(): void;
+}
+
+export function PlayableWorld({ runtime, sceneLayer, bridgeArt = 'scripted' }: {
+  runtime: GameDriver;
+  /** Extra content inside the canvas (live: generated scenes). */
+  sceneLayer?: ReactNode;
+  bridgeArt?: BridgeArt;
+}) {
   const state = useSyncExternalStore(runtime.subscribe, runtime.getState);
   const { viewMode } = useRuntime();
   const surface = useRef<HTMLDivElement>(null);
@@ -71,6 +94,7 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
     stopHeartbeat();
     setPointerNotice(null);
     runtime.send({ type: 'cancel' });
+    if (status === 'failed') runtime.graphicsUnavailable?.();
   }, [runtime, stopHeartbeat]);
 
   useEffect(() => {
@@ -165,22 +189,22 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
         <GraphicsBoundary key={viewKey} onFailed={() => updateGraphics('failed')}>
           <Canvas orthographic shadows camera={camera} dpr={[1, 1.5]}
             frameloop={viewMode === 'inspect' ? 'never' : 'always'}
-            fallback={<p role="status">{graphicsUnavailable}</p>}
+            fallback={<p role="status">{graphicsUnavailable[runtime.kind]}</p>}
             onCreated={() => updateGraphics('ready')} onPointerMissed={(event) => {
               if (!canPlay || event.button !== 0) return;
               send({ type: 'cancel' });
               setPointerNotice(unreachable);
             }}>
             <WatchGraphics onStatus={updateGraphics} />
-            <ScenarioScene state={state} onUse={onUse} onGroundClick={(point) => {
+            <ScenarioScene state={state} onUse={onUse} bridgeArt={bridgeArt} onGroundClick={(point) => {
               if (canPlay) send({ type: 'destination', point });
-            }} />
+            }}>{sceneLayer}</ScenarioScene>
           </Canvas>
         </GraphicsBoundary>
       </div>
       {graphics === 'loading' && <p className="ruin-loading" role="status">Preparing the ruins…</p>}
       {(graphics === 'lost' || graphics === 'failed') && <div className="ruin-graphics-message">
-        <p role="status">{graphics === 'lost' ? 'The 3D view lost its graphics context. Waiting for recovery.' : graphicsUnavailable}</p>
+        <p role="status">{graphics === 'lost' ? 'The 3D view lost its graphics context. Waiting for recovery.' : graphicsUnavailable[runtime.kind]}</p>
         <button onClick={() => {
           updateGraphics('loading');
           setViewKey(key => key + 1);
@@ -189,10 +213,11 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
       {pointerNotice && <p className="ruin-pointer-message" role="status">{pointerNotice}</p>}
     </div>
     <GameHud state={state} interactionEnabled={canPlay} onUse={onUse} onCancel={() => send({ type: 'cancel' })}
-      onRehearse={() => send({ type: 'rehearse-bridge' })} onReset={() => {
-      stopHeartbeat();
-      setPointerNotice(null);
-      runtime.reset(createLocalRunId());
-    }} />
+      onRehearse={runtime.kind === 'local' ? () => send({ type: 'rehearse-bridge' }) : undefined}
+      onReset={runtime.reset ? () => {
+        stopHeartbeat();
+        setPointerNotice(null);
+        runtime.reset?.();
+      } : undefined} />
   </section>;
 }
