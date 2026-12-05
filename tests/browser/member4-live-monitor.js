@@ -70,7 +70,7 @@ async (page) => {
       check(snapshot.facts['dragon.distracted'] === (route === 'distraction'), 'Wrong distraction outcome');
       check(!snapshot.evidence.some(item => item.kind === 'stated'), 'This run must not submit a stated goal');
       await p.getByText(`Event trail (${snapshot.last_event_id})`, { exact: true }).waitFor();
-      const trail = await p.locator('.event-list li').allTextContents();
+      const trail = await p.locator('[data-disclosure-key="events"] .session-event-log li').allTextContents();
       check(trail.filter(text => text.includes('objective.completed')).length === 1, 'Objective completion duplicated');
       const beforeRefresh = await p.locator('.monitor-flow').innerText();
       const initialRequests = requests.slice(requestStart);
@@ -89,7 +89,7 @@ async (page) => {
       await p.reload();
       await p.getByText(`Event trail (${afterRetry.last_event_id})`, { exact: true }).waitFor();
       check(await p.locator('.monitor-flow').innerText() === beforeRefresh, 'Refresh changed the causal evidence');
-      check(JSON.stringify(await p.locator('.event-list li').allTextContents()) === JSON.stringify(trail), 'Refresh or retry duplicated events');
+      check(JSON.stringify(await p.locator('[data-disclosure-key="events"] .session-event-log li').allTextContents()) === JSON.stringify(trail), 'Refresh or retry duplicated events');
       const reloadRequests = requests.slice(reloadStart);
       check(reloadRequests.filter(request => request.url.includes('/events?')).length === 1, 'Refresh opened multiple streams');
       check(reloadRequests.every(request => request.method === 'GET'), 'Refresh issued a mutation');
@@ -120,7 +120,7 @@ async (page) => {
         const recovered = await (await context.request.get(api)).json();
         await p.getByText(`Event trail (${recovered.last_event_id})`, { exact: true }).waitFor();
         check(recovered.facts['seal.owner'] === 'player_1' && recovered.active_objective === null, 'Reconnect lost completed achievement');
-        check((await p.locator('.event-list li').allTextContents()).filter(text => text.includes('objective.completed')).length === 1,
+        check((await p.locator('[data-disclosure-key="events"] .session-event-log li').allTextContents()).filter(text => text.includes('objective.completed')).length === 1,
           'Reconnect duplicated completion');
         check(requests.slice(requestStart).every(request => request.method === 'GET'), 'Reconnect issued a monitor mutation');
         reconnect = { event_count: recovered.last_event_id, missed_gate_close_replayed: true, seal_retained: true };
