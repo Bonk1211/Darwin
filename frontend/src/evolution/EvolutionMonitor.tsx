@@ -5,6 +5,7 @@ import { MonitorTools, RetiredGenerations } from './MonitorTools';
 import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence } from './evidence';
+import { RouteComparison } from './RouteComparison';
 
 const factLabels: Record<FactKey, string> = {
   'dragon.alive': 'Dragon alive',
@@ -76,6 +77,7 @@ export function EvolutionMonitor() {
             <small className="monitor-reference">Event #{event.event_id} · Action details unavailable</small>
           </li>)}
         </ul>}
+        <RouteComparison />
         {statedGoals.length > 0 && <div className="monitor-goals">
           <h4>Stated goal</h4>
           <ul className="monitor-evidence">{statedGoals.map((item) => <li key={item.evidence_id}>
