@@ -129,3 +129,7 @@ The MacBook Pro used an Apple M4 and 24 GB of memory on AC power at 100% charge.
 | Side gate bypass | 6,001 | 10.0 ms | 11.0 ms | 1,038 | 51,342 |
 
 All three samples were within the local p95 target of 33.3 ms. They each included three observed route completions or blocked attempts. Ten consecutive resets produced ten fresh run IDs with one canvas throughout. The renderer reported 15 geometries, 3 textures and 4 programs before and after those resets. The separate target of at least 30 FPS during a real Blender build remains untested. [Raw route measurements](evidence/local-route-benchmarks.json).
+
+## Known recovery limitation from final review
+
+A manually edited save can still skip a traversal milestone: open the side gate while remaining in the courtyard, then change only the saved player position to `[9.5, 2, 12.5]`. Recovery accepts the geometrically reachable position even though `sideEntered` is false and the dragon is idle. Normal gameplay records the milestone; the remaining gap is cross-field validation of edited saves. Before treating recovered facts as trustworthy, require side-route entry or dragon distraction for an upper-side position while preserving legitimate positions below the open gate. The final review remains qualified by this finding. Local facts must never become trusted server facts.
