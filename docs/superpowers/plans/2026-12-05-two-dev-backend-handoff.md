@@ -23,7 +23,7 @@ The current implementation branch provides contract v3, Supabase-compatible Post
 - Python ≥3.11, FastAPI, Pydantic v2, Psycopg 3 and Supabase Postgres; React, TypeScript, Three.js and existing React Three Fiber frontend.
 - Server-authoritative gameplay; all durable state/events/receipts commit in one short Postgres transaction. No model or browser waits inside it.
 - Reuse existing authored scene, art, controls, pure rules, Director and selector. The local simulator remains an explicitly labelled independent mode.
-- Exactly two normal proposals; one repair maximum; 30-second total proposal deadline. Player text ≤1000 characters; no executable model-generated code, shaders or arbitrary URLs.
+- Exactly two normal proposals; one repair maximum; 60-second shared team proposal deadline. Player text ≤1000 characters; no executable model-generated code, shaders or arbitrary URLs.
 - New scene content uses trusted bridge/bell templates only. Metres, Y-up, bridge span along X, unit scale; finite dimensions 0.1–12 m and validated authored placement.
 - Initial incremental recipe budget: one new entity, at most 30 meshes and 20,000 triangles from a fixed template; recipe JSON ≤64 KiB. These apply to new content, not the whole authored world, and are proposed limits to measure.
 - Late proposals or scene readiness cannot undo achievements or activate superseded work. Rendering success never proves gameplay success.
@@ -152,7 +152,7 @@ These documents authorize no implementation automatically. Review them before se
 
 Native implementation lives on `codex/routed-agent-team`. Follow the [team plan](2026-12-05-routed-agent-team.md) and [spec](../specs/2026-12-05-routed-agent-team.md).
 
-- Developer A owns `model_client.py`, `model_router.py`, `agent_team.py`, Engine lifecycle and Supabase evidence persistence. Luna Decisions chooses each worker model through OpenRouter. Director runs first; Builder and Narrative then overlap under a shared 30-second deadline and one repair cycle.
+- Developer A owns `model_client.py`, `model_router.py`, `agent_team.py`, Engine lifecycle and Supabase evidence persistence. Luna Decisions chooses each worker model through OpenRouter. Director runs first; Builder and Narrative then overlap under a shared 60-second deadline and one repair cycle.
 - Developer B owns role output contracts/prompts in `agents.py`, trusted Three.js recipes and dashboard evidence. Builder generates bounded scene data; Three.js renders it and FastAPI activates it only after browser readiness. Narrative cannot mutate gameplay.
 - Shared boundary: v3 gameplay APIs remain compatible; the new read-only `/generations/{id}/agents` endpoint exposes actual task outputs, selected models, attempts, usage and timing. No Blender service or generated executable JavaScript.
 - Apply `20261205090000_agent_evidence.sql` before starting this backend. The runtime now requires schema version 2. Existing schema-1 binaries need updating; the migration preserves gameplay records.

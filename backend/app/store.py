@@ -213,24 +213,49 @@ class Store:
 
     async def check_owner(self) -> None:
         async with self._owner_check:
-            if self._owner is None or self._ownership_lost:
-                raise RuntimeOwnershipLost('Database runtime ownership is unavailable; restart to recover safely.')
-            try:
-                row = await (await self._owner.execute("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' "
-                              'AND pid=pg_backend_pid() AND classid=68421 AND objid=1 AND granted) AS owned')).fetchone()
-                if not row['owned']:
-                    raise OperationalError('ownership lost')
-            except DatabaseError:
-                self._ownership_lost = True
-                raise RuntimeOwnershipLost('Database runtime ownership was lost; restart to recover safely.') from None
+            # A disconnected request must not cancel the shared advisory-lock connection.
+            check = asyncio.create_task(self._check_owner_connection())
+            cancellation = None
+            while not check.done():
+                try:
+                    await asyncio.shield(check)
+                except asyncio.CancelledError as error:
+                    cancellation = error
+                except Exception:
+                    break
+            if cancellation is not None:
+                if not check.cancelled():
+                    check.exception()
+                raise cancellation
+            check.result()
+
+    async def _check_owner_connection(self) -> None:
+        if self._owner is None or self._ownership_lost:
+            raise RuntimeOwnershipLost('Database runtime ownership is unavailable; restart to recover safely.')
+        try:
+            row = await (await self._owner.execute("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' "
+                          'AND pid=pg_backend_pid() AND classid=68421 AND objid=1 AND granted) AS owned')).fetchone()
+            if not row['owned']:
+                raise OperationalError('ownership lost')
+        except DatabaseError:
+            self._ownership_lost = True
+            raise RuntimeOwnershipLost('Database runtime ownership was lost; restart to recover safely.') from None
 
     async def close(self) -> None:
-        if self._owner is not None:
-            await self._owner.close()
-            self._owner = None
-        if self.pool is not None:
-            await self.pool.close()
-            self.pool = None
+        try:
+            async with self._owner_check:
+                owner, self._owner = self._owner, None
+                if owner is not None:
+                    try:
+                        # A session pooler can retain the database session after TCP closes.
+                        if not owner.closed:
+                            await owner.execute('SELECT pg_advisory_unlock(68421, 1)')
+                    finally:
+                        await owner.close()
+        finally:
+            pool, self.pool = self.pool, None
+            if pool is not None:
+                await pool.close()
 
     @asynccontextmanager
     async def _connection(self, *, write: bool = False, session_id: str | None = None, snapshot: bool = False):

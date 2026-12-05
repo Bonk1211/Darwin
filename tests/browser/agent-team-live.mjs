@@ -26,24 +26,15 @@ async function get(path){const r=await page.request.get(apiURL+'/api/v1/'+path,{
 async function snap(){return get('sessions/'+session);}
 async function until(fn,label,timeout=120000){const start=Date.now();while(Date.now()-start<timeout){const r=await fn();if(r)return r;await wait(750);}throw Error('Timed out: '+label);}
 async function settled(){await until(async()=>!(await snap()).movement,'movement settled');}
-async function pulse(axis,target){
- const surface=page.getByRole('group',{name:'Live playable ruins',exact:true});await surface.focus();
- for(let i=0;i<25;i++){
-  const s=await snap(),d=target-s.player.position[axis];if(Math.abs(d)<.85)return;
-  const keys=axis===0?(d>0?['KeyD','KeyS']:['KeyA','KeyW']):(d>0?['KeyA','KeyS']:['KeyD','KeyW']);
-  for(const key of keys)await page.keyboard.down(key);
-  await wait(Math.min(600,Math.max(60,Math.abs(d)/2.5*600)));
-  const stop=page.waitForResponse(r=>r.url().endsWith('/commands')&&r.request().method()==='POST'&&JSON.parse(r.request().postData()).type==='stop',{timeout:60000});
-  for(const key of keys)await page.keyboard.up(key);
-  await stop;await settled();
- }
- throw Error('Keyboard waypoint did not converge');
-}
 async function clickGround(target){
  await wait(1200);const s=await snap(),[x,y,z]=s.player.position,b=await page.locator('canvas').boundingBox();
  const cam=new OrthographicCamera(-b.width/2,b.width/2,b.height/2,-b.height/2,.1,100);cam.zoom=Math.max(12,Math.min(b.width/14,b.height/11,72));cam.position.set(x+14,y+14.35,z+14);cam.lookAt(x,y+.35,z);cam.updateProjectionMatrix();cam.updateMatrixWorld();
  const p=new Vector3(...target).project(cam);assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1,'ground target visible');
+ const moved=page.waitForResponse(r=>r.url().endsWith('/commands')&&r.request().method()==='POST'&&JSON.parse(r.request().postData()).type==='move_to',{timeout:30000});
  await page.mouse.click(b.x+(p.x+1)*b.width/2,b.y+(1-p.y)*b.height/2);
+ const response=await moved;assert.equal(response.status(),202);assert.equal((await response.json()).status,'accepted');
+ const destination=JSON.parse(response.request().postData()).payload.destination;
+ assert.ok(Math.hypot(destination[0]-target[0],destination[2]-target[2])<.6,'clicked intended ground waypoint');
  await until(async()=>{const q=await snap();return Math.hypot(q.player.position[0]-target[0],q.player.position[2]-target[2])<.6},'walk to '+target);
 }
 try{
@@ -78,7 +69,10 @@ try{
  const scene=active.scene_summaries.find(s=>s.status==='active');result.scene=scene.scene_id;result.generation=scene.generation_id;
  console.log('Bridge active',scene.generation_id);
  await settled();
- await pulse(0,6.5);await pulse(2,12.9);
+ // Click-to-walk waits for committed arrivals; key pulse timing depends on hosted input latency.
+ if((await snap()).player.position[1]<1.9){
+  for(const point of [[5.5,0,5.5],[5.5,1,8],[5.5,2,11],[5.5,2,13]])await clickGround(point);
+ }
  await clickGround([12,2,13.5]);await clickGround([18.5,2,12.5]);
  const final=await snap();assert.equal(final.player.region_id,'far_landing');
  const generation=await get('sessions/'+session+'/generations/'+scene.generation_id);assert.equal(generation.status,'completed');result.generation_record=generation;

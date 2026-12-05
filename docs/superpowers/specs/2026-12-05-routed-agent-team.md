@@ -55,7 +55,7 @@ flowchart TD
 - No model/network waits while holding a database transaction or session lock.
 - All LLM calls use OpenRouter; Luna Decisions chooses model tiers without deterministic complexity routing.
 - Exactly two normal candidates; retain trusted bridge/bell templates and all current geometry/navigation limits.
-- A 30-second shared proposal deadline includes routing, Director, Builder and any repair; Narrative shares that deadline but never blocks activation.
+- A 60-second shared proposal deadline includes routing, Director, Builder and any repair; Narrative shares that deadline but never blocks activation.
 - At most one repair cycle per generation; one rerouting request for failed roles and one retry per failed role within that cycle; no SDK hidden retries.
 - Cancel or ignore superseded work; never undo committed achievements or emit late dialogue for obsolete plans.
 - Keep existing v3 gameplay contracts readable; agent evidence is a new read-only API, not a breaking generation/event change.
@@ -76,3 +76,6 @@ Persist evidence in existing session KV storage under `agent_run:<generation_id>
 Three main contribution cards: Director objective, Builder geometry preview/reference, Narrative conditional lines. Supporting Luna routing and validation timeline show actual model IDs, elapsed time, attempts and failures. Each card shows its relevant candidate/scene/event IDs. Distinguish proposed, validated, prepared, activated and completed. An assigned but unused role is skipped, never 'completed'. Historical/pinned generations stay historical.
 
 Live acceptance: user intent -> Luna choices -> two candidates -> valid selection -> Three.js ready -> activation -> actual traversal -> objective completion -> reload persistence, with no monitor mutations. Record all failures, not just successful rehearsals. Compare five matched single-Director and five team runs; report every duration, success count, median and maximum for routing, worker calls, persistence, readiness and trigger-to-playable. Five trials are exploratory, not a reliable p95 estimate. Keep the same budget and game scenario. No promised speedup before measurement.
+
+
+Reliability revision (5 December 2026): reject Director-owned structural errors before specialist calls; retain bounded field-level schema feedback; cancel obsolete Narrative before regenerating its Director brief. Keep exactly one repair cycle. The shared model-work deadline increased from 30s to 60s because measured repair paths exhausted 30s; this is a safety cap, not a latency target or browser-activation SLA. Persistence and readiness can add time. Luna still selects every worker tier.

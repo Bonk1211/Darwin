@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 
 from pydantic import ValidationError
-from app.agents import BriefBatch, BuildBatch, NarrativeBatch, ROLE_PROMPTS, assemble
+from app.agents import BriefBatch, BuildBatch, NarrativeBatch, ROLE_PROMPTS, assemble, brief_problems
 from app.contracts import AgentTaskRecord
 from app.director import DirectorError, _redact, _secret_values, _predicate_reasons
 from app.model_client import ModelClient
@@ -45,7 +45,7 @@ class AgentTeam:
 class TeamJob:
     def __init__(self,team,ctx,validate,report):
         self.team,self.ctx,self.validate,self.report=team,ctx,validate,report
-        self.deadline=asyncio.get_running_loop().time()+30
+        self.deadline=asyncio.get_running_loop().time()+60
         self.attempt=1
         self.choices={}
         self.tasks=set()
@@ -78,6 +78,8 @@ class TeamJob:
         start=asyncio.get_running_loop().time()
         await self.report(record)
         try:
+            if asyncio.get_running_loop().time() >= self.deadline:
+                raise TimeoutError()
             async with asyncio.timeout_at(self.deadline): result=await operation()
             if role=='router':
                 output={'choices':{k:{'tier':v.tier,'probabilities':v.probabilities} for k,v in result.choices.items()},'questions':result.questions}
@@ -91,9 +93,10 @@ class TeamJob:
         except asyncio.CancelledError:
             record=record.model_copy(update={'status':'cancelled'}); raise
         except Exception as e:
-            message=e.message if isinstance(e,DirectorError) else 'Agent output failed validation.'
+            message=('Agent team exceeded its shared 60-second deadline.' if isinstance(e,TimeoutError)
+                     else e.message if isinstance(e,DirectorError) else 'Agent output failed validation.')
             record=record.model_copy(update={'status':'failed','validation_errors':[message]})
-            if isinstance(e,TimeoutError): raise DirectorError('DIRECTOR_TIMEOUT','Agent team exceeded 30 seconds.') from None
+            if isinstance(e,TimeoutError): raise DirectorError('DIRECTOR_TIMEOUT',message) from None
             raise
         finally:
             record=record.model_copy(update={'ended_at':datetime.now(timezone.utc),
@@ -148,10 +151,13 @@ class TeamJob:
             failed_role='director'
             try:
                 if redo_director:
-                    self.briefs=await self._generate('director',BriefBatch,feedback=feedback)
                     if self.narrative_task:
                         self.narrative_task.cancel()
                         await asyncio.gather(self.narrative_task,return_exceptions=True)
+                    self.briefs=await self._generate('director',BriefBatch,feedback=feedback)
+                    problems=brief_problems(self.briefs,self.ctx)
+                    if problems:
+                        raise DirectorError('DIRECTOR_MALFORMED','; '.join(problems)[:1500])
                     self.narrative_task=self.spawn(self._narrate(self.briefs))
                 failed_role='builder'
                 if any(c.geometry for c in self.briefs.candidates):

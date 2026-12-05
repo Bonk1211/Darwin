@@ -6,7 +6,7 @@ from typing import Any
 import httpx2
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import BaseModel, ValidationError
-from app.director import DirectorError
+from app.director import DirectorError, _redact, _secret_values
 
 
 @dataclass
@@ -48,14 +48,25 @@ class ModelClient:
                     store=False, max_output_tokens=3500)
         except TimeoutError:
             raise DirectorError('DIRECTOR_TIMEOUT', 'Agent exceeded the shared deadline.') from None
-        except (ValidationError, ValueError):
-            raise DirectorError('DIRECTOR_MALFORMED', 'Agent output did not match its schema.') from None
+        except ValidationError as error:
+            errors = error.errors(include_input=False, include_context=False, include_url=False)
+            details = '; '.join(f"{'.'.join(map(str, item['loc'])) or 'output'}: {item['msg']}" for item in errors[:6])
+            details = _redact(details, [self._key, *_secret_values()])
+            raise DirectorError('DIRECTOR_MALFORMED', ('Agent output did not match its schema: ' + details)[:1000]) from None
+        except ValueError:
+            raise DirectorError('DIRECTOR_MALFORMED', 'Agent output was not valid structured JSON.') from None
         except OpenAIError:
             raise DirectorError('DIRECTOR_UNAVAILABLE', 'OpenRouter agent request failed.') from None
         for item in getattr(response, 'output', []) or []:
             if getattr(item, 'type', None) == 'message':
                 if any(getattr(part, 'type', None) == 'refusal' for part in item.content):
                     raise DirectorError('DIRECTOR_REFUSED', 'Agent refused the request.')
+        if getattr(response, 'status', None) == 'incomplete':
+            reason = getattr(getattr(response, 'incomplete_details', None), 'reason', None)
+            reason = reason if reason in ('max_output_tokens', 'content_filter') else 'unknown'
+            if reason == 'content_filter':
+                raise DirectorError('DIRECTOR_REFUSED', 'Agent response was blocked (content_filter).')
+            raise DirectorError('DIRECTOR_MALFORMED', f'Agent response was incomplete ({reason}).')
         if response.output_parsed is None:
             raise DirectorError('DIRECTOR_MALFORMED', 'Agent returned no structured output.')
         return ModelResponse(response.output_parsed, response.model, response.id,

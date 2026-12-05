@@ -62,3 +62,31 @@ def test_agent_evidence_roundtrip():
     assert AgentRunRecord.model_validate_json(record.model_dump_json())==record
     with pytest.raises(ValidationError): task.model_validate({**task.model_dump(),'duration_ms':float('nan')})
     with pytest.raises(ValidationError): record.model_validate({**record.model_dump(),'tasks':[task]*17})
+
+
+def test_brief_problems_accepts_valid_roles_before_building():
+    from app.agents import brief_problems, NarrativeBrief
+    briefs,_=split_draft()
+    briefs.candidates[0].narrative=NarrativeBrief(speaker_id='dragon_1',purpose='Guide the crossing')
+    assert brief_problems(briefs,seal_owned_ctx())==[]
+
+
+def test_brief_problems_rejects_unbacked_sound_distraction():
+    from app.agents import brief_problems
+    briefs,_=split_draft()
+    briefs.candidates[1].interactions=[]
+    assert 'candidate[b]: sound_distraction requires a ring interaction.' in brief_problems(briefs,seal_owned_ctx())
+
+
+@pytest.mark.parametrize('problem',['grounding','objective','socket','socket_entity','entity_collision','speaker','authored_interaction'])
+def test_brief_problems_rejects_unknown_references_before_building(problem):
+    from app.agents import brief_problems, NarrativeBrief
+    briefs,_=split_draft(); first=briefs.candidates[0]
+    if problem=='grounding': first.grounded_in_event_ids=[99999]
+    elif problem=='objective': first.objective.all_of[0].parameters.entity_id='unknown'
+    elif problem=='socket': first.geometry.socket_id='unknown'
+    elif problem=='socket_entity': first.geometry.entity_id='another_bridge'
+    elif problem=='entity_collision': first.geometry.entity_id='dragon_1'
+    elif problem=='speaker': first.narrative=NarrativeBrief(speaker_id='player_1',purpose='Guide')
+    else: briefs.candidates[1].interactions[0].interaction_id='invented_ring'
+    assert brief_problems(briefs,seal_owned_ctx())

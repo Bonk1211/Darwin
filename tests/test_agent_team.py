@@ -144,3 +144,34 @@ async def test_specialists_receive_only_delegated_briefs():
             return await super().generate(model,instructions,payload,output_type,deadline=deadline)
     c=Capture();c.release.set();job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=report)
     await job.proposals();await job.narrative();await job.cancel()
+
+@pytest.mark.asyncio
+async def test_invalid_director_brief_repairs_before_specialists():
+    class InvalidFirst(Client):
+        async def generate(self,model,instructions,payload,output_type,*,deadline):
+            result=await super().generate(model,instructions,payload,output_type,deadline=deadline)
+            if output_type is BriefBatch and sum(t is BriefBatch for t,_ in self.calls)==1:
+                result.parsed.candidates[1].interactions=[]
+            return result
+    c=InvalidFirst();c.release.set();trace=[]
+    async def capture(record): trace.append(record)
+    job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=capture)
+    await job.proposals();await job.narrative();await job.cancel()
+    assert sum(t is BriefBatch for t,_ in c.calls)==2
+    assert sum(t is BuildBatch for t,_ in c.calls)==1
+    assert sum(t is NarrativeBatch for t,_ in c.calls)==1
+    assert any(t.role=='director' and t.status=='failed' and 'ring' in str(t.validation_errors) for t in trace)
+
+@pytest.mark.asyncio
+async def test_repair_budget_is_bounded_and_deadline_error_is_truthful():
+    from app.director import DirectorError
+    c=Client();trace=[]
+    async def capture(record):trace.append(record)
+    before=asyncio.get_running_loop().time()
+    job=AgentTeam(c,ModelPool()).start(seal_owned_ctx(),validate=lambda d:[],report=capture)
+    assert 59 <= job.deadline-before <= 60.1
+    job.deadline=before-1
+    with pytest.raises(DirectorError,match='deadline'):
+        await job.proposals()
+    assert trace[-1].status=='failed' and 'deadline' in trace[-1].validation_errors[0]
+    assert c.decisions<=1

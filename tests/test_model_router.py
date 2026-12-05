@@ -78,3 +78,61 @@ async def test_worker_refusal_is_terminal():
     assert exc.value.code=='DIRECTOR_REFUSED'
     assert client._sdk.responses.parse.await_count==1
     await client.close()
+
+
+@pytest.mark.asyncio
+async def test_worker_schema_feedback_has_bounded_paths_without_raw_inputs_or_secrets(monkeypatch):
+    from unittest.mock import AsyncMock
+    from pydantic import ValidationError, field_validator
+    key = 'transport-secret-value'
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'environment-secret-value')
+
+    class Item(BaseModel):
+        width: float
+        title: str
+
+        @field_validator('title')
+        @classmethod
+        def title_is_supported(cls, value):
+            raise ValueError('Unsupported title: transport-secret-value environment-secret-value')
+
+    class Output(BaseModel):
+        items: list[Item]
+
+    with pytest.raises(ValidationError) as invalid:
+        Output.model_validate({'items': [{'width': 'private raw scene notes', 'title': 'raw title'}] * 20})
+    client = ModelClient(key)
+    client._sdk.responses.parse = AsyncMock(side_effect=invalid.value)
+    try:
+        with pytest.raises(DirectorError) as exc:
+            await client.generate('openai/gpt-6-luna', 'test', {}, Output, deadline=asyncio.get_running_loop().time()+10)
+        assert exc.value.code == 'DIRECTOR_MALFORMED'
+        assert 'items.0.width' in exc.value.message
+        assert 'valid number' in exc.value.message
+        assert 'Unsupported title' in exc.value.message
+        assert '[REDACTED]' in exc.value.message
+        assert all(secret not in exc.value.message for secret in (key, 'environment-secret-value', 'private raw scene notes', 'raw title'))
+        assert len(exc.value.message) <= 1000
+        assert client._sdk.responses.parse.await_count == 1
+    finally:
+        await client.close()
+
+
+@pytest.mark.parametrize(('reason', 'code'), [('max_output_tokens', 'DIRECTOR_MALFORMED'), ('content_filter', 'DIRECTOR_REFUSED')])
+@pytest.mark.asyncio
+async def test_worker_incomplete_response_reports_the_cause(reason, code):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    class Output(BaseModel): ok: bool
+    client = ModelClient('secret')
+    client._sdk.responses.parse = AsyncMock(return_value=SimpleNamespace(
+        output_parsed=None, output=[], status='incomplete',
+        incomplete_details=SimpleNamespace(reason=reason)))
+    try:
+        with pytest.raises(DirectorError) as exc:
+            await client.generate('openai/gpt-6-luna', 'test', {}, Output, deadline=asyncio.get_running_loop().time()+10)
+        assert exc.value.code == code
+        assert reason in exc.value.message
+        assert client._sdk.responses.parse.await_count == 1
+    finally:
+        await client.close()
