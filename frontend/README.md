@@ -17,7 +17,7 @@ To use a teammate's running backend, set `DARWIN_BACKEND_URL` in `frontend/.env`
 
 ## Local playable scenario (no backend)
 
-Run `VITE_DATA_MODE=local npm run dev` with the backend stopped. Focus the game and use WASD/arrows, click ground to move, or click objects to approach and use them. E uses the nearby action; Escape cancels; Reset scenario starts a fresh run. See the [ruin rulebook](../docs/scenarios/ruin-v1.md) for the guarded, bell and gate routes and labelled scripted bridge.
+Run `VITE_DATA_MODE=local npm run dev` with the backend stopped. Use WASD or the arrow keys anywhere on the game page outside editable fields. Click the ground to move or click an object to approach and use it. E uses the nearby action, Escape cancels it, and Reset scenario starts a fresh run. See the [ruin rulebook](../docs/scenarios/ruin-v1.md) for the guarded, bell and gate routes and labelled scripted bridge.
 
 Local mode retains Play/Inspect/Demo layouts and an in-page facts monitor fed only by the local simulation. Inspect releases held keys and pending auto-use; the visible-tab clock continues. Tab hiding suspends local simulation. Local state stays in sessionStorage and is never uploaded as authoritative state.
 

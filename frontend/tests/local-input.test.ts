@@ -21,12 +21,12 @@ test('combining movement axes keeps diagonal speed at one', () => {
   assert.ok(Math.abs(direction[1] + 1) < 1e-6);
 });
 
-test('keyboard movement requires a focused non-editing Play or Demo surface', () => {
-  assert.equal(canHandleGameInput('inspect', true, false), false);
-  assert.equal(canHandleGameInput('play', true, true), false);
-  assert.equal(canHandleGameInput('demo', false, false), false);
-  assert.equal(canHandleGameInput('play', true, false), true);
-  assert.equal(canHandleGameInput('demo', true, false), true);
+test('keyboard movement is available in Play and Demo except while editing', () => {
+  assert.equal(canHandleGameInput('inspect', false), false);
+  assert.equal(canHandleGameInput('play', true), false);
+  assert.equal(canHandleGameInput('demo', true), false);
+  assert.equal(canHandleGameInput('play', false), true);
+  assert.equal(canHandleGameInput('demo', false), true);
 });
 
 test('E selects the nearby primary action and never starts a distant approach', () => {

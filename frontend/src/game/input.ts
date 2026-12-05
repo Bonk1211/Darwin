@@ -38,6 +38,10 @@ export function keyDirection(keys: ReadonlySet<string>): [number, number] {
   return [(right - forward) * scale, (-right - forward) * scale];
 }
 
-export function canHandleGameInput(mode: ViewMode, gameFocused: boolean, editing: boolean): boolean {
-  return (mode === 'play' || mode === 'demo') && gameFocused && !editing;
+export const movementKeys: ReadonlySet<string> = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight',
+]);
+
+export function canHandleGameInput(mode: ViewMode, editing: boolean): boolean {
+  return mode !== 'inspect' && !editing;
 }
