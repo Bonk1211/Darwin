@@ -1,6 +1,6 @@
 # Darwin pitch
 
-Eight-slide, six-minute HTML pitch: four minutes speaking plus a two-minute demo after Slide 6. Original four-slide deck preserved as `Darwin_Pitch_4_slides.html`.
+Eight-slide, six-minute HTML pitch: four minutes speaking plus a two-minute demo after Slide 6. A separate four-slide version is available as `Darwin_Pitch_4_slides.html`.
 
 Open `Darwin_Pitch.html` in Chrome. Embedded template assets and fonts; no server needed. Arrow keys/Space/wheel/swipe navigate; Home/End jump; N opens synchronized notes; F enters fullscreen.
 
@@ -17,3 +17,7 @@ Green theme: full-viewport supplied world key art behind every slide, with dark 
 Field-journal refinement: see `Design_Review.md` for the audit, changes and Unslop attribution. Codex closing now follows build → interactive test → planned Sites publishing; gameplay routing is separate. Script and speaker notes are synchronized. Backup: `Darwin_Pitch_before_unslop.html`.
 
 Slide 6 contains an embedded 11-second WebM captured from the actual local playable scenario on 5 Dec 2026. It is a recorded preview, not live model output. Muted looping playback runs only on Slide 6; reduced motion leaves the poster visible and manual playback available. Video and poster are embedded in HTML and retained under `assets/`.
+
+Four-slide version: refined with the approved field-journal direction—parchment, forest green, serif headlines and open fact rows. It retains two minutes of speaker notes followed by a four-minute live-demo handoff. Game portraits and the recorded gameplay image are embedded, so the HTML opens offline. Its evolution metaphor is a compact footer rail; branch reveals remain meaningful and respect reduced motion. The eight-slide deck is unchanged by this refinement.
+
+Run `node Darwin_Pitch/check-four-slides.cjs` from the repository root (or `node check-four-slides.cjs` here) to validate all four slides at nine viewport sizes, navigation, notes, focus, reduced motion, print styles and offline assets. Screenshots and validation results are written to `runtime/pitch-four/`. See `Design_Review.md` for the four-slide audit and Unslop credit.
