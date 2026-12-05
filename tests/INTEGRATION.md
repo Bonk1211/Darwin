@@ -1,5 +1,41 @@
 # Integration evidence
 
+## Routed team merged with latest main — 5 December 2026
+
+Merged `origin/main` at `fa27b66` into `codex/routed-agent-team`. Retained Agent Island, route timelines, keyboard/viewport changes and portable PostgreSQL tooling. The actual routed-team contribution cards are available under **Activity View → Overview**. Existing keyboard input backpressure is preserved. Controlled API fixtures explicitly return null for legacy agent traces.
+
+Verification: **354 backend tests**, **134 frontend tests**, both production builds and schema/OpenAPI checks passed. Agent Island browser regression passed with an added four-role contribution-card check and narrow layout assertion. Controlled scene regression passed for awaiting, failed, active and superseded records, retrieval errors, recovery and branch isolation; zero mutations, audio, page errors or overflow. Existing bundle-size warnings remain. No hosted database or paid model trial was repeated for this merge; the earlier deadline failures are unresolved.
+
+## Agent Island and remote dashboard reconciliation — 5 December 2026
+
+Merged upstream `709d7d2` with the local Agent Island implementation, retaining the remote route timelines, game keyboard/viewport fixes and copy cleanup. Resolved the dashboard heading conflict as **Activity View** inside the shared presentation shell. PostgreSQL setup commits are retained in the reconciled history.
+
+Validation: **128 frontend tests**, both production builds, and the Agent Island browser regression passed. Browser coverage includes figure picking, keyboard access, presentation/generation preferences, preserved disclosures, narrow layout, shared reads without mutations, live stage updates, stale-generation isolation, reduced motion, hidden tabs, disconnection and WebGL loss. The existing controlled scene regression now navigates through Activity View to Build tools and scopes the connection status; persisted scene states/errors and unchanged-cursor recovery passed with no mutations, audio, page errors or 500px overflow. Bundle-size warnings remain. These controlled checks do not count toward the five real model/browser rehearsals.
+
+## Native local PostgreSQL — 5 December 2026
+
+At the user's request, testing now uses portable PostgreSQL **17.12** on `127.0.0.1:54329`, without Docker or hosted Supabase. The official EDB archive's published SHA-256 was verified before extraction. The local cluster uses SCRAM authentication and the exact checked-in migration, with a separate restricted `darwin_local_app` login for the `darwin_local` application database. The existing setting remains named `SUPABASE_DB_URL`; no canonical schema or Store implementation was changed.
+
+- **315 backend tests passed, zero skips**, using the existing disposable-database fixtures against the local cluster (222.07 seconds). The original test run emitted a pytest-cache permission warning; the reusable `supabase/test_local_postgres.py` runner now places its cache under ignored `runtime/`. That runner also passed the existing concurrent-creation/idempotency and hosted-test-target rejection checks (2 passed).
+- Actual `Store.open()` and runtime ownership checks passed with the restricted local login. The backend health endpoint reports `status: ok`, contract v3, Three.js and configured Director; judge tools remain disabled.
+- Game 5173 and monitor 5174 attached to session `s_96465bd43a6d4f10a525` with no alerts. The real Director produced two initial proposals and an active prepared-content continuation. This proves an initial provider response, not a complete generated-scene rehearsal.
+- Backend restart preserved the same session, branch, active generation, revision 1 and event cursor 7. Both browser apps reconnected, and monitor refresh retained the session.
+- Local binaries, cluster data, generated passwords, prior connection backup and logs are under ignored `runtime/`; the server environment contains the restricted local URL. `supabase/local-postgres.ps1` manages the portable cluster without a Windows service.
+
+This resolves the earlier shared-backend connectivity blocker for local testing. **Five full real-model/browser rehearsals and the successful backup recording remain pending.** Concurrent frontend presentation edits were left untouched; this is database/startup/connection evidence, not a release assertion for that in-progress UI.
+
+## Member 4 hosted setup and shared-backend handoff — 5 December 2026
+
+Based on main `1e5187a`. The live game, trusted renderer and Postgres Store are present; the outstanding dependency is access to the running backend, rather than missing implementation files.
+
+Follow-up integration includes upstream `8d7a85d` (dashboard views/tree, route comparison and explicit rehearsal Director selection). The committed checkout at `314da1a` was verified separately from concurrent uncommitted dashboard work: **118 frontend tests**, both builds, **128 focused backend tests** (one database-dependent test skipped), and both canonical export checks passed. These backend checks cover Director, contracts, Member 4 fixtures and scenes; they are not the full hosted database suite. The scene browser harness now opens **Build tools** before checking scene details. All three controlled scene, judge and narration browser regressions passed against isolated servers on ports 5177/5178; this does not establish a real model/browser rehearsal.
+
+- Hosted Supabase authentication, verified TLS 1.3, restricted runtime privileges and schema version 1 passed the actual backend `Store.open()` check. Credentials and CA configuration are ignored local files. Server settings were moved from the frontend environment into the backend environment; the Director recognizes its configuration, but this is not proof of a successful provider call.
+- Actual Windows startup exposed Uvicorn's Proactor loop incompatibility with Psycopg. `make backend` now selects an explicit compatible loop factory. The Uvicorn factory was exercised and startup reached the database ownership check. Another runtime held the single-writer lock, so no second writer was started or forced out. A later database connectivity recheck failed during DNS resolution; current hosted availability is not established by the earlier success.
+- Both Vite apps now load `DARWIN_BACKEND_URL` from the same frontend environment directory. A temporary loopback HTTP probe verified both proxies preserve `/api/v1/health` and reach the selected backend. This check is transport configuration evidence, not a live-engine rehearsal.
+- All **114 frontend tests** and both production builds passed. Controlled v3 browser scene and judge regressions passed, including unchanged-cursor recovery, persisted failures, wrong-branch rejection, no monitor mutations/audio and narrow layout. The narration harness now selects its explicit fixture session instead of depending on the operator's default data mode; playback/captions, cancellation, branch reset and mute passed. Stale Vite dependency caches were refreshed and the monitor rendered again.
+- **Full real model/browser rehearsals: 0/5. Successful live backup recording: pending.** The shared backend's HTTP origin is needed to attach both apps without launching a competing writer. Real proposal quality, graphical continuation, timings, FPS and recording are not proven by these controlled checks.
+
 ## Real generated bridge completion after proposal repair
 
 Updated the Director instructions to explain movable-player predicates, minimal simultaneous success conditions, automatic bridge activation, authored references and completed interactions. Semantic failures involving references, reachability or scene fit now get one repair even when the other alternative is eligible; a final safe alternative can still be selected. State-ineligible alternatives remain visible. Added two engine regressions covering successful repair and a still-ineligible alternative after the bounded repair.

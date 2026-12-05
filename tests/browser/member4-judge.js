@@ -56,6 +56,7 @@ async (page) => {
         contract_version: 3, status: 'ok', renderer: 'threejs', director_status: 'not_configured', demo_tools_enabled: demoEnabled,
       } });
       if (path.includes('/scenes/')) return route.fulfill({ json: fixture.scenes.find(scene => path.endsWith('/' + scene.recipe.scene_id)) });
+      if (path.endsWith('/agents')) return route.fulfill({ json: null });
       if (path.includes('/generations/')) {
         if (generationUnavailable && path.endsWith('/' + generation.generation_id)) {
           return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Generation temporarily unavailable.' } } });

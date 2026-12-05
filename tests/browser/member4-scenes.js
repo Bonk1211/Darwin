@@ -45,15 +45,19 @@ async (page) => {
       if (path.includes('/scenes/')) return failRequest
         ? route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Scene storage unavailable.', retryable: true } } })
         : route.fulfill({ json: scene });
+      if (path.endsWith('/agents')) return route.fulfill({ json: null });
       if (path.includes('/generations/')) return route.fulfill({ json: path.endsWith('/' + base.generation_id)
         ? generation : fixture.generations.find(record => path.endsWith('/' + record.generation_id)) });
       return route.fulfill({ json: snapshot });
     });
     const panel = p.getByRole('region', { name: 'Scene preparation and activation' });
+    const connectionStatus = p.locator('.island-context').getByRole('status');
     async function open() {
       const start = requests.length;
       await p.goto('http://127.0.0.1:5174/?session=session_mock');
-      await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+      await p.getByRole('button', { name: 'Activity View', exact: true }).click();
+      await p.getByRole('button', { name: 'Build tools', exact: true }).click();
+      await connectionStatus.filter({ hasText: 'Connection: connected.' }).waitFor();
       return start;
     }
     function setStatus(status) {
@@ -90,8 +94,8 @@ async (page) => {
     const requestsBeforeRecovery = requests.length;
     failRequest = false;
     await p.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await p.getByRole('status').filter({ hasText: 'Connection: offline.' }).waitFor();
-    await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+    await connectionStatus.filter({ hasText: 'Connection: offline.' }).waitFor();
+    await connectionStatus.filter({ hasText: 'Connection: connected.' }).waitFor();
     await panel.getByText('Persisted scene recipe', { exact: true }).waitFor();
     check(snapshot.last_event_id === cursorBeforeRecovery, 'Recovery changed the test cursor');
     check(requests.slice(requestsBeforeRecovery).some(request => request.url.endsWith('/scenes/' + scene.recipe.scene_id)),

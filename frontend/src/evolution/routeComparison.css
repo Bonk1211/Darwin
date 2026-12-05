@@ -1,0 +1,25 @@
+.route-comparison, .monitor-world-events { grid-column: 1 / -1; }
+.route-comparison { container-type: inline-size; --rail: var(--brass, #778779); }
+.route-lanes { display: grid; align-items: start; gap: 20px; }
+.route-lanes > section { min-width: 0; }
+.route-lanes .route-player h4 { color: #b6ceab; }
+.route-lanes .route-expected h4 { color: var(--gold, #f2cb78); }
+.route-lanes h4 { margin: 4px 0 12px; font-size: 14px; }
+.route-timeline, .route-options { list-style: none; padding: 0; margin: 0; }
+.route-timeline > .route-entry { position: relative; margin: 0; padding: 0 0 12px 24px; overflow-wrap: anywhere; }
+.route-entry:last-child { padding-bottom: 0; }
+.route-entry::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; border-left: 1px solid var(--rail); }
+.route-entry:first-child::before { top: 10px; }
+.route-entry:last-child::before { bottom: auto; height: 10px; }
+.route-entry:only-child::before { display: none; }
+.route-entry::after { content: ''; position: absolute; width: 9px; height: 9px; left: 2px; top: 6px; border-radius: 50%; background: #b6ceab; }
+.route-expected .route-entry::after { border-radius: 1px; background: var(--gold, #f2cb78); transform: rotate(45deg); }
+.route-entry .monitor-reference { line-height: 20px; font-variant-numeric: tabular-nums; }
+.route-entry p, .route-options li { margin: 0; }
+.route-options { margin-top: 4px; }
+.route-options details { border: 0; margin: 0; padding: 0; }
+.route-options summary { padding: 3px 0; line-height: 1.4; }
+.route-options .monitor-facts { margin: 4px 0 8px; }
+@container (min-width: 36rem) {
+  .route-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+}

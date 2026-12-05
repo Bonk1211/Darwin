@@ -1,14 +1,14 @@
 import { Canvas, useThree } from '@react-three/fiber';
-import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createLocalRunId, type LocalRuntime } from '../shared/localRuntime';
 import { useRuntime } from '../shared/runtime';
-import { canHandleGameInput, keyDirection, nearestUse } from './input';
+import { keyDirection, movementKeys, nearestUse } from './input';
+import { useGameKeyboard } from './useGameKeyboard';
 import { GameHud } from './GameHud';
 import { ScenarioScene } from './ScenarioScene';
 import type { Action, EntityId, Intent } from './local/types';
 
 const camera = { manual: true, zoom: 12, near: 0.1, far: 100 };
-const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 const unreachable = 'That place is not reachable.';
 
 const graphicsUnavailable = 'The 3D view is unavailable. Your local run and reset controls are still available.';
@@ -65,6 +65,11 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
     heartbeat.current = undefined;
   }, []);
 
+  const suspendInput = useCallback(() => {
+    stopHeartbeat();
+    if (!document.hidden) runtime.send({ type: 'suspend-input' });
+  }, [runtime, stopHeartbeat]);
+
   const updateGraphics = useCallback((status: GraphicsStatus) => {
     setGraphics(status);
     if (status === 'ready') return;
@@ -74,23 +79,19 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
   }, [runtime, stopHeartbeat]);
 
   useEffect(() => {
-    const suspend = () => {
-      stopHeartbeat();
-      if (!document.hidden) runtime.send({ type: 'suspend-input' });
-    };
     const onVisibility = () => {
       // The runtime provider sends the visibility suspension while this owner clears DOM keys.
       if (document.hidden) stopHeartbeat();
     };
-    window.addEventListener('blur', suspend);
+    window.addEventListener('blur', suspendInput);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('blur', suspend);
+      window.removeEventListener('blur', suspendInput);
       document.removeEventListener('visibilitychange', onVisibility);
       stopHeartbeat();
       runtime.send({ type: 'suspend-input' });
     };
-  }, [runtime, stopHeartbeat]);
+  }, [runtime, stopHeartbeat, suspendInput]);
 
   useLayoutEffect(() => {
     if (viewMode !== 'inspect') return;
@@ -109,13 +110,7 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
     return runtime.send(intent);
   }
 
-  function keyDown(event: KeyboardEvent<HTMLElement>) {
-    const target = event.target;
-    const editing = target instanceof HTMLElement
-      && (target.isContentEditable || target.matches('input, textarea, select'));
-    if (!canHandleGameInput(viewMode, event.currentTarget.contains(document.activeElement), editing)
-      || event.altKey || event.ctrlKey || event.metaKey) return;
-
+  function keyDown(event: KeyboardEvent) {
     if (event.code === 'Escape') {
       event.preventDefault();
       if (!event.repeat) send({ type: 'cancel' });
@@ -139,7 +134,7 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
     if (heartbeat.current === undefined) heartbeat.current = window.setInterval(sendDirection, 100);
   }
 
-  function keyUp(event: KeyboardEvent<HTMLElement>) {
+  function keyUp(event: KeyboardEvent) {
     if (!heldKeys.current.delete(event.code)) return;
     event.preventDefault();
     sendDirection();
@@ -152,12 +147,9 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
     send({ type: 'use', entityId, action });
   }
 
-  return <section className="world local-world" aria-labelledby="local-world-title" onKeyDown={keyDown} onKeyUp={keyUp}
-    onBlur={(event) => {
-      if (event.currentTarget.contains(event.relatedTarget)) return;
-      stopHeartbeat();
-      if (!document.hidden) runtime.send({ type: 'suspend-input' });
-    }}>
+  useGameKeyboard({ mode: viewMode, onKeyDown: keyDown, onKeyUp: keyUp, suspendInput });
+
+  return <section className="world local-world" aria-labelledby="local-world-title">
     <div className="ruin-stage">
       <div ref={surface} className="canvas-wrap local-surface" tabIndex={0} role="group"
         aria-label="Playable ruins" aria-describedby="local-controls"

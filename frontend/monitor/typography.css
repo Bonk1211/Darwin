@@ -1,0 +1,30 @@
+@import '@fontsource-variable/montserrat';
+
+.monitor-page {
+  font-family: 'Montserrat Variable', system-ui, sans-serif;
+}
+
+.monitor-page h1,
+.monitor-page h2 {
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+.monitor-page select,
+.monitor-page .lineage-label small,
+.monitor-page .lineage-caption {
+  font-family: inherit;
+}
+
+.monitor-page .lineage-label small {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.monitor-page .lineage-caption {
+  font-size: 11px;
+}
+
+.sample-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: 13px; }
+.sample-switch a { color: #c5dda7; }
+.sample-switch select { font: inherit; max-width: 100%; padding: 6px 9px; color: inherit; background: #18211d; border: 1px solid #64775f; border-radius: 6px; }

@@ -1,44 +1,12 @@
-import { useEffect, useState } from 'react';
-import type { FixtureBundle, SceneRecord } from '../../../contracts/types';
-import fixtureData from '../../../contracts/fixtures/demo.json';
-import { api } from '../shared/api';
 import { useRuntime } from '../shared/runtime';
-
-const fixture = fixtureData as unknown as FixtureBundle;
-type SceneDetails = { record?: SceneRecord; error?: string };
+import { useMonitorScenes } from './monitorScenes';
 
 export function SceneStatusPanel() {
-  const { snapshot, generation, events, dataMode, connection } = useRuntime();
+  const { snapshot, generation, events } = useRuntime();
+  const details = useMonitorScenes();
   const validGeneration = generation?.branch_id === snapshot?.branch_id ? generation : null;
   const summaries = snapshot?.scene_summaries.filter(scene => scene.generation_id === validGeneration?.generation_id) ?? [];
   const sceneIds = [...new Set([...summaries.map(scene => scene.scene_id), ...(validGeneration?.scene_id ? [validGeneration.scene_id] : [])])];
-  const key = JSON.stringify([snapshot?.session_id, snapshot?.branch_id, validGeneration?.generation_id, sceneIds]);
-  const [loaded, setLoaded] = useState<{ key: string; details: Record<string, SceneDetails> }>({ key: '', details: {} });
-  const details = loaded.key === key ? loaded.details : {};
-
-  useEffect(() => {
-    if (dataMode !== 'mock' && connection !== 'connected') return;
-    setLoaded({ key, details: {} });
-    if (!snapshot || !validGeneration || !sceneIds.length) return;
-    const controller = new AbortController();
-    void Promise.all(sceneIds.map(async id => {
-      try {
-        const record = dataMode === 'mock'
-          ? fixture.scenes.find(scene => scene.recipe.scene_id === id)
-          : await api.scene(snapshot.session_id, id, controller.signal);
-        if (!record || record.recipe.scene_id !== id || record.recipe.branch_id !== snapshot.branch_id ||
-            record.recipe.generation_id !== validGeneration.generation_id) {
-          throw new Error('Scene record does not match this session branch and generation.');
-        }
-        return [id, { record }] as const;
-      } catch (cause) {
-        return [id, { error: cause instanceof Error ? cause.message : 'Could not load the scene record.' }] as const;
-      }
-    })).then(entries => {
-      if (!controller.signal.aborted) setLoaded({ key, details: Object.fromEntries(entries) });
-    });
-    return () => controller.abort();
-  }, [key, snapshot?.last_event_id, dataMode, connection]);
 
   const selected = validGeneration?.candidates.find(candidate => candidate.candidate_id === validGeneration.selection?.selected_candidate_id);
   const reuse = selected?.scene_spec === null && validGeneration?.scene_id === null;
@@ -59,7 +27,6 @@ export function SceneStatusPanel() {
       return <article className="candidate" key={id}>
         <h4>Scene {id} · {status ?? 'Loading persisted status'}</h4>
         {status === 'awaiting_client' && <p>Recipe prepared; awaiting browser readiness and backend activation. Not yet playable.</p>}
-        {status === 'active' && <p>Activated by the backend after the browser reported ready.</p>}
         {status === 'superseded' && <p>Obsolete recipe; it can never activate.</p>}
         {status === 'failed' && <p className="error">Preparation failed{record?.status === 'failed' ? `: ${record.error_code}` : '; loading the recorded reason'}. The scene was not activated.</p>}
         {error && <p role="alert" className="error">Scene details unavailable: {error}</p>}

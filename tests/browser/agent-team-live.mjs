@@ -98,6 +98,8 @@ try{
  }
  const monitor=await context.newPage();const monitorPosts=[];monitor.on('pageerror',e=>errors.push(e.message));monitor.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/api/'))monitorPosts.push(r.url())});
  await monitor.goto(monitorURL+'/?session='+session);
+ await monitor.getByRole('button',{name:'Activity View',exact:true}).click();
+ await monitor.getByRole('button',{name:'Overview',exact:true}).click();
  await monitor.locator('#generation-select').selectOption(scene.generation_id);
  if(expectedMode==='team'){
   await monitor.getByRole('heading',{name:'Agent team contributions'}).waitFor();

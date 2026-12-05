@@ -1,5 +1,6 @@
 import { AgentTeam } from './AgentTeam';
-import { useSyncExternalStore } from 'react';
+import { EvolutionTree } from './EvolutionTree';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
 import { useDisclosurePreferences } from './preferences';
 import { MonitorTools, RetiredGenerations } from './MonitorTools';
@@ -7,6 +8,8 @@ import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence, generationFailure } from './evidence';
 import { RouteComparison } from './RouteComparison';
+import { MonitorPresentation } from './MonitorPresentation';
+import { MonitorSceneProvider } from './monitorScenes';
 
 const factLabels: Record<FactKey, string> = {
   'dragon.alive': 'Dragon alive',
@@ -31,7 +34,7 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
   const observed = state.events.filter(event => event.type !== 'command.rejected');
 
   return <section className="monitor local-monitor" aria-labelledby="monitor-title">
-    <div className="panel-heading"><h2 id="monitor-title">Evolution Monitor</h2></div>
+    <div className="panel-heading"><h2 id="monitor-title">Activity View</h2></div>
     <p className="muted">No Game Master connected.</p>
     <h3>Current facts</h3>
     <dl className="facts">
@@ -47,9 +50,22 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
   </section>;
 }
 
-export function EvolutionMonitor() {
-  const { snapshot, generation: currentGeneration, events, isMock, selectedGenerationId, dataMode, local } = useRuntime();
+export function EvolutionMonitor({ standalone = false }: { standalone?: boolean }) {
+  return <MonitorSceneProvider><MonitorPresentation><ActivityView standalone={standalone} /></MonitorPresentation></MonitorSceneProvider>;
+}
+
+function ActivityView({ standalone }: { standalone: boolean }) {
+  const [view, setView] = useState<'Overview' | 'Evidence' | 'Build tools'>('Overview');
+  const { snapshot, generation: currentGeneration, events, isMock, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
   const root = useDisclosurePreferences(snapshot?.session_id);
+  const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
+  useEffect(() => {
+    if (!target || target.generation !== selectedGenerationId || target.generation !== currentGeneration?.generation_id ||
+        target.session !== snapshot?.session_id || target.branch !== snapshot.branch_id) return;
+    const card = root.current?.querySelector<HTMLElement>(`[data-candidate-id="${CSS.escape(target.candidate)}"]`);
+    const panel = card?.closest('details');
+    if (panel && card) { panel.open = true; card.focus(); setTarget(null); }
+  }, [target, selectedGenerationId, currentGeneration, root, snapshot?.session_id, snapshot?.branch_id]);
   if (dataMode === 'local') return local ? <LocalMonitor runtime={local} /> : null;
   const generation = currentGeneration?.branch_id === snapshot?.branch_id ? currentGeneration : null;
   const { observations, statedGoals, commands, consequences } = collectEvolutionEvidence(snapshot, generation, events);
@@ -59,44 +75,58 @@ export function EvolutionMonitor() {
   const facts = generation?.inherited_facts ?? snapshot?.facts ?? {};
   const factKeys = [...new Set([...Object.keys(facts), ...Object.keys(snapshot?.facts ?? {})])] as FactKey[];
 
+  const storyline = <section className="monitor-step monitor-storyline" aria-labelledby="monitor-storyline">
+        <h3 id="monitor-storyline">What Darwin generated next</h3>
+        {generation && <p className="monitor-reference">
+          {generation.generation_id} · {generation.status.replaceAll('_', ' ')}
+        </p>}
+        {generation?.status === 'superseded' && <p className="notice">Superseded plan. Activation is disabled.</p>}
+        {failure && <p className="error" role="alert">{failure.message}{failure.eventId !== null && <small className="monitor-reference">Recorded event #{failure.eventId}</small>}</p>}
+        {selection ? <>
+          <h4>{selectedCandidate?.title ?? selection.selected_candidate_id}</h4>
+          {selectedCandidate && <p>{selectedCandidate.objective.description}</p>}
+          <p className="selection-reason">{selection.reason}</p>
+        </> : <p className="muted">{generation ? 'No proposal selected yet.' : 'Waiting for a generation.'}</p>}
+      </section>;
+
   return <section ref={root} className="monitor" aria-labelledby="monitor-title">
     <div className="panel-heading">
-      <h1 id="monitor-title">Evolution Monitor</h1>
-      {isMock && <span className="pill mock">Mock evidence</span>}
+      <h1 id="monitor-title">Activity View</h1>
+      {standalone && snapshot && <dl className="workspace-counts">
+        <div><dt>Generations</dt><dd>{snapshot.generation_summaries.length}</dd></div>
+        <div><dt>Recent events</dt><dd>{events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id).length}</dd></div>
+      </dl>}
+      {!standalone && isMock && <span className="pill mock">Mock evidence</span>}
     </div>
-    {selectedGenerationId && <p className="notice">Inspecting pinned generation {selectedGenerationId}. The world continues independently; use Follow latest to return to the newest record.</p>}
+    {standalone && <div className="view-bar">
+      <div className="workspace-views" role="group" aria-label="Dashboard views">
+        {(['Overview', 'Evidence', 'Build tools'] as const).map(name =>
+          <button key={name} aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>)}
+      </div>
+      <span className="workspace-mode" data-mock={isMock}>{isMock ? 'Mock evidence' : connection}</span>
+    </div>}
+    {selectedGenerationId && <p className="notice">Pinned generation {selectedGenerationId} {standalone && view !== 'Overview' && <button onClick={() => selectGeneration(null)}>Follow latest</button>}</p>}
+    <div hidden={standalone && view !== 'Overview'}>
+    <EvolutionTree inspectProposal={(id, candidate) => {
+      if (!snapshot) return;
+      if (standalone) setView('Evidence');
+      selectGeneration(id);
+      setTarget({ generation: id, candidate, session: snapshot.session_id, branch: snapshot.branch_id });
+    }} />
+    {standalone && storyline}
+    {!isMock && generation && snapshot && <AgentTeam sessionId={snapshot.session_id} generation={generation} />}
+    </div>
+    <div hidden={standalone && view !== 'Evidence'}>
     <div className="monitor-flow">
-      <section className="monitor-step" aria-labelledby="monitor-action">
-        <h3 id="monitor-action">What actually happened</h3>
-        {observations.length === 0 && commands.length === 0 && <p className="muted">No observed action recorded for this storyline yet.</p>}
-        {(observations.length > 0 || commands.length > 0) && <ul className="monitor-evidence">
-          {observations.map((item) => <li key={item.evidence_id}>
-            <span>{item.text}</span>
-            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
-          </li>)}
-          {commands.map((event) => <li key={event.event_id}>
-            <span>Recorded command <code>{event.payload.command_id}</code></span>
-            <small className="monitor-reference">Event #{event.event_id} · Action details unavailable</small>
-          </li>)}
-        </ul>}
-        <RouteComparison />
-        {statedGoals.length > 0 && <div className="monitor-goals">
-          <h4>Stated goal</h4>
-          <ul className="monitor-evidence">{statedGoals.map((item) => <li key={item.evidence_id}>
-            <span>{item.text}</span>
-            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
-          </li>)}</ul>
-        </div>}
-      </section>
-
-      <section className="monitor-step" aria-labelledby="monitor-world">
-        <h3 id="monitor-world">What changed in the world</h3>
+      <RouteComparison />
+      <section className="monitor-step monitor-world-events" aria-labelledby="monitor-world">
+        <h3 id="monitor-world">World event</h3>
         {consequences.length > 0 ? <ul className="monitor-evidence">{consequences.map((event) => <li key={event.event_id}>
           <span>{event.type === 'world.changed'
             ? `World updated to revision ${event.payload.revision}`
             : event.type === 'outcome.committed' ? event.payload.detail : `Objective completed: ${event.payload.objective_id}`}</span>
           <small className="monitor-reference">Event #{event.event_id}</small>
-        </li>)}</ul> : <p className="muted">No linked world change recorded yet.</p>}
+        </li>)}</ul> : <p className="muted">No linked world event.</p>}
         {factKeys.length > 0 && <>
           <h4>{generation ? `State used for planning · revision ${generation.source_revision}` : `Current state · revision ${snapshot?.revision}`}</h4>
           <dl className="monitor-facts">{factKeys.map((key) => {
@@ -114,36 +144,46 @@ export function EvolutionMonitor() {
         </>}
       </section>
 
-      <RetiredGenerations />
-      {!isMock && generation && snapshot && <AgentTeam sessionId={snapshot.session_id} generation={generation} />}
-      <section className="monitor-step monitor-storyline" aria-labelledby="monitor-storyline">
-        <h3 id="monitor-storyline">What Darwin generated next</h3>
-        {generation && <p className="monitor-reference">
-          {generation.generation_id} · {generation.status.replaceAll('_', ' ')}
-        </p>}
-        {generation?.status === 'superseded' && <p className="notice">This generation is obsolete. Its selected plan is historical and must not activate.</p>}
-        {failure && <p className="error" role="alert">{failure.message}{failure.eventId !== null && <small className="monitor-reference">Recorded event #{failure.eventId}</small>}</p>}
-        {selection ? <>
-          <h4>{selectedCandidate?.title ?? selection.selected_candidate_id}</h4>
-          {selectedCandidate && <p>{selectedCandidate.objective.description}</p>}
-          <p className="selection-reason">{selection.reason}</p>
-        </> : <p className="muted">{generation ? 'Darwin has not recorded a selection for this generation.' : 'Waiting for a generation.'}</p>}
+      <section className="monitor-step" aria-labelledby="monitor-action">
+        <h3 id="monitor-action">Player action</h3>
+        {observations.length === 0 && commands.length === 0 && <p className="muted">No player action recorded.</p>}
+        {(observations.length > 0 || commands.length > 0) && <ul className="monitor-evidence">
+          {observations.map((item) => <li key={item.evidence_id}>
+            <span>{item.text}</span>
+            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
+          </li>)}
+          {commands.map((event) => <li key={event.event_id}>
+            <span>Recorded command <code>{event.payload.command_id}</code></span>
+            <small className="monitor-reference">Event #{event.event_id} · Action details unavailable</small>
+          </li>)}
+        </ul>}
+        {statedGoals.length > 0 && <div className="monitor-goals">
+          <h4>Stated goal</h4>
+          <ul className="monitor-evidence">{statedGoals.map((item) => <li key={item.evidence_id}>
+            <span>{item.text}</span>
+            <small className="monitor-reference">Event #{item.source_event_id}{item.superseded ? ' · Superseded' : ''}</small>
+          </li>)}</ul>
+        </div>}
       </section>
+
+      <RetiredGenerations />
+      {!standalone && storyline}
     </div>
 
-    <MonitorTools />
+    </div>
+    <div hidden={standalone && view !== 'Build tools'}><MonitorTools /></div>
+    <div hidden={standalone && view !== 'Evidence'}>
     {generation && generation.candidates.length > 0 && <details data-disclosure-key="proposals">
       <summary>Compare internal proposals ({generation.candidates.length})</summary>
       <div className="candidates">{generation.candidates.map((candidate) => {
         const selected = selection?.selected_candidate_id === candidate.candidate_id;
         const validation = generation.validation.find((item) => item.candidate_id === candidate.candidate_id);
-        return <article key={candidate.candidate_id} className={selected ? 'candidate selected' : 'candidate'}>
+        return <article key={candidate.candidate_id} data-candidate-id={candidate.candidate_id} tabIndex={-1} className={selected ? 'candidate selected' : 'candidate'}>
           <h4>{candidate.title}</h4>
           <p className="monitor-reference">{selected ? 'Selected' : validation?.eligible === false ? 'Ineligible' : 'Alternative'}</p>
           <p>{candidate.objective.description}</p>
           <p className="muted">Mechanisms: {candidate.mechanic_tags.join(", ")}</p>
-          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Recorded factors: goal {r.goal_match}, preference {r.preference_match}, preparation units {r.preparation_units} (estimate, not measured time)</p>)}
-          <p className="muted">Proposed content. Selection alone does not activate these changes.</p>
+          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Goal match {r.goal_match} · Preference match {r.preference_match} · Estimated preparation units {r.preparation_units}</p>)}
           <details data-disclosure-key={`candidate-${candidate.candidate_id}`}>
             <summary>Proposed gameplay changes</summary>
             <p>Regions activated: {candidate.navigation_patch.activate_region_ids.join(', ') || 'None'}</p>
@@ -161,5 +201,6 @@ export function EvolutionMonitor() {
       <ol className="event-list">{events.map((event) =>
         <li key={event.event_id}><code>#{event.event_id}</code> {event.type}</li>)}</ol>
     </details>}
+    </div>
   </section>;
 }

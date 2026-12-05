@@ -1,17 +1,17 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Entity, SceneErrorCode, SceneRecord, SceneSummary, Vec3, WorldSnapshot } from '../../../contracts/types';
 import { api } from '../shared/api';
 import { useRuntime } from '../shared/runtime';
 import type { InputIntent } from '../shared/liveCommands';
-import { keyDirection } from './input';
+import { keyDirection, movementKeys } from './input';
+import { useGameKeyboard } from './useGameKeyboard';
 import { ScenarioScene, type ScenePresentation } from './ScenarioScene';
 import { GeneratedScene } from './GeneratedScene';
 import { ScenePreparationError, validateSceneRecipe } from './sceneRecipes';
 import { GraphicsBoundary, WatchGraphics, type GraphicsStatus } from './PlayableWorld';
 
 const camera = { manual: true, zoom: 12, near: .1, far: 100 };
-const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 type Report = (sceneId: string, status: 'ready' | 'failed', errorCode: SceneErrorCode | null) => void;
 
 function SceneLoader({ snapshot, summary, report, onUse }: {
@@ -183,10 +183,8 @@ export function LivePlayableWorld() {
     clearKeys(); surface.current?.focus({ preventScroll: true });
     send({ type: 'interact', payload: { entity_id: entityId, interaction_id: interaction.interaction_id, approach: true } });
   }, [clearKeys, send]);
-  function keyDown(event: KeyboardEvent<HTMLElement>) {
-    const target = event.target as HTMLElement;
-    if (target.isContentEditable || target.matches('input, textarea, select') || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.code === 'Escape') { event.preventDefault(); suspend(); return; }
+  function keyDown(event: KeyboardEvent) {
+    if (event.code === 'Escape') { event.preventDefault(); if (!event.repeat) suspend(); return; }
     if (!canPlay) return;
     if (event.code === 'KeyE' && !event.repeat && snapshot) {
       const nearby = snapshot.entities.filter(entity => entity.status !== 'pending' && entity.status !== 'carried' && entity.interactions.length
@@ -204,14 +202,15 @@ export function LivePlayableWorld() {
       if (pendingInputs.current === 0) sendDirection();
     }, 100);
   }
-  function keyUp(event: KeyboardEvent<HTMLElement>) {
+  function keyUp(event: KeyboardEvent) {
     if (!held.current.delete(event.code)) return;
     event.preventDefault(); sendDirection();
     if (!held.current.size) clearKeys();
   }
+  useGameKeyboard({ onKeyDown: keyDown, onKeyUp: keyUp, suspendInput: suspend });
+
   if (!snapshot) return <section className="world"><p role="status">Waiting for the live server session…</p></section>;
-  return <section className="world local-world" aria-labelledby="live-world-title" onKeyDown={keyDown} onKeyUp={keyUp}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) suspend(); }}>
+  return <section className="world local-world" aria-labelledby="live-world-title">
     <div className="ruin-stage">
       <div ref={surface} className="canvas-wrap local-surface" role="group" tabIndex={0} aria-label="Live playable ruins" aria-describedby="live-controls"
         onPointerDown={() => surface.current?.focus({ preventScroll: true })}>

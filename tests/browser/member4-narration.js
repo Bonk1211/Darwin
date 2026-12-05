@@ -1,10 +1,11 @@
 ﻿async (page) => {
   // Run with the Playwright browser tool's filename option, or call this function
-  // with a Playwright Page. Requires a VITE_DATA_MODE=live game on 5173 and monitor dev server on 5174.
+  // with a Playwright Page. Requires game on 5173 and monitor dev server on 5174.
   // This is a controlled component test, not a live generation demonstration.
   let initial, records, snapshot;
   const context = await page.context().browser().newContext();
   const p = await context.newPage();
+  p.setDefaultTimeout(10000);
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   let stage = 'setup';
@@ -34,12 +35,13 @@
     });
     await p.route('**/api/v1/**', async route => {
       const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/agents')) return route.fulfill({ json: null });
       const record = records.find(item => path.endsWith('/' + item.generation_id));
       await route.fulfill({ json: path.endsWith('/health')
         ? { status: 'ok', contract_version: initial.contract_version, renderer: 'threejs', demo_tools_enabled: false, director_status: 'not_configured' }
         : record ?? snapshot });
     });
-    await p.goto('http://127.0.0.1:5173/');
+    await p.goto('http://127.0.0.1:5173/?session=' + encodeURIComponent(initial.session_id));
     stage = 'stream ready';
     await p.waitForFunction(() => typeof window.__emit === 'function');
     const root = p.getByRole('region', { name: 'Narration and captions' });

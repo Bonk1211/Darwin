@@ -8,15 +8,17 @@ import { createLocalRunId, createLocalRuntime, type LocalRuntime } from './local
 import { acceptSnapshot, appendEvent, parseViewMode, resolveDataMode, VIEW_MODE_KEY, type DataMode, type ViewMode } from './state';
 
 // JSON tuples are checked by the backend contract tests.
-const fixture = fixtureData as unknown as FixtureBundle;
+const defaultFixture = fixtureData as unknown as FixtureBundle;
 const configuredMode = import.meta.env.VITE_DATA_MODE ?? 'mock';
 type Connection = 'mock' | 'local' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
 
 interface Runtime {
+  mockScenes?: FixtureBundle['scenes'];
   dataMode: DataMode;
   local: LocalRuntime | null;
   snapshot: WorldSnapshot | null;
   generation: GenerationRecord | null;
+  latestGeneration: GenerationRecord | null;
   events: EngineEvent[];
   selectedGenerationId: string | null;
   selectGeneration: (id: string | null) => void;
@@ -52,24 +54,25 @@ function sessionCommandId(): string {
   } catch { return crypto.randomUUID(); }
 }
 
-export function RuntimeProvider({ children, sessionId, preview = false }: {
+export function RuntimeProvider({ children, sessionId, preview = false, sample }: {
   children: ReactNode;
   sessionId?: string;
   preview?: boolean;
+  sample?: FixtureBundle;
 }) {
   const dataMode = resolveDataMode(configuredMode, sessionId, preview);
   if (!dataMode) {
     return <p role="alert" className="error">Invalid VITE_DATA_MODE. Choose mock, local, or live.</p>;
   }
-  return <ConfiguredRuntimeProvider key={`${dataMode}:${sessionId ?? ''}`} dataMode={dataMode} sessionId={sessionId}>
+  return <ConfiguredRuntimeProvider key={`${dataMode}:${sessionId ?? ''}`} dataMode={dataMode} sessionId={sessionId} fixture={sample ?? defaultFixture}>
     {children}
   </ConfiguredRuntimeProvider>;
 }
 
 const storageWarning = 'Local progress could not be saved to this tab. You can keep playing.';
 
-function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
-  children: ReactNode; dataMode: DataMode; sessionId?: string;
+function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
+  children: ReactNode; dataMode: DataMode; sessionId?: string; fixture: FixtureBundle;
 }) {
   const fixtureMode = dataMode === 'mock';
   const sequence = useRef(createInputSequencer());
@@ -105,7 +108,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       setHistoricalGenerations(results.flatMap(result => result.status === 'fulfilled' && result.value.branch_id === snapshot.branch_id ? [result.value] : []));
     });
     return () => controller.abort();
-  }, [snapshot?.session_id, snapshot?.branch_id, retiredIds, fixtureMode, recoveryCount]);
+  }, [snapshot?.session_id, snapshot?.branch_id, retiredIds, fixtureMode, fixture, recoveryCount]);
   const selectionKey = snapshot ? 'darwin.monitor.generation.' + snapshot.session_id : null;
   useEffect(() => {
     try { setSelectedGenerationId(selectionKey ? sessionStorage.getItem(selectionKey) : null); }
@@ -129,7 +132,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
       if (!controller.signal.aborted && record.branch_id === snapshot.branch_id) setInspected(record);
     }).catch(cause => { if (!controller.signal.aborted) setInspectionError(String(cause)); });
     return () => controller.abort();
-  }, [snapshot?.session_id, snapshot?.branch_id, snapshot?.last_event_id, selectedGenerationId, fixtureMode, recoveryCount]);
+  }, [snapshot?.session_id, snapshot?.branch_id, snapshot?.last_event_id, selectedGenerationId, fixtureMode, fixture, recoveryCount]);
 
   const latestGenerationId = snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   useEffect(() => {
@@ -400,7 +403,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
   const expectedGenerationId = selectedGenerationId ?? snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   const candidateRecord = selectedGenerationId ? inspected : generation;
   const visibleGeneration = candidateRecord?.generation_id === expectedGenerationId && candidateRecord?.branch_id === snapshot?.branch_id ? candidateRecord : null;
-  return <RuntimeContext.Provider value={{ dataMode, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, events, health, connection, error: inspectionError ?? error,
+  return <RuntimeContext.Provider value={{ dataMode, mockScenes: fixtureMode ? fixture.scenes : undefined, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, latestGeneration: generation, events, health, connection, error: inspectionError ?? error,
     selectedGenerationId, selectGeneration, refreshSnapshot, historyUnavailable, historicalGenerations,
     isMock: dataMode !== 'live' || health?.status === 'mock', sendCommand, sendInput, reportScene }}>{children}</RuntimeContext.Provider>;
 }
