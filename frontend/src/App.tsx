@@ -29,7 +29,7 @@ export function App() {
       </div>
     </header>
     {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line"><span>{snapshot?.session_id ?? 'Connecting to session…'}</span>
-      <span>Revision {snapshot?.revision ?? '—'} · contract v2</span></div>}
+      <span>Revision {snapshot?.revision ?? '—'} · contract v{snapshot?.contract_version ?? '—'}</span></div>}
     {error && <p role="alert" className="error">{error}</p>}
     {isLocal && viewMode === 'inspect' && <p className="notice">The local world continues while this tab is visible. Inspect releases movement keys and cancels pending object use.</p>}
     {isLocal ? <div className={`workspace mode-${viewMode}`}>
