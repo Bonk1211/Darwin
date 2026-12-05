@@ -1,7 +1,8 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import type { Group, OrthographicCamera } from 'three';
+import { Vector3, type Group, type OrthographicCamera } from 'three';
 import { cameraLookAt, cameraOffset, cameraZoom, followTarget } from './camera';
+import { avatarPose, dragonLookTarget } from './presentation';
 import { primaryAction } from './input';
 import { SCENARIO, type Region } from './local/scenario';
 import type { Action, EntityId, LocalState, Vec3 } from './local/types';
@@ -73,21 +74,23 @@ function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEv
   </group>;
 }
 
-function Adventurer({ position, reducedMotion }: { position: Vec3; reducedMotion: React.RefObject<boolean> }) {
+function Adventurer({ position, tick, reducedMotion }: { position: Vec3; tick: number; reducedMotion: React.RefObject<boolean> }) {
   const body = useRef<Group>(null);
   const previous = useRef(position);
+  const previousTick = useRef(tick);
   const left = useRef<Group>(null);
   const right = useRef<Group>(null);
 
-  useFrame(({ clock }) => {
-    const dx = position[0] - previous.current[0];
-    const dz = position[2] - previous.current[2];
-    const walking = Math.hypot(dx, dz) > .002 && Math.hypot(dx, dz) < .2;
-    if (body.current && walking) body.current.rotation.y = Math.atan2(dx, dz);
-    const stride = walking && !reducedMotion.current ? Math.sin(clock.elapsedTime * 15) * .46 : 0;
-    if (left.current) left.current.rotation.x = stride;
-    if (right.current) right.current.rotation.x = -stride;
-    previous.current = position;
+  const pose = useRef({ heading: -2.1, phase: 0, stride: 0 });
+  useFrame(() => {
+    if (previousTick.current !== tick) {
+      pose.current = avatarPose(previous.current, position, pose.current.heading, pose.current.phase, reducedMotion.current);
+      previous.current = position;
+      previousTick.current = tick;
+    }
+    if (body.current) body.current.rotation.y = pose.current.heading;
+    if (left.current) left.current.rotation.x = pose.current.stride;
+    if (right.current) right.current.rotation.x = -pose.current.stride;
   });
 
   return <group name={rules.playerId} position={position}>
@@ -120,12 +123,17 @@ function Adventurer({ position, reducedMotion }: { position: Vec3; reducedMotion
 function Dragon({ mood, reducedMotion }: { mood: LocalState['dragon']; reducedMotion: React.RefObject<boolean> }) {
   const head = useRef<Group>(null);
   const wings = useRef<Group>(null);
+  const look = useRef(new Vector3());
 
   useFrame(({ clock }) => {
     if (!head.current || !wings.current) return;
     const idle = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.45) * .028;
     head.current.position.y = (mood === 'alert' ? .71 : .48) + idle;
-    head.current.rotation.y = mood === 'distracted' ? -.24 : mood === 'alert' ? .57 : .23;
+    const target = dragonLookTarget(mood);
+    if (target && head.current.parent) {
+      const local = head.current.parent.worldToLocal(look.current.set(...target)).sub(head.current.position);
+      head.current.rotation.y = Math.atan2(-local.x, -local.z);
+    } else head.current.rotation.y = .23;
     head.current.rotation.x = mood === 'alert' ? .18 : 0;
     wings.current.rotation.x = (mood === 'alert' ? .19 : -.03) + idle;
   });
@@ -264,7 +272,7 @@ function ScenarioContents({ state, onGroundClick, onUse }: {
         </mesh>}
       </group>;
     })}
-    <Adventurer position={state.player.position} reducedMotion={reducedMotion} />
+    <Adventurer key={state.runId} position={state.player.position} tick={state.tick} reducedMotion={reducedMotion} />
   </>;
 }
 

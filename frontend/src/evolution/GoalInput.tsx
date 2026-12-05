@@ -18,10 +18,7 @@ export function GoalInput() {
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Command failed.'); }
     finally { setPending(false); }
   }
-  if (dataMode === 'local') return <section className="goal-strip local-goal" aria-label="Goal generation">
-    <p id="local-goal-help">Goal generation is unavailable in local simulation. Explore using movement and interactions.</p>
-    <button type="button" disabled aria-describedby="local-goal-help">Send goal</button>
-  </section>;
+  if (dataMode === 'local') return null;
 
   return <section className="goal-strip" aria-label="Player goal and captions">
     <form onSubmit={submit}>

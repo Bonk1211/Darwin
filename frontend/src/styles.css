@@ -113,9 +113,6 @@ input { min-width: 0; width: 100%; background: #101813; color: #e0e9dd; border: 
 .local-monitor .facts { font-family: inherit; font-size: .875rem; }
 .local-monitor .facts > div { border-bottom: 1px solid #33433A; }
 .local-monitor .facts dd { text-align: right; }
-.local-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 16px; color: #B9C9BC; }
-.local-goal p { flex: 1 1 200px; }
-.local-goal button { font-size: .8rem; }
 .mode-demo:has(.local-world) { grid-template-columns: minmax(0,3fr) minmax(260px,1fr); }
 @media (max-width: 850px) {
   .local-app .app-header { flex-direction: row; flex-wrap: wrap; gap: 10px; }
