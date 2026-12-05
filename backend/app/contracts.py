@@ -577,6 +577,14 @@ class GenerationSummary(Contract):
     selected_candidate_id: Id | None
 
 
+class MusicReadyPayload(Contract):
+    music_id: Id
+    generation_id: Id
+    branch_id: Id
+    requires_revision: Count
+    audio_url: Annotated[str, Field(pattern=r'^/assets/[A-Za-z0-9_-]+\.mp3$')]
+
+
 class WorldSnapshot(Contract):
     """`revision` counts committed world changes; motion does not bump it. `movement_seq` counts
     changes to the movement plan. `last_input_seq` is the highest accepted input sequence, so a
@@ -600,6 +608,7 @@ class WorldSnapshot(Contract):
     generation_summaries: list[GenerationSummary]
     navigation: Navigation
     movement: Movement | None
+    background_music: MusicReadyPayload | None = None
 
     @model_validator(mode='after')
     def entity_references(self):
@@ -919,6 +928,11 @@ class DialogueCancelledEvent(EventBase):
     payload: DialogueCancelledPayload
 
 
+class MusicReadyEvent(EventBase):
+    type: Literal['music.ready']
+    payload: MusicReadyPayload
+
+
 class WorldChangedEvent(EventBase):
     type: Literal['world.changed']
     payload: WorldChangedPayload
@@ -943,7 +957,7 @@ EngineEvent = Annotated[Union[
     CommandCommittedEvent, CommandRejectedEvent, GenerationStartedEvent, CandidatesProposedEvent,
     SelectionCompletedEvent, GenerationRejectedEvent, ScenePreparedEvent, SceneFailedEvent,
     SceneActivatedEvent, ObjectiveCompletedEvent, GenerationSupersededEvent, DialogueReadyEvent,
-    DialogueCancelledEvent, WorldChangedEvent, SystemErrorEvent, OutcomeCommittedEvent, MilestoneRecordedEvent,
+    DialogueCancelledEvent, MusicReadyEvent, WorldChangedEvent, SystemErrorEvent, OutcomeCommittedEvent, MilestoneRecordedEvent,
 ], Field(discriminator='type')]
 
 
@@ -966,11 +980,12 @@ class FixtureBundle(Contract):
 class AgentTaskRecord(Contract):
     task_id: Id
     parent_task_id: Id | None = None
-    role: Literal['router','director','builder','narrative']
+    role: Literal['router','director','builder','narrative','composer']
     attempt: Annotated[int, Field(ge=1, le=2)]
     status: Literal['pending','running','succeeded','failed','skipped','cancelled']
     requested_model: str
     actual_model: str | None = None
+    request_id: str | None = None
     started_at: datetime | None = None
     ended_at: datetime | None = None
     duration_ms: Annotated[float, Field(ge=0,allow_inf_nan=False)] | None = None
@@ -989,4 +1004,4 @@ class AgentRunRecord(Contract):
     source_revision: Count
     mode: Literal['team'] = 'team'
     status: Literal['running','completed','failed','cancelled'] = 'running'
-    tasks: Annotated[list[AgentTaskRecord], Field(max_length=16)] = Field(default_factory=list)
+    tasks: Annotated[list[AgentTaskRecord], Field(max_length=24)] = Field(default_factory=list)

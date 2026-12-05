@@ -22,7 +22,7 @@ from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import BaseModel, TypeAdapter
 
 from app.contracts import (CONTRACT_VERSION, MAX_RECIPE_BYTES, MAX_SNAPSHOT_SCENES, CommandReceipt, EngineEvent, GenerationRecord,
-                           GenerationSummary, GenerationTrigger, SceneClientResult, SceneRecord, SceneSummary)
+                           GenerationSummary, GenerationTrigger, MusicReadyPayload, SceneClientResult, SceneRecord, SceneSummary)
 from app.state import WorldState
 
 SCHEMA_VERSION = 2
@@ -143,6 +143,7 @@ class SnapshotRead:
     last_event_id: int
     scene_summaries: list[SceneSummary]
     generation_summaries: list[GenerationSummary]
+    background_music: MusicReadyPayload | None = None
 
 
 def _json(value):
@@ -407,8 +408,20 @@ class Store:
                 " ORDER BY (status IN ('active', 'awaiting_client')) DESC, created_at DESC, scene_id DESC LIMIT %s"
                 ") visible ORDER BY created_at, scene_id", (session_id, MAX_SNAPSHOT_SCENES))).fetchall()
             generations = await self.list_generation_summaries(session_id)
-            return SnapshotRead(WorldState.model_validate(row['state']),row['last_event_id'],
-                                [SceneSummary.model_validate(r) for r in rows],generations)
+            state = WorldState.model_validate(row['state'])
+            music = None
+            active = await self.get_generation(session_id, state.active_generation_id) if state.active_generation_id else None
+            if active is not None and active.status in ('active', 'completed'):
+                latest = await (await db.execute(
+                    "SELECT event FROM darwin.events WHERE session_id=%s AND event->>'type'='music.ready' "
+                    "AND event->>'generation_id'=%s ORDER BY event_id DESC LIMIT 1",
+                    (session_id, state.active_generation_id))).fetchone()
+                if latest:
+                    candidate = MusicReadyPayload.model_validate(latest['event']['payload'])
+                    if candidate.branch_id == state.branch_id and candidate.requires_revision <= state.revision:
+                        music = candidate
+            return SnapshotRead(state,row['last_event_id'],
+                                [SceneSummary.model_validate(r) for r in rows],generations,music)
 
     async def commit(self, session_id: str, expected_prev_revision: int, new_state, event_drafts: list[EventDraft], *,
                      timestamp: datetime, command: tuple[str,str,CommandReceipt] | None = None,

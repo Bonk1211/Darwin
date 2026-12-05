@@ -61,7 +61,7 @@ def test_agent_evidence_roundtrip():
     record=AgentRunRecord(generation_id='g1',branch_id='b1',source_revision=0,tasks=[task])
     assert AgentRunRecord.model_validate_json(record.model_dump_json())==record
     with pytest.raises(ValidationError): task.model_validate({**task.model_dump(),'duration_ms':float('nan')})
-    with pytest.raises(ValidationError): record.model_validate({**record.model_dump(),'tasks':[task]*17})
+    with pytest.raises(ValidationError): record.model_validate({**record.model_dump(),'tasks':[task]*25})
 
 
 def test_brief_problems_accepts_valid_roles_before_building():

@@ -60,7 +60,7 @@ const eventTypes = new Set([
   'command.committed', 'command.rejected', 'generation.started', 'candidates.proposed',
   'selection.completed', 'generation.rejected', 'scene.prepared', 'scene.failed',
   'scene.activated', 'objective.completed', 'generation.superseded', 'dialogue.ready',
-  'dialogue.cancelled', 'world.changed', 'system.error', 'outcome.committed', 'milestone.recorded',
+  'dialogue.cancelled', 'music.ready', 'world.changed', 'system.error', 'outcome.committed', 'milestone.recorded',
 ]);
 
 export function parseEngineEvent(data: string, session: string): EngineEvent {

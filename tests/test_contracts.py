@@ -28,6 +28,25 @@ def test_exported_schema_is_current():
     assert json.loads((ROOT / 'contracts/schema.json').read_text()) == contract_schema()
 
 
+def test_music_payload_survives_event_and_snapshot_roundtrip():
+    from app.contracts import MusicReadyPayload
+
+    payload=MusicReadyPayload(music_id='music_1',generation_id='gen_1',branch_id=FIXTURE['snapshot']['branch_id'],
+                             requires_revision=FIXTURE['snapshot']['revision'],audio_url='/assets/music_1.mp3')
+    event={**FIXTURE['events'][-1], 'type':'music.ready', 'generation_id':'gen_1', 'payload':payload.model_dump()}
+    assert EVENT.validate_python(event).payload==payload
+    snapshot=WorldSnapshot.model_validate({**FIXTURE['snapshot'],'background_music':payload.model_dump()})
+    assert WorldSnapshot.model_validate_json(snapshot.model_dump_json()).background_music==payload
+
+
+@pytest.mark.parametrize('url',['https://external.invalid/music.mp3','/assets/../music.mp3','/assets/music.wav'])
+def test_music_only_uses_registered_mp3_asset_urls(url):
+    from app.contracts import MusicReadyPayload
+
+    with pytest.raises(ValidationError):
+        MusicReadyPayload(music_id='music_1',generation_id='gen_1',branch_id='branch_1',requires_revision=1,audio_url=url)
+
+
 def test_contract_version_is_three_everywhere(bundle):
     assert bundle.snapshot.contract_version == 3
     assert all(event.contract_version == 3 for event in bundle.events)

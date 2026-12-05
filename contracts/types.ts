@@ -106,12 +106,16 @@ export interface SceneRecipe {
 export interface SceneRecord { recipe: SceneRecipe; status: SceneStatus; error_code: SceneErrorCode | null }
 export interface SceneSummary { scene_id: Id; generation_id: Id; status: SceneStatus }
 export interface GenerationSummary { generation_id: Id; parent_generation_id: Id | null; status: GenerationStatus; selected_candidate_id: Id | null }
+export interface MusicReadyPayload {
+  music_id: Id; generation_id: Id; branch_id: Id; requires_revision: number; audio_url: string;
+}
 export interface WorldSnapshot {
   contract_version: 3; session_id: Id; branch_id: Id; scenario_id: Id; revision: number; movement_seq: number;
   last_input_seq: number; last_event_id: number; simulated_at: string;
   active_generation_id: Id | null; player: Player; entities: Entity[]; facts: Facts; evidence: Evidence[];
   active_objective: Objective | null; scene_summaries: SceneSummary[]; generation_summaries: GenerationSummary[];
   navigation: Navigation; movement: Movement | null;
+  background_music?: MusicReadyPayload | null;
 }
 export interface HealthResponse { status: 'ok' | 'degraded' | 'mock'; contract_version: 3; renderer: 'threejs'; demo_tools_enabled: boolean; director_status: 'configured' | 'not_configured' }
 export interface CreateSessionRequest { command_id: Id; seed: 'dragon_demo' }
@@ -162,6 +166,7 @@ export type EngineEvent = EventBase & (
   | { type: 'generation.superseded'; payload: { generation_id: Id; reason: string } }
   | { type: 'dialogue.ready'; payload: { dialogue_id: Id; speaker_id: Id; text: string; audio_url: string | null; requires_revision: number; branch_id: Id } }
   | { type: 'dialogue.cancelled'; payload: { dialogue_id: Id } }
+  | { type: 'music.ready'; payload: MusicReadyPayload }
   | { type: 'world.changed'; payload: { revision: number } }
   | { type: 'system.error'; payload: { code: Id; message: string } }
   | { type: 'outcome.committed'; payload: Outcome }
@@ -175,9 +180,10 @@ export interface FixtureBundle {
 
 export interface AgentTaskRecord {
   task_id: string; parent_task_id: string | null;
-  role: 'router' | 'director' | 'builder' | 'narrative'; attempt: number;
+  role: 'router' | 'director' | 'builder' | 'narrative' | 'composer'; attempt: number;
   status: 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
   requested_model: string; actual_model: string | null;
+  request_id?: string | null;
   started_at: string | null; ended_at: string | null; duration_ms: number | null;
   input_tokens: number | null; output_tokens: number | null; cost_usd: number | null;
   input_artifact: Record<string, unknown>; output_artifact: Record<string, unknown>;

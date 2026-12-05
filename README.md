@@ -32,6 +32,16 @@ Start each service in its own terminal:
 
 `make backend` loads `backend/.env`. Open the monitor from the game to attach the same session. The monitor consumes state/events; it does not acknowledge scene readiness. The game defaults to live mode. `VITE_DATA_MODE=local make frontend` runs the separately labelled offline simulator, with no backend writes.
 
+### Five-agent demo with speech and music
+
+Set `DARWIN_AGENT_TEAM_ENABLED=true` in `backend/.env` to enable the router, Director, World Builder, Character/Narrative agent and Music Composer. The router selects the text models configured by `DARWIN_ROUTER_MODEL`, `DARWIN_FAST_MODEL` and `DARWIN_REASONING_MODEL`; the single-Director setting above only applies when the team is disabled.
+
+The Narrative agent writes approved NPC dialogue, then calls **Eleven v4** (`elevenlabs/eleven-v4`, George voice) to speak it. The Music Composer calls **Lyria 3 Clip** (`google/lyria-3-clip-preview`) for a 30-second instrumental score based on each activated scene. Both use the existing server-side `OPENROUTER_API_KEY`. The monitor records their model calls, timing, results and provider-reported usage. Audio generation is optional: captions and gameplay continue if a provider fails.
+
+Click **Start demo audio** in the game before triggering new dialogue. Music loops and becomes quieter during NPC speech; **Mute** controls both. Scene and branch changes discard obsolete audio. The monitor stays silent. Rehearsal and offline modes make no audio-model calls.
+
+Generated MP3s live in ignored `runtime/audio/` and are served from `/assets/audio_<hash>.mp3`. Keep that directory when restarting so saved music remains playable. Vite proxies these URLs during development; a deployment must forward `/assets/audio_*.mp3` to FastAPI and preserve the audio directory. No new database migration is required beyond the existing team schema version 2.
+
 ## Runtime flow
 
 ```text

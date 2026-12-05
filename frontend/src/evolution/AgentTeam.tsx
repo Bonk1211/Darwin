@@ -3,14 +3,14 @@ import type { AgentRunRecord, GenerationRecord } from '../../../contracts/types'
 import { api } from '../shared/api';
 import { agentContributions, agentMetric, observeAgentRun, contributionLines } from './agentEvidence';
 
-const titles = {router:'Luna · Model routing',director:'Director · Gameplay objective',builder:'World Builder · Playable geometry',narrative:'Character / Narrative · Player guidance'};
+const titles = {router:'Luna · Model routing',director:'Director · Gameplay objective',builder:'World Builder · Playable geometry',narrative:'Character / Narrative · NPC speech',composer:'Music Composer · Background score'};
 export function AgentTeam({sessionId,generation}:{sessionId:string;generation:GenerationRecord}) {
   const [result,setResult]=useState<{id:string;run:AgentRunRecord|null}|null>(null);
   const [error,setError]=useState('');
   useEffect(()=>{
     setResult(null);setError('');
     return observeAgentRun(generation.generation_id,signal=>api.agentRun(sessionId,generation.generation_id,signal),
-      run=>setResult({id:generation.generation_id,run}),setError);
+      run=>setResult({id:generation.generation_id,run}),setError,undefined,generation.status==='active');
   },[sessionId,generation.generation_id,generation.status]);
   const visible=result?.id===generation.generation_id ? result : null;
   const run=visible?.run;

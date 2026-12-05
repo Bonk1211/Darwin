@@ -613,7 +613,8 @@ def test_openapi_exports_all_handoffs(api):
     assert '/api/v1/sessions/{session_id}/commands' in schema['paths']
     assert '/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result' in schema['paths']
     assert '/api/v1/sessions/{session_id}/scenes/{scene_id}' in schema['paths']
-    assert not [p for p in schema['paths'] if '/jobs' in p or p.startswith('/assets')]
+    assert not [p for p in schema['paths'] if '/jobs' in p]
+    assert [p for p in schema['paths'] if p.startswith('/assets')] == ['/assets/{asset_id}.mp3']
     assert {'SceneRecord', 'SceneClientResult', 'SceneRecipe'} <= set(schema['components']['schemas'])
     assert 'JobRecord' not in schema['components']['schemas'] and 'ClientAssetResult' not in schema['components']['schemas']
     assert 'WorldSnapshot' in schema['components']['schemas']

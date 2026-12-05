@@ -51,7 +51,7 @@
             "items": {
               "$ref": "#/components/schemas/AgentTaskRecord"
             },
-            "maxItems": 16,
+            "maxItems": 24,
             "title": "Tasks",
             "type": "array"
           }
@@ -170,6 +170,17 @@
             ],
             "title": "Parent Task Id"
           },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "requested_model": {
             "title": "Requested Model",
             "type": "string"
@@ -179,7 +190,8 @@
               "router",
               "director",
               "builder",
-              "narrative"
+              "narrative",
+              "composer"
             ],
             "title": "Role",
             "type": "string"
@@ -1796,6 +1808,52 @@
         "title": "MoveToPayload",
         "type": "object"
       },
+      "MusicReadyPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_url": {
+            "pattern": "^/assets/[A-Za-z0-9_-]+\\.mp3$",
+            "title": "Audio Url",
+            "type": "string"
+          },
+          "branch_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "generation_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "music_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Music Id",
+            "type": "string"
+          },
+          "requires_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Requires Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "music_id",
+          "generation_id",
+          "branch_id",
+          "requires_revision",
+          "audio_url"
+        ],
+        "title": "MusicReadyPayload",
+        "type": "object"
+      },
       "Navigation": {
         "additionalProperties": false,
         "properties": {
@@ -3120,6 +3178,16 @@
               }
             ]
           },
+          "background_music": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicReadyPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "branch_id": {
             "maxLength": 100,
             "minLength": 1,
@@ -4402,6 +4470,88 @@
           }
         },
         "summary": "Client Result"
+      }
+    },
+    "/assets/{asset_id}.mp3": {
+      "get": {
+        "operationId": "audio_asset_assets__asset_id__mp3_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Audio Asset"
       }
     }
   }

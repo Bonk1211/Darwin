@@ -12,6 +12,9 @@ from typing import Any
 
 from app import darwin, rules
 from app import scenes
+from app.audio import SPEECH_MODEL
+from app.audio_assets import AudioAssets
+from app.narration import publish_narration
 from app.contracts import (
     SceneLimits, SceneRecord, SceneClientResult, CandidatePlan,
     AgentRunRecord, AgentTaskRecord, Dialogue, CommandReceipt, CommandRejection, Evidence, GenerationRecord, GenerationTrigger, InterventionRequest, ReplayRequest,
@@ -147,6 +150,10 @@ class Engine:
         self._model_lock = asyncio.Lock()
         self.team = None
         self._team_jobs = {}
+        self.audio_assets = AudioAssets()
+        self._audio_pending: set[tuple[str, str, str]] = set()
+        self._audio_tasks: dict[tuple[str, str, str], asyncio.Task] = {}
+        self._audio_slots = asyncio.Semaphore(2)
 
     # ------------------------------------------------------------------ plumbing
 
@@ -208,6 +215,8 @@ class Engine:
         await asyncio.gather(*tasks, return_exceptions=True)
         await asyncio.gather(*(job.cancel() for job in self._team_jobs.values()), return_exceptions=True)
         self._team_jobs.clear()
+        self._audio_tasks.clear()
+        self._audio_pending.clear()
         self._work.clear()
 
     async def _recover(self, sid: str, state: WorldState, now: datetime):
@@ -231,13 +240,26 @@ class Engine:
     # ------------------------------------------------------------------ commit listener
 
     async def on_commit(self, info) -> None:
-        if info.reason in ('recovery', 'agent_trace'):
+        if info.reason in ('recovery', 'agent_trace', 'audio'):
             return
         sid = info.session_id
         for event in info.events:
             if event.type == 'generation.superseded':
                 job = self._team_jobs.get((sid, event.generation_id))
                 if job is not None: job.signal_cancel()
+                for key, task in list(self._audio_tasks.items()):
+                    if key[:2] == (sid, event.generation_id):
+                        task.cancel()
+            elif event.type == 'scene.activated':
+                for key, task in list(self._audio_tasks.items()):
+                    if key[0] == sid and key[1] != event.generation_id:
+                        task.cancel()
+            if self.team is not None and self.team.audio is not None:
+                if event.type == 'scene.activated':
+                    self._schedule_audio(sid, event.generation_id, 'music', lambda event=event: self._compose_music(sid, event))
+                elif event.type == 'dialogue.ready' and event.payload.audio_url is None:
+                    self._schedule_audio(sid, event.generation_id, event.payload.dialogue_id,
+                                         lambda event=event: self._speak_dialogue(sid, event))
         if any(event.type == 'world.changed' for event in info.events):
             await self._locked(sid, lambda state, now: self._reconcile(sid, info, state, now))
         await self._kick(sid)
@@ -504,7 +526,14 @@ class Engine:
             safe_task = task.model_copy(update={'input_artifact': artifact(task.input_artifact), 'output_artifact': artifact(task.output_artifact)})
             by_id = {t.task_id: t for t in trace.tasks}; by_id[task.task_id] = safe_task
             trace.tasks = list(by_id.values())
-            if record.status == 'superseded': trace.status = 'cancelled'
+            if record.status == 'superseded':
+                trace.status = 'cancelled'
+            elif trace.status == 'failed':
+                pass  # Optional media cannot erase a failed core agent run.
+            elif any(t.status in ('running', 'pending') for t in trace.tasks):
+                trace.status = 'running'
+            elif safe_task.role == 'composer' or safe_task.requested_model == SPEECH_MODEL:
+                trace.status = 'completed'
             trace = AgentRunRecord.model_validate(trace.model_dump())
             return None, [await self._commit(sid, state, None, [], now, reason='agent_trace',
                                             kv=[(f'agent_run:{gen_id}', trace.model_dump(mode='json'))])]
@@ -516,6 +545,8 @@ class Engine:
             if value is None: return None, []
             record = await self.store.get_generation(sid, gen_id)
             value['status'] = 'cancelled' if record.status == 'superseded' else status
+            if value['status'] == 'completed' and any(t['status'] in ('running', 'pending') for t in value['tasks']):
+                value['status'] = 'running'
             return None, [await self._commit(sid, state, None, [], now, reason='agent_trace', kv=[(f'agent_run:{gen_id}', value)])]
         await self._locked(sid, save, catch_up=False)
 
@@ -572,6 +603,98 @@ class Engine:
         await self._locked(sid, accept)
 
     # ------------------------------------------------------------------ dialogue
+
+    def _schedule_audio(self, sid, gen_id, item_id, operation):
+        key = (sid, gen_id, item_id)
+        if gen_id is None or key in self._audio_pending:
+            return
+        self._audio_pending.add(key)
+
+        async def run():
+            self._audio_tasks[key] = asyncio.current_task()
+            try:
+                async with self._audio_slots:
+                    await operation()
+            finally:
+                self._audio_tasks.pop(key, None)
+                self._audio_pending.discard(key)
+
+        self._spawn(run)
+
+    async def _audio_current(self, sid, gen_id, branch_id, state=None):
+        state = state or await self.store.load_state(sid)
+        record = await self.store.get_generation(sid, gen_id)
+        return (record is not None and record.status in ('active', 'completed')
+                and record.branch_id == state.branch_id == branch_id and state.active_generation_id == gen_id)
+
+    async def _audio_parent(self, sid, gen_id, role):
+        trace = await self.store.get_kv(sid, f'agent_run:{gen_id}') or {}
+        return next((task['task_id'] for task in reversed(trace.get('tasks', []))
+                     if task['role'] == role and task['status'] == 'succeeded'
+                     and task['requested_model'] != SPEECH_MODEL), None)
+
+    async def _speak_dialogue(self, sid, event):
+        line, gen_id = event.payload, event.generation_id
+        parent = await self._audio_parent(sid, gen_id, 'narrative')
+
+        async def current():
+            return await self._audio_current(sid, gen_id, line.branch_id)
+
+        async def synthesize(text):
+            result = await self.team.speech(text, parent_task_id=parent,
+                report=lambda task: self._record_agent_task(sid, gen_id, task))
+            return result.data
+
+        async def register(data):
+            return await asyncio.to_thread(self.audio_assets.register, data)
+
+        async def publish(kind, payload):
+            # Captions were committed immediately; only append a successful audio upgrade.
+            if kind != 'dialogue.ready' or payload['audio_url'] is None:
+                return
+            async def accept(state, now):
+                if not await self._audio_current(sid, gen_id, line.branch_id, state):
+                    return None, []
+                status = await self.store.get_kv(sid, f'dialogue:{gen_id}') or {}
+                if status.get(line.dialogue_id) != 'ready':
+                    return None, []
+                return None, [await self._commit(sid, state, None, [ev_gen(kind, gen_id, **payload)], now, reason='audio')]
+            await self._locked(sid, accept, catch_up=False)
+
+        await publish_narration(approved_text=line.text, dialogue_id=line.dialogue_id, speaker_id=line.speaker_id,
+            branch_id=line.branch_id, requires_revision=line.requires_revision, synthesize=synthesize,
+            register=register, is_current=current, publish=publish, timeout_seconds=35)
+
+    async def _compose_music(self, sid, event):
+        gen_id, branch_id = event.generation_id, event.branch_id
+        if not await self._audio_current(sid, gen_id, branch_id):
+            return
+        state = await self.store.load_state(sid)
+        record = await self.store.get_generation(sid, gen_id)
+        plan = selected(record)
+        context = json.dumps({'objective': plan.objective.model_dump(mode='json'),
+            'mechanics': plan.mechanic_tags, 'facts': state.facts,
+            'setting': 'Stylised fantasy ruins, stone paths, a seal, a bell and a dragon.'}, ensure_ascii=False)
+        parent = await self._audio_parent(sid, gen_id, 'director')
+        try:
+            result = await self.team.compose(context, parent_task_id=parent,
+                report=lambda task: self._record_agent_task(sid, gen_id, task))
+            if not await self._audio_current(sid, gen_id, branch_id):
+                return
+            audio = await asyncio.to_thread(self.audio_assets.register, result.data)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.warning('music.unavailable session=%s generation=%s', sid, gen_id)
+            return
+
+        async def accept(state, now):
+            if not await self._audio_current(sid, gen_id, branch_id, state):
+                return None, []
+            event = ev_gen('music.ready', gen_id, music_id=f'music_{gen_id}', generation_id=gen_id,
+                branch_id=branch_id, requires_revision=state.revision, audio_url=audio.url)
+            return None, [await self._commit(sid, state, None, [event], now, reason='audio')]
+        await self._locked(sid, accept, catch_up=False)
 
     async def _dialogue_status(self, sid: str, record: GenerationRecord) -> dict[str, str]:
         return dict(await self.store.get_kv(sid, f'dialogue:{record.generation_id}') or {})
