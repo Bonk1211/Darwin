@@ -73,20 +73,18 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
         {generation && <p className="monitor-reference">
           {generation.generation_id} · {generation.status.replaceAll('_', ' ')}
         </p>}
-        {generation?.status === 'superseded' && <p className="notice">This generation is obsolete. Its selected plan is historical and must not activate.</p>}
+        {generation?.status === 'superseded' && <p className="notice">Superseded plan. Activation is disabled.</p>}
         {failure && <p className="error" role="alert">{failure.message}{failure.eventId !== null && <small className="monitor-reference">Recorded event #{failure.eventId}</small>}</p>}
         {selection ? <>
           <h4>{selectedCandidate?.title ?? selection.selected_candidate_id}</h4>
           {selectedCandidate && <p>{selectedCandidate.objective.description}</p>}
           <p className="selection-reason">{selection.reason}</p>
-        </> : <p className="muted">{generation ? 'Darwin has not recorded a selection for this generation.' : 'Waiting for a generation.'}</p>}
+        </> : <p className="muted">{generation ? 'No proposal selected yet.' : 'Waiting for a generation.'}</p>}
       </section>;
 
   return <section ref={root} className="monitor" aria-labelledby="monitor-title">
     <div className="panel-heading">
-      <div><h1 id="monitor-title">Evolution Monitor</h1>
-        {standalone && <p className="workspace-intro">Follow the choices that shape this game session.</p>}
-      </div>
+      <h1 id="monitor-title">Evolution Monitor</h1>
       {standalone && snapshot && <dl className="workspace-counts">
         <div><dt>Generations</dt><dd>{snapshot.generation_summaries.length}</dd></div>
         <div><dt>Recent events</dt><dd>{events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id).length}</dd></div>
@@ -100,7 +98,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
       </div>
       <span className="workspace-mode" data-mock={isMock}>{isMock ? 'Mock evidence' : connection}</span>
     </div>}
-    {selectedGenerationId && <p className="notice">Inspecting pinned generation {selectedGenerationId}. The world continues independently. {standalone && view !== 'Overview' ? <button onClick={() => selectGeneration(null)}>Follow latest</button> : 'Use Follow latest to return to the newest record.'}</p>}
+    {selectedGenerationId && <p className="notice">Pinned generation {selectedGenerationId} {standalone && view !== 'Overview' && <button onClick={() => selectGeneration(null)}>Follow latest</button>}</p>}
     <div hidden={standalone && view !== 'Overview'}>
     <EvolutionTree inspectProposal={(id, candidate) => {
       if (!snapshot) return;
@@ -120,7 +118,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
             ? `World updated to revision ${event.payload.revision}`
             : event.type === 'outcome.committed' ? event.payload.detail : `Objective completed: ${event.payload.objective_id}`}</span>
           <small className="monitor-reference">Event #{event.event_id}</small>
-        </li>)}</ul> : <p className="muted">No linked world change recorded yet.</p>}
+        </li>)}</ul> : <p className="muted">No linked world event.</p>}
         {factKeys.length > 0 && <>
           <h4>{generation ? `State used for planning · revision ${generation.source_revision}` : `Current state · revision ${snapshot?.revision}`}</h4>
           <dl className="monitor-facts">{factKeys.map((key) => {
@@ -140,7 +138,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
 
       <section className="monitor-step" aria-labelledby="monitor-action">
         <h3 id="monitor-action">Player action</h3>
-        {observations.length === 0 && commands.length === 0 && <p className="muted">No observed action recorded for this storyline yet.</p>}
+        {observations.length === 0 && commands.length === 0 && <p className="muted">No player action recorded.</p>}
         {(observations.length > 0 || commands.length > 0) && <ul className="monitor-evidence">
           {observations.map((item) => <li key={item.evidence_id}>
             <span>{item.text}</span>
@@ -177,8 +175,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
           <p className="monitor-reference">{selected ? 'Selected' : validation?.eligible === false ? 'Ineligible' : 'Alternative'}</p>
           <p>{candidate.objective.description}</p>
           <p className="muted">Mechanisms: {candidate.mechanic_tags.join(", ")}</p>
-          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Recorded factors: goal {r.goal_match}, preference {r.preference_match}, preparation units {r.preparation_units} (estimate, not measured time)</p>)}
-          <p className="muted">Proposed content. Selection alone does not activate these changes.</p>
+          {selection?.ranking.filter(r => r.candidate_id === candidate.candidate_id).map(r => <p key={r.candidate_id}>Goal match {r.goal_match} · Preference match {r.preference_match} · Estimated preparation units {r.preparation_units}</p>)}
           <details data-disclosure-key={`candidate-${candidate.candidate_id}`}>
             <summary>Proposed gameplay changes</summary>
             <p>Regions activated: {candidate.navigation_patch.activate_region_ids.join(', ') || 'None'}</p>

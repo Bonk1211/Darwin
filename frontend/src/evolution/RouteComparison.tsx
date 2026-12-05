@@ -10,9 +10,8 @@ export function RouteComparison() {
     <div className="route-columns">
       <section aria-label="Player Route">
         <h3>Player Route</h3>
-        <small className="monitor-reference">Observed · Event #{result.route.event_id}</small>
+        <small className="monitor-reference">Prepared side passage · Event #{result.route.event_id}</small>
         <p><strong>{result.route.payload.detail}</strong></p>
-        <p className="muted">The side passage was already part of the ruin.</p>
       </section>
       <section aria-label="Expected Route">
         <h3>Expected Route</h3>

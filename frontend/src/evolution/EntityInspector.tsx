@@ -10,7 +10,6 @@ export function EntityInspector() {
   }, [key]);
   const entity = snapshot?.entities.find(e => e.entity_id === id);
   return <details><summary>Inspect current world entity</summary>
-    <p className="muted">Entity details come from the latest world snapshot, even when inspecting a historical generation.</p>
     <label htmlFor="entity-select">Entity</label>{' '}
     <select id="entity-select" value={id} onChange={e => {
       setId(e.target.value);
