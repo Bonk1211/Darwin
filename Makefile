@@ -1,4 +1,4 @@
-.PHONY: setup backend frontend test contracts check-contracts
+.PHONY: setup backend frontend monitor test contracts check-contracts
 
 setup:
 	uv --directory backend sync --locked
@@ -9,6 +9,9 @@ backend:
 
 frontend:
 	npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
+
+monitor:
+	npm --prefix frontend run dev:monitor
 
 test:
 	uv --directory backend run --locked pytest ../tests

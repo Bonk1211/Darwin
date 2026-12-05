@@ -1,26 +1,64 @@
-"""Version 1 wire contracts. Game legality remains the authoritative rules' responsibility."""
+"""Version 2 wire contracts (DRAFT, pending Member 1 review).
+
+Game legality remains the authoritative rules' responsibility: these models validate shape,
+types and bounds only. See contracts/README.md, "v2 proposal — pending Member 1 review".
+"""
+import math
 from datetime import datetime, timezone
 from typing import Annotated, Literal, Union
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
 
-CONTRACT_VERSION = 1
-Id = Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")]
+CONTRACT_VERSION = 2
+MAX_SAFE_INT = 2**53 - 1  # JavaScript Number.MAX_SAFE_INTEGER
+ID_PATTERN = r"^[A-Za-z0-9_-]+$"
+Id = Annotated[str, Field(min_length=1, max_length=100, pattern=ID_PATTERN)]
 Text = Annotated[str, Field(min_length=1, max_length=1000)]
-Count = Annotated[int, Field(strict=True, ge=0)]
+Count = Annotated[int, Field(strict=True, ge=0, le=MAX_SAFE_INT)]
+PositiveInt = Annotated[int, Field(strict=True, ge=1, le=MAX_SAFE_INT)]
+EventId = PositiveInt
 Number = Annotated[float, Field(strict=True, allow_inf_nan=False)]
+PositiveNumber = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
+Coordinate = Annotated[float, Field(strict=True, ge=-1000, le=1000, allow_inf_nan=False)]
+UnitComponent = Annotated[float, Field(strict=True, ge=-1, le=1, allow_inf_nan=False)]
 Cell = tuple[StrictInt, StrictInt]
 Vec3 = tuple[Number, Number, Number]
+Point2 = tuple[Coordinate, Coordinate]
+Range = tuple[Coordinate, Coordinate]
+Direction = tuple[UnitComponent, UnitComponent]
 Dimension = Annotated[float, Field(strict=True, ge=0.1, le=12)]
 Dimensions = tuple[Dimension, Dimension, Dimension]
-FactValue = StrictBool | StrictInt | StrictFloat | StrictStr
-FactKey = Literal['dragon.alive', 'dragon.can_hear', 'dragon.distracted', 'seal.owner', 'player.escaped', 'door.open', 'player.health']
+FactValue = StrictBool | StrictStr
+FactKey = Literal[
+    'dragon.alive', 'dragon.can_hear', 'dragon.distracted', 'dragon.alert', 'gate.open',
+    'seal.owner', 'route.side_entered', 'bridge.active', 'player.region',
+]
+# Every allowlisted fact has exactly one value type. String facts hold IDs, never free text or code.
+FACT_TYPES: dict[str, type] = {
+    'dragon.alive': bool, 'dragon.can_hear': bool, 'dragon.distracted': bool, 'dragon.alert': bool,
+    'gate.open': bool, 'seal.owner': str, 'route.side_entered': bool, 'bridge.active': bool,
+    'player.region': str,
+}
 MechanicTag = Literal['sound_distraction', 'bridge_crossing', 'switch_door', 'item_retrieval']
 IntentTag = Literal['retrieve_seal', 'no_harm', 'escape']
 GenerationStatus = Literal['planning', 'selecting', 'building', 'awaiting_client', 'active', 'completed', 'rejected', 'failed', 'superseded']
 JobStatus = Literal['queued', 'running', 'awaiting_client', 'active', 'failed', 'superseded']
 BuildStage = Literal['queued', 'modeling', 'exporting', 'checking', 'loading', 'complete']
 WorkerState = Literal['idle', 'busy', 'unknown', 'unavailable']
+OutcomeKind = Literal[
+    'gate_opened', 'gate_closed', 'dragon_distracted', 'dragon_alerted', 'dragon_calmed',
+    'seal_collected', 'route_side_entered', 'region_entered', 'objective_completed',
+    'bridge_activated', 'entity_inspected',
+]
+# Milestones are the subset of committed outcomes that may trigger a fresh generation.
+MilestoneKind = Literal[
+    'gate_opened', 'dragon_distracted', 'dragon_alerted', 'seal_collected', 'route_side_entered',
+    'region_entered', 'objective_completed', 'bridge_activated',
+]
+RejectionCode = Literal[
+    'STALE_INPUT', 'INVALID_TARGET', 'UNREACHABLE', 'OUT_OF_REACH', 'OBSTRUCTED', 'UNAVAILABLE', 'GATE_OCCUPIED',
+]
+TriggerKind = Literal['session_start', 'milestone', 'goal', 'intervention', 'replay']
 
 
 def utc_datetime(value: datetime) -> datetime:
@@ -37,9 +75,13 @@ class Contract(BaseModel):
 
 
 def validate_fact(key: str, value: object) -> None:
-    expected = str if key == 'seal.owner' else (int, float) if key == 'player.health' else bool
-    if (expected == (int, float) and type(value) not in expected) or (expected != (int, float) and type(value) is not expected):
+    expected = FACT_TYPES.get(key)
+    if expected is None:
+        raise ValueError(f'Unknown fact {key}.')
+    if type(value) is not expected:
         raise ValueError(f'Invalid value type for fact {key}.')
+    if expected is str and (not 1 <= len(value) <= 100 or not all(c.isascii() and (c.isalnum() or c in '_-') for c in value)):
+        raise ValueError(f'Fact {key} must hold an ID.')
 
 
 def validate_facts(values: dict[FactKey, FactValue]) -> dict[FactKey, FactValue]:
@@ -49,6 +91,19 @@ def validate_facts(values: dict[FactKey, FactValue]) -> dict[FactKey, FactValue]
 
 
 Facts = Annotated[dict[FactKey, FactValue], AfterValidator(validate_facts)]
+
+
+def unique(values: list, label: str) -> None:
+    if len(values) != len(set(values)):
+        raise ValueError(f'{label} must be unique.')
+
+
+def ordered_integer_range(values: tuple[float, float], label: str) -> None:
+    low, high = values
+    if not low < high:
+        raise ValueError(f'{label} requires min < max.')
+    if not (float(low).is_integer() and float(high).is_integer()):
+        raise ValueError(f'{label} bounds must lie on the one-metre grid.')
 
 
 class AtCellParameters(Contract):
@@ -84,15 +139,14 @@ Predicate = Annotated[Union[AtCellPredicate, OwnsItemPredicate, InteractionActiv
 
 
 class Precondition(Contract):
+    """Typed equality on one allowlisted fact. v2 removes `gte`: no numeric facts remain."""
     fact_key: FactKey
-    op: Literal['eq', 'gte']
+    op: Literal['eq']
     value: FactValue
 
     @model_validator(mode='after')
     def check_type(self):
         validate_fact(self.fact_key, self.value)
-        if self.op == 'gte' and type(self.value) not in (int, float):
-            raise ValueError('gte requires a numeric fact and value.')
         return self
 
 
@@ -156,20 +210,43 @@ class InspectInteraction(InteractionBase):
 Interaction = Annotated[Union[PickupInteraction, PlaceInteraction, RingInteraction, ToggleInteraction, InspectInteraction], Field(discriminator='type')]
 
 
-class Entity(Contract):
+class InteractionRef(Contract):
     entity_id: Id
-    template: Literal['player', 'dragon', 'seal', 'tunnel', 'terrain', 'npc', 'bridge', 'bell', 'door', 'switch']
+    interaction_id: Id
+
+
+class Entity(Contract):
+    """A world entity. The player is not listed here; see WorldSnapshot.player.
+
+    `carried` entities are held in an owner's inventory: they keep their last world position
+    and are not rendered in the world.
+    """
+    entity_id: Id
+    template: Literal['player', 'dragon', 'seal', 'tunnel', 'terrain', 'npc', 'bridge', 'bell', 'gate', 'switch']
     position: Vec3
     yaw: Number
-    status: Literal['prepared', 'pending', 'active']
+    status: Literal['prepared', 'pending', 'active', 'carried']
     asset_id: Id | None
-    interactions: list[Interaction]
+    interactions: Annotated[list[Interaction], Field(max_length=16)]
 
 
 class Player(Contract):
+    """Authoritative player position (metres, Y-up) at WorldSnapshot.simulated_at.
+
+    `cell` is derived: [floor(x), floor(z)]. `region_id` is the navigation region containing the position.
+    """
     entity_id: Id
+    position: Vec3
     cell: Cell
-    inventory: list[Id]
+    region_id: Id
+    inventory: Annotated[list[Id], Field(max_length=32)]
+
+    @model_validator(mode='after')
+    def derived_cell(self):
+        if self.cell != (math.floor(self.position[0]), math.floor(self.position[2])):
+            raise ValueError('Player cell must equal floor of position x/z.')
+        unique(self.inventory, 'Inventory items')
+        return self
 
 
 class Evidence(Contract):
@@ -181,28 +258,135 @@ class Evidence(Contract):
     superseded: StrictBool
 
 
-class Navigation(Contract):
-    walkable_cells: list[Cell]
-    blocked_cells: list[Cell]
+class Region(Contract):
+    """One authored walking surface. Bounds are half-open [min, max) on the metre grid.
+
+    Height at (x, z) is `height_at_z0 + grade_z * (z - z[0])`. Regions with `requires_bridge`
+    are reserved: they support movement only while `active`; all other regions are always active.
+    """
+    region_id: Id
+    x: Range
+    z: Range
+    height_at_z0: Annotated[float, Field(strict=True, ge=-100, le=100, allow_inf_nan=False)]
+    grade_z: Annotated[float, Field(strict=True, ge=-1, le=1, allow_inf_nan=False)]
+    requires_bridge: StrictBool
+    active: StrictBool
 
     @model_validator(mode='after')
-    def disjoint_cells(self):
-        if set(self.walkable_cells) & set(self.blocked_cells):
-            raise ValueError('A cell cannot be both walkable and blocked.')
+    def bounds(self):
+        ordered_integer_range(self.x, 'Region x')
+        ordered_integer_range(self.z, 'Region z')
+        if not self.requires_bridge and not self.active:
+            raise ValueError('Only reserved bridge regions may be inactive.')
         return self
 
 
-class Movement(Contract):
+class SolidFootprint(Contract):
+    """Non-walkable footprint (e.g. bell base, plinth, dragon body). The player disc may not overlap it."""
+    footprint_id: Id
+    entity_id: Id | None
+    x: Range
+    z: Range
+
+    @model_validator(mode='after')
+    def bounds(self):
+        ordered_integer_range(self.x, 'Footprint x')
+        ordered_integer_range(self.z, 'Footprint z')
+        return self
+
+
+class Barrier(Contract):
+    """Axis-aligned edge segment [[x,z],[x,z]]. While closed it blocks crossing in both directions
+    and the player disc may not overlap it. `entity_id` controls it (gate_1 or the guarding dragon)."""
+    barrier_id: Id
+    kind: Literal['gate', 'guard']
+    entity_id: Id
+    segment: tuple[Point2, Point2]
+    open: StrictBool
+
+    @model_validator(mode='after')
+    def axis_aligned(self):
+        (ax, az), (bx, bz) = self.segment
+        if (ax != bx) == (az != bz):
+            raise ValueError('Barrier segment must be axis-aligned with nonzero length.')
+        return self
+
+
+class Navigation(Contract):
+    regions: Annotated[list[Region], Field(min_length=1, max_length=32)]
+    solid_footprints: Annotated[list[SolidFootprint], Field(max_length=32)]
+    barriers: Annotated[list[Barrier], Field(max_length=16)]
+
+    @model_validator(mode='after')
+    def consistent(self):
+        unique([item.region_id for item in self.regions], 'Region IDs')
+        unique([item.footprint_id for item in self.solid_footprints], 'Footprint IDs')
+        unique([item.barrier_id for item in self.barriers], 'Barrier IDs')
+        for index, a in enumerate(self.regions):
+            for b in self.regions[index + 1:]:
+                if a.x[0] < b.x[1] and b.x[0] < a.x[1] and a.z[0] < b.z[1] and b.z[0] < a.z[1]:
+                    raise ValueError(f'Regions {a.region_id} and {b.region_id} overlap; one surface per ground position.')
+        return self
+
+
+class BarrierUpdate(Contract):
+    barrier_id: Id
+    open: StrictBool
+
+
+class NavigationPatch(Contract):
+    """Applied atomically with scene activation. Activates reserved regions and/or sets barrier state."""
+    activate_region_ids: Annotated[list[Id], Field(max_length=8)]
+    barrier_updates: Annotated[list[BarrierUpdate], Field(max_length=8)]
+
+    @model_validator(mode='after')
+    def distinct(self):
+        unique(self.activate_region_ids, 'Activated region IDs')
+        unique([item.barrier_id for item in self.barrier_updates], 'Barrier updates')
+        return self
+
+
+class RouteMovement(Contract):
+    """Click-to-move route. Waypoints carry authoritative surface heights; the player travels them
+    at `speed_mps` from `started_at`. `pending_interaction` is attempted (and rechecked) on arrival."""
+    mode: Literal['route']
+    movement_seq: PositiveInt
     command_id: Id
-    path: Annotated[list[Cell], Field(min_length=2)]
+    path: Annotated[list[Vec3], Field(min_length=2, max_length=256)]
+    speed_mps: PositiveNumber
     started_at: UtcDatetime
     arrives_at: UtcDatetime
+    pending_interaction: InteractionRef | None
 
     @model_validator(mode='after')
     def increasing_time(self):
         if self.arrives_at <= self.started_at:
             raise ValueError('Arrival must be after movement start.')
         return self
+
+
+class DirectionMovement(Contract):
+    """Held keyboard input. Starts at `origin`, sweeps along unit world-space `direction` [dx, dz]
+    (sliding along blockers) until `expires_at` unless refreshed by a newer move_input."""
+    mode: Literal['direction']
+    movement_seq: PositiveInt
+    command_id: Id
+    origin: Vec3
+    direction: Direction
+    speed_mps: PositiveNumber
+    started_at: UtcDatetime
+    expires_at: UtcDatetime
+
+    @model_validator(mode='after')
+    def unit_and_time(self):
+        if abs(math.hypot(*self.direction) - 1) > 1e-6:
+            raise ValueError('Movement direction must be a unit vector.')
+        if self.expires_at <= self.started_at:
+            raise ValueError('Expiry must be after movement start.')
+        return self
+
+
+Movement = Annotated[Union[RouteMovement, DirectionMovement], Field(discriminator='mode')]
 
 
 class AssetSpec(Contract):
@@ -232,12 +416,12 @@ class CandidatePlan(Contract):
     branch_id: Id
     objective: Objective
     mechanic_tags: Annotated[list[MechanicTag], Field(min_length=1, max_length=4)]
-    preconditions: list[Precondition]
-    entities: list[Entity]
-    interactions: list[Interaction]
-    navigation_patch: Navigation
+    preconditions: Annotated[list[Precondition], Field(max_length=10)]
+    entities: Annotated[list[Entity], Field(max_length=4)]
+    interactions: Annotated[list[Interaction], Field(max_length=10)]
+    navigation_patch: NavigationPatch
     asset_spec: AssetSpec | None
-    dialogue: list[Dialogue]
+    dialogue: Annotated[list[Dialogue], Field(max_length=4)]
     intent_matches: list[IntentTag]
 
 
@@ -266,12 +450,37 @@ class SelectionResult(Contract):
     reason: Text
 
 
+class Milestone(Contract):
+    """A committed, deduplicated gameplay milestone. IDs are stable per session (one-shot),
+    so re-detection of the same milestone is a no-op. Sources are earlier persisted event IDs."""
+    milestone_id: Id
+    kind: MilestoneKind
+    source_event_ids: Annotated[list[EventId], Field(min_length=1, max_length=32)]
+
+
+class GenerationTrigger(Contract):
+    """Why a generation started. `milestone` triggers list coalesced milestone IDs and the
+    `milestone.recorded` event IDs that carried them."""
+    kind: TriggerKind
+    milestone_ids: Annotated[list[Id], Field(max_length=32)]
+    source_event_ids: Annotated[list[EventId], Field(max_length=32)]
+
+    @model_validator(mode='after')
+    def milestone_sources(self):
+        unique(self.milestone_ids, 'Trigger milestone IDs')
+        if self.kind == 'milestone' and not (self.milestone_ids and self.source_event_ids):
+            raise ValueError('A milestone trigger requires milestone IDs and source events.')
+        return self
+
+
 class GenerationRecord(Contract):
-    contract_version: Literal[1]
+    contract_version: Literal[2]
     generation_id: Id
     parent_generation_id: Id | None
     branch_id: Id
+    trigger: GenerationTrigger
     source_revision: Count
+    pre_selection_revision: Count | None
     source_event_ids: list[Count]
     inherited_facts: Facts
     evidence_ids: list[Id]
@@ -279,6 +488,7 @@ class GenerationRecord(Contract):
     validation: Annotated[list[CandidateValidation], Field(max_length=2)]
     selection: SelectionResult | None
     status: GenerationStatus
+    superseded_reason: Text | None
     outcome_event_ids: list[Count]
 
     @model_validator(mode='after')
@@ -299,6 +509,12 @@ class GenerationRecord(Contract):
             raise ValueError('Selection must refer to a candidate.')
         if self.selection and any(item.candidate_id not in ids for item in self.selection.ranking):
             raise ValueError('Ranking must refer to a candidate.')
+        if (self.status == 'superseded') != (self.superseded_reason is not None):
+            raise ValueError('superseded status requires superseded_reason, and only then.')
+        if self.pre_selection_revision is not None and self.pre_selection_revision < self.source_revision:
+            raise ValueError('pre_selection_revision cannot precede source_revision.')
+        if self.selection and self.pre_selection_revision is None:
+            raise ValueError('A selected generation must record pre_selection_revision.')
         return self
 
 
@@ -309,7 +525,7 @@ class BuildLimits(Contract):
 
 
 class BuildRequest(Contract):
-    contract_version: Literal[1]
+    contract_version: Literal[2]
     job_id: Id
     branch_id: Id
     generation_id: Id
@@ -365,16 +581,13 @@ class Transform(Contract):
     scale: Literal[1]
 
 
-PositiveNumber = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
-
-
 class CollisionBox(Contract):
     center: Vec3
     size: tuple[PositiveNumber, PositiveNumber, PositiveNumber]
 
 
 class AssetManifest(Contract):
-    contract_version: Literal[1]
+    contract_version: Literal[2]
     asset_id: Id
     job_id: Id
     generation_id: Id
@@ -386,13 +599,14 @@ class AssetManifest(Contract):
     bounds_m: Bounds
     transform: Transform
     anchors: Anchors
-    collision: list[CollisionBox]
-    walkable_cells: list[Cell]
+    collision: Annotated[list[CollisionBox], Field(max_length=16)]
+    walkable_region_ids: Annotated[list[Id], Field(max_length=8)]
 
     @model_validator(mode='after')
     def asset_url_matches(self):
         if self.url != f'/assets/{self.asset_id}.glb':
             raise ValueError('Asset URL must match its immutable asset ID.')
+        unique(self.walkable_region_ids, 'Walkable region IDs')
         return self
 
 
@@ -422,14 +636,21 @@ class GenerationSummary(Contract):
 
 
 class WorldSnapshot(Contract):
-    contract_version: Literal[1]
+    """`revision` counts committed world changes; motion does not bump it. `movement_seq` counts
+    changes to the movement plan. `last_input_seq` is the highest accepted input sequence, so a
+    reloaded client can continue above it. `simulated_at` is the server time the state was integrated to."""
+    contract_version: Literal[2]
     session_id: Id
     branch_id: Id
+    scenario_id: Id
     revision: Count
+    movement_seq: Count
+    last_input_seq: Count
     last_event_id: Count
+    simulated_at: UtcDatetime
     active_generation_id: Id | None
     player: Player
-    entities: list[Entity]
+    entities: Annotated[list[Entity], Field(max_length=64)]
     facts: Facts
     evidence: list[Evidence]
     active_objective: Objective | None
@@ -438,10 +659,20 @@ class WorldSnapshot(Contract):
     navigation: Navigation
     movement: Movement | None
 
+    @model_validator(mode='after')
+    def entity_references(self):
+        ids = [entity.entity_id for entity in self.entities]
+        unique(ids, 'Entity IDs')
+        if self.player.entity_id in ids:
+            raise ValueError('The player is reported in `player`, not `entities`.')
+        if self.movement is not None and self.movement.movement_seq > self.movement_seq:
+            raise ValueError('Movement sequence cannot exceed the snapshot movement_seq.')
+        return self
+
 
 class HealthResponse(Contract):
     status: Literal['ok', 'degraded', 'mock']
-    contract_version: Literal[1]
+    contract_version: Literal[2]
     builder_status: WorkerState | Literal['not_configured']
     demo_tools_enabled: StrictBool
 
@@ -451,13 +682,28 @@ class CreateSessionRequest(Contract):
     seed: Literal['dragon_demo']
 
 
-class MovePayload(Contract):
-    destination_cell: Cell
+class MoveToPayload(Contract):
+    """Destination in world metres. The server derives Y from the surface; the client's Y is advisory."""
+    destination: Vec3
+
+
+class MoveInputPayload(Contract):
+    """World-space X/Z direction from held keys; each component in [-1, 1], not both zero. The server normalises it."""
+    direction: Direction
+
+    @model_validator(mode='after')
+    def nonzero(self):
+        if math.hypot(*self.direction) < 1e-6:
+            raise ValueError('Direction must be nonzero; send stop instead.')
+        return self
 
 
 class InteractPayload(Contract):
+    """`approach=true`: if out of reach, the server routes to the nearest valid use position and
+    rechecks the interaction on arrival. `approach=false`: reject when out of reach."""
     entity_id: Id
     interaction_id: Id
+    approach: StrictBool
 
 
 class GoalPayload(Contract):
@@ -469,38 +715,74 @@ class SayPayload(Contract):
     text: Text
 
 
-class CommandBase(Contract):
+class InputCommandBase(Contract):
+    """Movement-related commands are ordered by `input_seq` (strictly increasing per session),
+    not by `expected_revision`; a stale input_seq is rejected with STALE_INPUT."""
+    command_id: Id
+    input_seq: PositiveInt
+
+
+class WorldCommandBase(Contract):
     command_id: Id
     expected_revision: Count
 
 
-class MoveCommand(CommandBase):
-    type: Literal['move']
-    payload: MovePayload
+class MoveToCommand(InputCommandBase):
+    type: Literal['move_to']
+    payload: MoveToPayload
 
 
-class InteractCommand(CommandBase):
+class MoveInputCommand(InputCommandBase):
+    type: Literal['move_input']
+    payload: MoveInputPayload
+
+
+class StopCommand(InputCommandBase):
+    type: Literal['stop']
+    payload: EmptyParameters
+
+
+class InteractCommand(InputCommandBase):
     type: Literal['interact']
     payload: InteractPayload
 
 
-class SetGoalCommand(CommandBase):
+class SetGoalCommand(WorldCommandBase):
     type: Literal['set_goal']
     payload: GoalPayload
 
 
-class SayCommand(CommandBase):
+class SayCommand(WorldCommandBase):
     type: Literal['say']
     payload: SayPayload
 
 
-Command = Annotated[Union[MoveCommand, InteractCommand, SetGoalCommand, SayCommand], Field(discriminator='type')]
+Command = Annotated[Union[MoveToCommand, MoveInputCommand, StopCommand, InteractCommand, SetGoalCommand, SayCommand], Field(discriminator='type')]
+
+
+class CommandRejection(Contract):
+    code: RejectionCode
+    message: Text
 
 
 class CommandReceipt(Contract):
+    """`accepted` is not committed success. `movement` is the movement plan after this command
+    (null = standing still) at `movement_seq`. A `duplicate` replays the original receipt's data."""
     command_id: Id
-    status: Literal['accepted', 'duplicate']
+    status: Literal['accepted', 'duplicate', 'rejected']
     job_id: Id | None
+    revision: Count
+    movement_seq: Count
+    movement: Movement | None
+    rejection: CommandRejection | None
+
+    @model_validator(mode='after')
+    def status_and_rejection(self):
+        if self.status == 'rejected' and self.rejection is None:
+            raise ValueError('A rejected receipt requires a rejection.')
+        if self.status == 'accepted' and self.rejection is not None:
+            raise ValueError('An accepted receipt cannot carry a rejection.')
+        return self
 
 
 class ClientAssetResult(Contract):
@@ -517,7 +799,7 @@ class ClientAssetResult(Contract):
         return self
 
 
-class InterventionRequest(CommandBase):
+class InterventionRequest(WorldCommandBase):
     fact_key: FactKey
     value: FactValue
 
@@ -611,9 +893,18 @@ class WorldChangedPayload(Contract):
     revision: Count
 
 
+class Outcome(Contract):
+    """A committed gameplay consequence. `entity_id` is the affected entity (e.g. gate_1, seal_1,
+    player_1 for region changes); `region_id` is set for region/route outcomes."""
+    kind: OutcomeKind
+    entity_id: Id
+    region_id: Id | None
+    detail: Text
+
+
 class EventBase(Contract):
-    contract_version: Literal[1]
-    event_id: Annotated[int, Field(strict=True, ge=1)]
+    contract_version: Literal[2]
+    event_id: EventId
     session_id: Id
     branch_id: Id
     revision: Count
@@ -698,19 +989,37 @@ class SystemErrorEvent(EventBase):
     payload: JobError
 
 
+class OutcomeCommittedEvent(EventBase):
+    type: Literal['outcome.committed']
+    payload: Outcome
+
+
+class MilestoneRecordedEvent(EventBase):
+    type: Literal['milestone.recorded']
+    payload: Milestone
+
+
 EngineEvent = Annotated[Union[
     CommandCommittedEvent, CommandRejectedEvent, GenerationStartedEvent, CandidatesProposedEvent,
     SelectionCompletedEvent, GenerationRejectedEvent, JobUpdatedEvent, AssetReadyEvent,
     SceneActivatedEvent, ObjectiveCompletedEvent, GenerationSupersededEvent, DialogueReadyEvent,
-    DialogueCancelledEvent, WorldChangedEvent, SystemErrorEvent,
+    DialogueCancelledEvent, WorldChangedEvent, SystemErrorEvent, OutcomeCommittedEvent, MilestoneRecordedEvent,
 ], Field(discriminator='type')]
+
+
+class FixturePhase(Contract):
+    """Labels a contiguous slice of the MOCK fixture's event history."""
+    phase_id: Id
+    title: Text
+    event_ids: Annotated[list[EventId], Field(min_length=1)]
 
 
 class FixtureBundle(Contract):
     label: Literal['MOCK']
     snapshot: WorldSnapshot
-    generation: GenerationRecord
+    generations: Annotated[list[GenerationRecord], Field(min_length=1, max_length=16)]
     build_request: BuildRequest
     manifest: AssetManifest
     job: JobRecord
     events: list[EngineEvent]
+    phases: Annotated[list[FixturePhase], Field(min_length=1, max_length=16)]

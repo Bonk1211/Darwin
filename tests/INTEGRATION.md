@@ -27,3 +27,10 @@ Known non-failing toolchain warnings: Three.js bundle size, React Three Fiber's 
 | Rehearsal | All | Five fresh trials: first meaningful response, export/load/activation time, FPS, failures and fallback labels. | Pending |
 
 Before merging: `make test`. After schema changes: regenerate with `make contracts`, update all callers/types/fixtures, then run checks again. A mocked or recorded outcome must stay labelled.
+
+
+## PR #1 integration repair — 5 December 2026
+
+Merged main's v2 contracts, pure backend modules and standalone monitor into the local-play branch. Local mode keeps its local facts/layout controls; backend sessions use the separate monitor and contract v2. Explicit monitor sessions force HTTP even when the game environment selects local mode.
+
+Verification for the repair: 193 backend tests (Python 3.12 and 3.14), 97 frontend tests, both frontend builds, and schema/OpenAPI checks. HTTP 422 OpenAPI description is explicit to remove Python-version reason-phrase drift. Browser smoke on isolated ports verified local mode makes no API requests, switching Inspect/Demo retains the run and one canvas, and the standalone no-session monitor shows v2 MOCK evidence. With a session ID and backend unavailable it attempts HTTP and reports failure rather than starting local simulation. Full gameplay/performance routes were not rerun for this merge; prior captures and benchmarks above remain historical evidence.

@@ -21,7 +21,7 @@ def client(monkeypatch):
 
 def test_read_routes_share_one_mock_session(client, bundle):
     health = client.get("/api/v1/health").json()
-    assert health == {"status": "mock", "contract_version": 1, "builder_status": "not_configured", "demo_tools_enabled": False}
+    assert health == {"status": "mock", "contract_version": 2, "builder_status": "not_configured", "demo_tools_enabled": False}
     body = {"command_id": "cmd_create", "seed": "dragon_demo"}
     created = client.post("/api/v1/sessions", json=body)
     assert created.status_code == 201
@@ -29,7 +29,8 @@ def test_read_routes_share_one_mock_session(client, bundle):
     assert created.json() == bundle.snapshot.model_dump(mode="json")
     assert client.post("/api/v1/sessions", json=body).json() == created.json()
     assert client.get(base).json() == created.json()
-    assert client.get(f"{base}/generations/{bundle.generation.generation_id}").json() == bundle.generation.model_dump(mode="json")
+    for generation in bundle.generations:
+        assert client.get(f"{base}/generations/{generation.generation_id}").json() == generation.model_dump(mode="json")
     assert client.get(f"{base}/jobs/{bundle.job.job_id}").json() == bundle.job.model_dump(mode="json")
 
 
@@ -51,7 +52,7 @@ def test_judge_gate_is_backend_controlled(monkeypatch, bundle, enabled, expected
         base = f"/api/v1/sessions/{bundle.snapshot.session_id}"
         body = {"command_id": "cmd_judge", "fact_key": "dragon.can_hear", "value": False}
         intervention = client.post(f"{base}/interventions", json={**body, "expected_revision": bundle.snapshot.revision})
-        replay = client.post(f"{base}/replays", json={**body, "generation_id": bundle.generation.generation_id})
+        replay = client.post(f"{base}/replays", json={**body, "generation_id": bundle.generations[-1].generation_id})
         assert intervention.status_code == replay.status_code == expected
         assert intervention.json()["error"]["code"] == ("NOT_IMPLEMENTED" if enabled else "DEMO_TOOLS_DISABLED")
 
@@ -90,3 +91,6 @@ def test_openapi_exports_all_handoffs(client):
     assert "/api/v1/sessions/{session_id}/commands" in schema["paths"]
     assert "/api/v1/sessions/{session_id}/jobs/{job_id}/client-result" in schema["paths"]
     assert "WorldSnapshot" in schema["components"]["schemas"]
+    for path in schema["paths"].values():
+        for operation in path.values():
+            assert operation["responses"]["422"]["description"] == "Request validation failed."

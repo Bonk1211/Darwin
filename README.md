@@ -1,35 +1,24 @@
 # Darwin Engine
 
-Shared development scaffold for four members. The React shell and FastAPI transport run; game rules, persistence, Director, Blender and TTS still need implementation. All supplied data is visibly **MOCK**. The product definition is in [the PRD](MVP_PRD_Offscript.md).
+Shared development scaffold for four members. The game frontend, Evolution Monitor and FastAPI transport run; game rules, persistence, Director, Blender and TTS still need implementation. All supplied data is visibly **MOCK**. The product definition is in [the PRD](MVP_PRD_Offscript.md).
 
 ## Current product direction (PRD 3.4)
 
 The visual target is a TUNIC-inspired compact isometric adventure; Zelda-like freedom means flexible use of the supported mechanics. Players can ignore the engine's internal proposals and discover another valid route through gameplay. Darwin records committed consequences, supersedes obsolete plans and generates the next playable storyline from what actually happened. Goal text is optional; candidate cards belong to the monitor as planning evidence. Read the updated [PRD](MVP_PRD_Offscript.md) and [four member guides](implementation/README.md) before implementing. This is the next implementation target; the current scaffold/fixtures do not demonstrate action-driven generation.
 
-## Start in two terminals
+## Run the game and monitor
 
-Install Node.js 22.18+ and `uv` with Python 3.11+. From this repository:
+Install Node.js 22.18+ and `uv` with Python 3.11+. Run `make setup`, then start each service in its own terminal:
 
-```sh
-make setup
-make backend
-```
+| Service | Command | URL |
+|---|---|---|
+| FastAPI | `make backend` | [API docs](http://127.0.0.1:8000/docs) |
+| Game | `VITE_DATA_MODE=live make frontend` | [Game](http://127.0.0.1:5173) |
+| Evolution Monitor | `make monitor` | [Monitor](http://127.0.0.1:5174) |
 
-In the second terminal:
+From the game, select **Open Evolution Monitor** to pass the game session to the dashboard in a new tab. The monitor can also open an existing session by ID. Opening either frontend in fixture mode shows a labeled read-only preview. The startup and session behavior here supersede the earlier combined layout in the design docs.
 
-```sh
-make frontend
-```
-
-Open [the app](http://127.0.0.1:5173) and [interactive API docs](http://127.0.0.1:8000/docs). The frontend defaults to a shared fixture and works without a backend. To exercise HTTP/SSE against the scaffold, stop the frontend and run:
-
-```sh
-VITE_DATA_MODE=live make frontend
-```
-
-“Live” selects the transport; health still identifies this backend as **MOCK**. It opens the same immutable fixture session, exposes fixture generation/job reads and replays numbered SSE events. Mutation stubs return `503 NOT_IMPLEMENTED`; judge controls return `403 DEMO_TOOLS_DISABLED` by default. Fixture GLB URLs intentionally return 404 until Member 3 supplies a real validated asset. No credentials are required to start.
-
-The Play / Inspect / Demo selector changes only layout. It preserves the mounted game preview/dashboard and shared runtime. Inspect does not pause work. The current scene is a prepared, read-only preview, not a playable encounter.
+“Live” selects HTTP transport. FastAPI still reports **MOCK** and serves the immutable fixture session and numbered event replay. Mutation stubs return `503 NOT_IMPLEMENTED`; judge controls return `403 DEMO_TOOLS_DISABLED` by default.
 
 ## Four parallel work areas
 
@@ -38,9 +27,9 @@ The Play / Inspect / Demo selector changes only layout. It preserves the mounted
 | **1 — Playable world** | `frontend/src/game/`, `frontend/src/shared/`, app shell and frontend dependencies | Replace the preview with prepared-world movement and interactions | `useRuntime()` / shared API client; use contract entity IDs and snapshots |
 | **2 — Darwin backend** | `backend/app/`, `contracts/`, backend dependencies and API/rule tests | Replace MOCK reads with SQLite session/command/event transactions | Versioned schemas, snapshots, events and single builder queue |
 | **3 — Blender builder** | `backend/builder/`, `tests/test_builder.py` | Real asymmetric-marker GLB export, then one bridge/bell | `async build_asset(request, emit_progress) -> BuildResult`; stable failure codes |
-| **4 — Evolution and demo** | `frontend/src/evolution/`, [integration checklist](tests/INTEGRATION.md) and demo notes | Candidate/lineage/evidence presentation using the shared runtime | No separate session/store/SSE connection; captions/audio added after core proof |
+| **4 — Evolution and demo** | `frontend/monitor/`, `frontend/src/evolution/`, [integration checklist](tests/INTEGRATION.md) and demo notes | Candidate/lineage/evidence presentation using the shared runtime | Attach to the game session by ID; captions/audio added after core proof |
 
-Member 1 coordinates shell/API-client changes; Member 2 coordinates schema/dependency changes. Member 3 requests Python dependencies through Member 2. Member 4 composes inside the existing shell. Suggested branches are `codex/member-1-world`, `codex/member-2-engine`, `codex/member-3-builder`, and `codex/member-4-evolution`; they have not been created.
+Member 1 coordinates shell/API-client changes; Member 2 coordinates schema/dependency changes. Member 3 requests Python dependencies through Member 2. Member 4 owns the standalone monitor frontend. Suggested branches are `codex/member-1-world`, `codex/member-2-engine`, `codex/member-3-builder`, and `codex/member-4-evolution`; they have not been created.
 
 Each member starts with [their existing implementation guide](implementation/README.md). Integrate small runnable changes into one branch. Do not fork the shared contract or copy fixture types into component files.
 

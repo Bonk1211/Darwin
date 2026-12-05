@@ -1,4 +1,4 @@
-"""Read-only MOCK API scaffold. Member 2 replaces fixture reads with SQLite state."""
+"""Read-only MOCK API scaffold (contract v2 fixture). Member 2 replaces fixture reads with SQLite state."""
 
 import asyncio
 import os
@@ -44,7 +44,9 @@ def create_app() -> FastAPI:
         title="Darwin Engine — MOCK scaffold",
         version="1.0.0",
         description="Read-only fixture transport. Gameplay, persistence, AI and asset publication are not implemented.",
-        responses={code: {"model": ErrorResponse} for code in (403, 404, 409, 422, 429, 503)},
+        # Python versions use different default reason phrases for HTTP 422.
+        responses={code: {"model": ErrorResponse} for code in (403, 404, 409, 429, 503)}
+        | {422: {"model": ErrorResponse, "description": "Request validation failed."}},
     )
     fixture = FixtureBundle.model_validate_json(FIXTURE_PATH.read_text())
     gate = os.getenv("DARWIN_DEMO_TOOLS_ENABLED", "false").lower()
@@ -62,7 +64,7 @@ def create_app() -> FastAPI:
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _exc: RequestValidationError):
         # Do not echo raw request bodies, which may eventually contain private player input.
-        return JSONResponse({"error": {"code": "INVALID_REQUEST", "message": "Request does not match contract v1.", "retryable": False}}, status_code=422)
+        return JSONResponse({"error": {"code": "INVALID_REQUEST", "message": "Request does not match contract v2.", "retryable": False}}, status_code=422)
 
     def require_session(session_id: str):
         if session_id != fixture.snapshot.session_id:
@@ -78,7 +80,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/v1/health", response_model=HealthResponse)
     async def health():
-        return {"status": "mock", "contract_version": 1, "builder_status": "not_configured", "demo_tools_enabled": app.state.demo_tools_enabled}
+        return {"status": "mock", "contract_version": 2, "builder_status": "not_configured", "demo_tools_enabled": app.state.demo_tools_enabled}
 
     @app.post("/api/v1/sessions", response_model=WorldSnapshot, status_code=201)
     async def create_session(body: CreateSessionRequest):
@@ -98,9 +100,10 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/sessions/{session_id}/generations/{generation_id}", response_model=GenerationRecord)
     async def generation(session_id: str, generation_id: str):
         require_session(session_id)
-        if generation_id != fixture.generation.generation_id:
+        record = next((item for item in fixture.generations if item.generation_id == generation_id), None)
+        if record is None:
             api_error(404, "GENERATION_NOT_FOUND", "Unknown generation ID.")
-        return fixture.generation
+        return record
 
     @app.get("/api/v1/sessions/{session_id}/jobs/{job_id}", response_model=JobRecord)
     async def job(session_id: str, job_id: str):

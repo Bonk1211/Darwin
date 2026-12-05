@@ -15,25 +15,27 @@ function LocalSessionLine({ runtime }: { runtime: LocalRuntime }) {
 export function App() {
   const { snapshot, dataMode, local, isMock, viewMode, setViewMode, connection, error } = useRuntime();
   const isLocal = dataMode === 'local';
+  const monitorBase = import.meta.env.VITE_MONITOR_URL || (import.meta.env.DEV ? 'http://127.0.0.1:5174/' : '');
+  const monitorUrl = !isLocal && monitorBase ? new URL(monitorBase, window.location.href) : null;
+  if (monitorUrl && snapshot && connection !== 'mock') monitorUrl.searchParams.set('session', snapshot.session_id);
   return <main className={isLocal ? "local-app" : undefined}>
     <header className="app-header">
       <div>{!isLocal && <span className="eyebrow">Shared development scaffold</span>}<h1>Darwin Engine<span className="accent">.</span></h1></div>
       <div className="header-actions"><span className={`pill ${isMock && !isLocal ? 'mock' : ''}`}>{isLocal ? 'LOCAL SCENARIO' : isMock ? 'MOCK' : connection}</span>
-        <nav aria-label="Display mode">{viewModes.map((mode) => <button key={mode} aria-pressed={viewMode === mode}
-          onClick={() => setViewMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}</nav>
+        {isLocal && <nav aria-label="Display mode">{viewModes.map((mode) => <button key={mode} aria-pressed={viewMode === mode}
+          onClick={() => setViewMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}</nav>}
+        {monitorUrl && <a href={monitorUrl.href} target="_blank" rel="noopener">Open Evolution Monitor</a>}
       </div>
     </header>
     {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line"><span>{snapshot?.session_id ?? 'Connecting to session…'}</span>
-      <span>Revision {snapshot?.revision ?? '—'} · contract v1</span></div>}
+      <span>Revision {snapshot?.revision ?? '—'} · contract v2</span></div>}
     {error && <p role="alert" className="error">{error}</p>}
-    {viewMode === 'inspect' && <p className="notice">{isLocal ? 'The local world continues while this tab is visible. Inspect releases movement keys and cancels pending object use.' : 'World continues live. Inspect changes the layout; it does not pause the session.'}</p>}
-    <div className={`workspace mode-${viewMode}`}>
-      <div hidden={viewMode === 'inspect'}>{isLocal
-        ? local ? <PlayableWorld runtime={local} /> : <p>Preparing the ruins…</p>
-        : <WorldPreview />}</div>
+    {isLocal && viewMode === 'inspect' && <p className="notice">The local world continues while this tab is visible. Inspect releases movement keys and cancels pending object use.</p>}
+    {isLocal ? <div className={`workspace mode-${viewMode}`}>
+      <div hidden={viewMode === 'inspect'}>{local ? <PlayableWorld runtime={local} /> : <p>Preparing the ruins…</p>}</div>
       <div hidden={viewMode === 'play'}><EvolutionMonitor /></div>
-    </div>
+    </div> : <WorldPreview />}
     <GoalInput />
-    {!isLocal && <footer className="app-footer">One shared session · one event stream · two build surfaces</footer>}
+    {!isLocal && <footer className="app-footer">One shared session · separate game and monitor</footer>}
   </main>;
 }

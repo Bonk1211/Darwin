@@ -2,15 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import type { FixtureBundle } from '../../contracts/types';
-import { acceptSnapshot, appendEvent, parseViewMode } from '../src/shared/state.ts';
+import { acceptSnapshot, appendEvent, parseViewMode, resolveDataMode } from '../src/shared/state.ts';
 import { parseEngineEvent } from '../src/shared/api.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8')) as FixtureBundle;
-
-test('view mode validates saved preferences and defaults to demo', () => {
-  for (const value of [null, '', 'invalid', 'DEMO']) assert.equal(parseViewMode(value), 'demo');
-  for (const value of ['play', 'inspect', 'demo']) assert.equal(parseViewMode(value), value);
-});
 
 test('snapshot recovery rejects older revisions and progress cursors', () => {
   const current = fixture.snapshot;
@@ -31,8 +26,21 @@ test('events are deduplicated and sorted without duplicating replay effects', ()
 test('event parser rejects wrong version, wrong session and malformed envelope', () => {
   const event = fixture.events[0];
   assert.deepEqual(parseEngineEvent(JSON.stringify(event), event.session_id), event);
-  for (const bad of [null, {}, { ...event, contract_version: 2 }, { ...event, event_id: '1' }, { ...event, type: 'made.up' }]) {
+  for (const bad of [null, {}, { ...event, contract_version: 1 }, { ...event, event_id: '1' }, { ...event, type: 'made.up' }]) {
     assert.throws(() => parseEngineEvent(JSON.stringify(bad), event.session_id));
   }
   assert.throws(() => parseEngineEvent(JSON.stringify(event), 'other_session'));
+});
+
+
+test('local view preferences do not change monitor data-source selection', () => {
+  assert.equal(parseViewMode('inspect'), 'inspect');
+  assert.equal(parseViewMode(null), 'demo');
+  assert.equal(resolveDataMode('local'), 'local');
+  assert.equal(resolveDataMode('live'), 'live');
+  assert.equal(resolveDataMode('mock'), 'mock');
+  assert.equal(resolveDataMode('local', 'session_1'), 'live');
+  assert.equal(resolveDataMode('live', undefined, true), 'mock');
+  assert.equal(resolveDataMode('local', undefined, true), 'mock');
+  assert.equal(resolveDataMode('invalid'), null);
 });

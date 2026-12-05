@@ -27,7 +27,7 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
   if (!response.ok) {
     throw new ApiError(response.status, data.error?.code ?? 'HTTP_ERROR', data.error?.message ?? `Request failed (${response.status}).`);
   }
-  if ('contract_version' in data && data.contract_version !== 1) {
+  if ('contract_version' in data && data.contract_version !== 2) {
     throw new ApiError(response.status, 'CONTRACT_VERSION', 'Unsupported API contract version.');
   }
   return data as T;
@@ -49,12 +49,12 @@ const eventTypes = new Set([
   'command.committed', 'command.rejected', 'generation.started', 'candidates.proposed',
   'selection.completed', 'generation.rejected', 'job.updated', 'asset.ready',
   'scene.activated', 'objective.completed', 'generation.superseded', 'dialogue.ready',
-  'dialogue.cancelled', 'world.changed', 'system.error',
+  'dialogue.cancelled', 'world.changed', 'system.error', 'outcome.committed', 'milestone.recorded',
 ]);
 
 export function parseEngineEvent(data: string, session: string): EngineEvent {
   const event = JSON.parse(data);
-  if (!event || event.contract_version !== 1 || event.session_id !== session ||
+  if (!event || event.contract_version !== 2 || event.session_id !== session ||
       !Number.isSafeInteger(event.event_id) || event.event_id < 1 ||
       !Number.isSafeInteger(event.revision) || event.revision < 0 ||
       typeof event.branch_id !== 'string' || typeof event.timestamp !== 'string' ||

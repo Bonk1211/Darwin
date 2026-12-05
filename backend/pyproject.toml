@@ -5,6 +5,7 @@ description = "Darwin Engine local development API and shared contracts"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115,<1",
+  "openai>=3.63,<4",
   "pydantic>=2.10,<3",
   "uvicorn>=0.34,<1",
 ]

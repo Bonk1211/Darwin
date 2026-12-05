@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import type { EngineEvent, Evidence, FixtureBundle } from '../../contracts/types';
+import { collectEvolutionEvidence } from '../src/evolution/evidence.ts';
+
+const fixture = JSON.parse(
+  readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8'),
+) as FixtureBundle;
+const { events } = fixture;
+const generation = fixture.generations.at(-1)!;
+
+// The v2 fixture records observed actions only; add one stated goal so the test still proves the two stay distinct.
+const statedGoal: Evidence = {
+  evidence_id: 'ev_stated_goal', source_event_id: generation.source_event_ids[0], kind: 'stated',
+  text: 'Get the seal without hurting the dragon.', predicates: [], superseded: false,
+};
+const snapshot = { ...fixture.snapshot, evidence: [...fixture.snapshot.evidence, statedGoal] };
+const withGoal = { ...generation, evidence_ids: [...generation.evidence_ids, statedGoal.evidence_id] };
+const observedIds = fixture.snapshot.evidence.filter((item) => item.kind === 'observed').map((item) => item.source_event_id);
+const sourceCommands = new Set(events.filter((event) => generation.source_event_ids.includes(event.event_id)).map((event) => event.command_id));
+
+test('storyline evidence includes linked world changes and keeps stated goals distinct', () => {
+  const linkedChange = events.find((event) => event.type === 'world.changed')!;
+  const otherBranch = { ...linkedChange, event_id: 101, branch_id: 'replay_branch' };
+  const otherCommand = { ...linkedChange, event_id: 102, command_id: 'different_command' };
+  const laterChange = {
+    ...linkedChange, event_id: 103, revision: generation.source_revision + 1,
+    payload: { revision: generation.source_revision + 1 },
+  };
+  const result = collectEvolutionEvidence(snapshot, withGoal, [...events, otherBranch, otherCommand, laterChange]);
+  const expectedConsequences = events
+    .filter((event) => event.type === 'world.changed' || event.type === 'objective.completed')
+    .filter((event) => generation.source_event_ids.includes(event.event_id) || sourceCommands.has(event.command_id))
+    .map((event) => event.event_id);
+
+  assert.deepEqual(result.observations.map((item) => item.source_event_id), observedIds);
+  assert.deepEqual(result.statedGoals.map((item) => item.evidence_id), [statedGoal.evidence_id]);
+  assert.ok(expectedConsequences.length > 0);
+  assert.deepEqual(result.consequences.map((event) => event.event_id), expectedConsequences);
+  assert.deepEqual(result.commands, []);
+});
+
+test('missing history still shows persisted evidence and only explicitly linked events', () => {
+  const change = events.find((event) => event.type === 'world.changed')!;
+  const completion: EngineEvent = { ...change, event_id: 112, command_id: null, type: 'objective.completed', payload: { objective_id: 'seal_retrieved' } };
+  const limitedHistory = [change, completion];
+  const activeGeneration = { ...withGoal, source_event_ids: [...withGoal.source_event_ids, completion.event_id] };
+  const result = collectEvolutionEvidence(snapshot, activeGeneration, limitedHistory);
+
+  assert.deepEqual(result.observations.map((item) => item.source_event_id), observedIds);
+  assert.deepEqual(result.statedGoals.map((item) => item.evidence_id), [statedGoal.evidence_id]);
+  assert.deepEqual(result.consequences.map((event) => event.event_id), [112]);
+});

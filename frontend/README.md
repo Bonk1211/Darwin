@@ -1,35 +1,27 @@
 # Darwin frontend scaffold
 
-Member 1 owns the app shell, `src/game/`, `src/shared/`, dependencies and lockfile. Member 4 owns `src/evolution/`. Both consume the same runtime; neither screen creates its own session or event connection.
+Member 1 owns the app shell, `src/game/`, `src/shared/`, dependencies and lockfile. Member 4 owns `monitor/` and the Evolution Monitor in `src/evolution/`. Both frontends use the shared runtime and API contract.
 
 ## Run
 
-Use Node 22.18+ (or a newer supported Node LTS). Run the authored playable scenario with the backend stopped.
+Use Node 22.18+ and run `npm ci` once in this directory. Start the two apps in separate terminals:
 
-```sh
-cd frontend
-npm ci
-VITE_DATA_MODE=local npm run dev
-```
+- `npm run dev` opens the game server at [port 5173](http://127.0.0.1:5173).
+- `npm run dev:monitor` opens the dashboard server at [port 5174](http://127.0.0.1:5174).
 
-Open http://127.0.0.1:5173. Focus the game and use WASD or arrow keys, click ground to move, or click an object to approach and use it. E uses the nearby action, Escape cancels motion, and Reset scenario starts a fresh run. The local monitor shows facts from the same simulation. Use the [ruin rulebook](../docs/scenarios/ruin-v1.md) for repeatable routes and the scripted bridge.
+Start FastAPI on port 8000 and set `VITE_DATA_MODE=live` for the game to use HTTP. Once the game has a session, **Open Evolution Monitor** opens the dashboard with that ID in the URL. The dashboard reads the session snapshot and event stream. The dashboard opens a mock preview if the URL has no session ID.
 
-Running `npm run dev` with the mode unset starts the shared **MOCK** fixture. Its prepared grid and candidate cards are read-only previews. The fixture manifest is metadata only.
+`npm test` runs the shared frontend tests. `npm run build` type-checks both frontends and builds the game into `dist/` and the monitor into `monitor/dist/`. For a separate deployment, set the game's `VITE_MONITOR_URL` to the dashboard address and route `/api` on each origin to FastAPI. Keep credentials server-side.
 
-To exercise the actual HTTP contract, start FastAPI on port 8000 and run:
+## Local playable scenario (no backend)
 
-```sh
-VITE_DATA_MODE=live npm run dev
-```
+Run `VITE_DATA_MODE=local npm run dev` with the backend stopped. Focus the game and use WASD/arrows, click ground to move, or click objects to approach and use them. E uses the nearby action; Escape cancels; Reset scenario starts a fresh run. See the [ruin rulebook](../docs/scenarios/ruin-v1.md) for the guarded, bell and gate routes and labelled scripted bridge.
 
-The Vite proxy sends `/api` and `/assets` to FastAPI. A mock backend remains visibly labelled **MOCK**, even with live HTTP transport. The literal `live` enables HTTP mode. A connection failure stays visible in that mode. Never put credentials in `VITE_*` variables: Vite exposes them to the browser.
+Local mode retains Play/Inspect/Demo layouts and an in-page facts monitor fed only by the local simulation. Inspect releases held keys and pending auto-use; the visible-tab clock continues. Tab hiding suspends local simulation. Local state stays in sessionStorage and is never uploaded as authoritative state.
 
-```sh
-npm test
-npm run build
-```
+The standalone Evolution Monitor is for backend sessions: an explicit session ID forces HTTP mode even if `VITE_DATA_MODE=local`; without a session it shows the labelled MOCK preview. Local run IDs are not backend session IDs. Live/fixture game mode retains main's separate monitor link and does not render a second embedded dashboard.
 
-The tests use Node's built-in runner and cover saved mode validation, stale snapshots, same-revision job progress, duplicate events, invalid event envelopes, and the local scenario’s routes, reset and persistence. Build type-checks both screens against `../contracts/types.ts`. Pydantic contract tests validate the shared JSON fixture. Three.js currently produces a large bundle warning; optimize after the playable loop works.
+Both builds use contract v2 for backend data. Local scenario schema 1 remains internal. A live backend failure never falls back to local success. Keep credentials out of all `VITE_*` values.
 
 ## Shared handoff
 
@@ -37,20 +29,18 @@ Import `useRuntime()` from `src/shared/runtime.tsx`:
 
 | Field | Use |
 | --- | --- |
+| `dataMode`, `local` | Explicit local-only simulation; never trusted backend facts. |
 | `snapshot`, `generation`, `events` | Same authoritative/fixture data for both screens. |
 | `connection`, `error`, `isMock`, `health` | Honest connection state and backend feature flags. |
-| `viewMode`, `setViewMode` | Frontend-only layout; no API requests on mode changes. |
 | `sendCommand(command)` | Submit an exact shared command; an accepted receipt is not a successful action. |
 
 `src/shared/api.ts` supplies all HTTP wrappers, including client load reports, interventions and replays. Import shared API types from `../contracts/types.ts`; don't create competing copies. `api.clientResult` must be called only after a real off-scene asset parse succeeds, never from the current preview.
 
-`RuntimeProvider` owns one connection above both screens. Session creation uses a persisted command ID so refresh can deduplicate it. Initial snapshot cursor and EventSource replay agree; reconnection refreshes the snapshot, then replays from the last accepted event cursor. Ahead-of-server cursors reset explicitly. Snapshot updates reject older revisions and older progress cursors. Event lists are limited to the newest 100 entries. The SSE parser checks envelopes; backend Pydantic models own payload validation.
-
-Both view components stay mounted when hidden. React Three Fiber observes container resizing. The provider and future off-scene asset loader must remain above these visibility boundaries. Local movement shortcuts require Play/Demo and gameplay focus. Inspect suspends key movement and auto-use while the local clock and ordinary ground-click paths continue.
+`RuntimeProvider` owns one event connection per frontend. The game creates a session using a persisted command ID so refresh can deduplicate it; the monitor attaches to that session by ID. Initial snapshot cursor and EventSource replay agree; reconnection refreshes the snapshot, then replays from the last accepted event cursor. Ahead-of-server cursors reset explicitly. Snapshot updates reject older revisions and older progress cursors. Event lists are limited to the newest 100 entries. The SSE parser checks envelopes; backend Pydantic models own payload validation.
 
 ## Next slices
 
-- **Member 1:** connect authoritative movement and interaction, then verify GLB preload, acknowledgment, activation and disposal against committed world assets.
-- **Member 4:** dashboard selection and job detail, judge controls gated by `health.demo_tools_enabled`, one shared captions/audio queue. Goal input already lives outside the two view containers.
+- **Member 1:** authoritative movement/interaction, GLB preload and acknowledgment, then activation/disposal. Replace prepared preview primitives only with committed world assets.
+- **Member 4:** dashboard selection and job detail, judge controls gated by `health.demo_tools_enabled`, one shared captions/audio queue. Goal input lives in the game.
 - **Members 1 + 2:** replace fixture transport with real state and prove retry/reconnect semantics. The current backend deliberately rejects unimplemented mutations.
 - **Members 1 + 3:** test an asymmetric GLB in the browser; no real Blender round trip is claimed by this scaffold.

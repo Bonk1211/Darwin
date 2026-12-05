@@ -1,5 +1,13 @@
 import type { EngineEvent, WorldSnapshot } from '../../../contracts/types';
 
+export type DataMode = 'mock' | 'local' | 'live';
+
+export function resolveDataMode(configured: string, sessionId?: string, preview = false): DataMode | null {
+  if (preview) return 'mock';
+  if (sessionId) return 'live';
+  return configured === 'mock' || configured === 'local' || configured === 'live' ? configured : null;
+}
+
 export type ViewMode = 'play' | 'inspect' | 'demo';
 export const VIEW_MODE_KEY = 'darwin.viewMode';
 export const viewModes: ViewMode[] = ['play', 'inspect', 'demo'];
