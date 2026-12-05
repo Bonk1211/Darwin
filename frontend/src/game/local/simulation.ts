@@ -5,7 +5,7 @@ import type { Action, Cell, EntityId, Intent, LocalCommand, LocalState, Receipt,
 const { rules, entities } = SCENARIO;
 const distancePerTick = rules.playerSpeed * rules.stepSeconds;
 const directionLifetime = 15;
-const bridgePreparationTicks = 60;
+const { bridgePreparationTicks } = rules;
 const invalidAction = 'That action is unavailable for this target.';
 const idleMotion: LocalState['motion'] = { direction: [0, 0], expiresAtTick: 0, path: [], pendingUse: null };
 

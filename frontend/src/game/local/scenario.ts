@@ -32,6 +32,7 @@ export interface Scenario {
     readonly playerId: 'player_1';
     readonly gateEdge: { readonly x: Readonly<Cell>; readonly z: number };
     readonly guardEdge: { readonly x: Readonly<Cell>; readonly z: number };
+    readonly bridgePreparationTicks: number;
     readonly arrivalCell: Readonly<Cell>;
     readonly playerSpeed: number;
     readonly playerRadius: number;
@@ -86,6 +87,7 @@ export const SCENARIO: Scenario = {
     gateEdge: { x: [0, 3], z: 6 },
     guardEdge: { x: [5, 8], z: 10 },
     arrivalCell: [18, 12],
+    bridgePreparationTicks: 60,
     playerSpeed: 2.5,
     playerRadius: 0.22,
     stepSeconds: 1 / 60,

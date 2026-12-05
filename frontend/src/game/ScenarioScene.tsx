@@ -398,6 +398,10 @@ export function ScenarioScene({ state, onGroundClick, onUse }: {
       castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-21} shadow-camera-right={21}
       shadow-camera-top={19} shadow-camera-bottom={-19} shadow-camera-far={44} shadow-normalBias={.035} />
     <Ruin />
+    <group name="arrival-marker" position={[rules.arrivalCell[0] + .5, 2.03, rules.arrivalCell[1] + .5]}>
+      <Part tint="goldShade" at={[0, 0, 0]} size={[.9, .025, .9]} shadow={false} />
+      <Part tint="gold" at={[0, .018, 0]} size={[.55, .015, .55]} turn={[0, Math.PI / 4, 0]} shadow={false} />
+    </group>
     {SCENARIO.regions.filter(region => !region.requiresBridge || state.bridge === 'active')
       .map(region => <Surface key={region.id} region={region} onClick={pickGround} />)}
     {SCENARIO.entities.map(({ id, position }) => {

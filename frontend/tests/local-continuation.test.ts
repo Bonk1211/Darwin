@@ -113,3 +113,27 @@ test('the objective completes once upon arrival in far-landing cell [18,12]', ()
   assert.equal(settled.objective, 'complete');
   assert.equal(settled.events.filter(event => event.type === 'objective.completed').length, 1);
 });
+
+
+test('recovery bounds preparation delay even when the request event has aged out', () => {
+  const runtime = earnedSeal();
+  runtime.send(rehearse);
+  for (let i = 0; i < 210; i++) runtime.send({ type: 'destination', point: [-1, 0, 0] });
+  const state = structuredClone(runtime.getState());
+  assert.ok(!state.events.some(event => event.type === 'bridge.requested'));
+  assert.ok(decodeLocalState(encodeLocalState(state)));
+  state.bridgeReadyTick = state.tick + 61;
+  assert.equal(decodeLocalState(encodeLocalState(state)), null);
+  state.bridgeReadyTick = state.tick + 1000000;
+  assert.equal(decodeLocalState(encodeLocalState(state)), null);
+});
+
+test('recovery requires preparation deadline to match a retained request', () => {
+  const runtime = earnedSeal();
+  runtime.send(rehearse);
+  runtime.elapse(100);
+  const state = structuredClone(runtime.getState());
+  assert.ok(decodeLocalState(encodeLocalState(state)));
+  state.bridgeReadyTick! -= 1;
+  assert.equal(decodeLocalState(encodeLocalState(state)), null);
+});

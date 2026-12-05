@@ -3,7 +3,7 @@ import fixtureData from '../../../contracts/fixtures/demo.json';
 import type { Command, CommandReceipt, EngineEvent, FixtureBundle, GenerationRecord, HealthResponse, WorldSnapshot } from '../../../contracts/types';
 import { decodeLocalState, encodeLocalState, LOCAL_STATE_KEY } from '../game/local/persistence';
 import { api, ApiError, connectEvents } from './api';
-import { createLocalRuntime, type LocalRuntime } from './localRuntime';
+import { createLocalRunId, createLocalRuntime, type LocalRuntime } from './localRuntime';
 import { acceptSnapshot, appendEvent, parseViewMode, VIEW_MODE_KEY, type ViewMode } from './state';
 
 // JSON tuples are checked by the backend contract tests.
@@ -80,8 +80,7 @@ function ConfiguredRuntimeProvider({ children, dataMode }: { children: ReactNode
       setError(storageWarning);
     }
 
-    const runId = restored?.runId ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), value =>
-      value.toString(16).padStart(8, '0')).join('');
+    const runId = restored?.runId ?? createLocalRunId();
     const runtime = createLocalRuntime(runId, restored ?? undefined);
     setLocal(runtime);
 

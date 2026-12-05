@@ -13,7 +13,7 @@ Compare the running scene with the [approved art concept](../concepts/game-front
 
 ## Rules of play
 
-Focus the ruins or click a floor surface to move. WASD and arrow keys steer relative to the fixed-angle camera. E uses the nearby object shown in the HUD. Escape cancels motion and pending use. The reset button starts a fresh run.
+Focus the ruins or click a floor surface to move. WASD and arrow keys steer relative to the fixed-angle camera. E uses the nearby object shown in the HUD. Escape cancels motion and pending use. The reset button starts a fresh run. Startup and reset share a `crypto.getRandomValues` run-ID generator, so local reset does not require the secure-context-only `randomUUID` API.
 
 The dragon guards the main stair landing. It notices nearby approaches without chasing. Ringing the bell distracts it for the rest of the run. The iron gate offers a second way up the side ramp. Traversal records that discovery when the player enters. Either route leads to the royal seal. Picking it up places it in the inventory once.
 
@@ -86,6 +86,14 @@ The three base recipes passed with both one-tick and six-tick advances, using fr
 - A run issues increasing sequences from 1 and browser-runtime IDs of the form `runId:sequence`. Exact retries in the receipt history return `duplicate`. An ID reused for a different sequence or intent returns `ID_REUSED`. Older unseen sequences return `STALE_INPUT`. A command for a prior run returns `WRONG_RUN`. Accepted receipts can represent a queued approach. Events and resulting facts establish completion.
 - The local event vocabulary is `gate.opened`, `gate.closed`, `dragon.alerted`, `dragon.distracted`, `route.side_entered`, `seal.collected`, `interaction.inspected`, `command.rejected`, `bridge.requested`, `bridge.activated` and `objective.completed`. Local events have integer `id` and `tick`, plus `type` and `text`. The tab retains up to 200 events and 256 receipts. Reload restores validated position and gameplay facts and clears held direction, paths and pending use. In-progress bridge preparation resumes.
 
+## Final-review regression checks
+
+The final fix wave passed all 81 frontend tests and the production build (with the existing large-bundle warning). Five added tests cover run IDs with `randomUUID` unavailable, rejection of an initial save teleported to `[9.5, 2, 12.5]`, recovery after closing a crossed gate, excessive bridge preparation delays with capped history, and a deadline inconsistent with a retained request event. The gate regression uses actual gameplay and checks saved positions throughout the subsequent seal approach, then recovers after the milestone leaves the 200-event history.
+
+Recovery checks reachability from spawn using historically available routes: durable side-entry permits a previously crossed gate, while persistent distraction and bridge activation retain their normal meaning. Current-position collision and queued-path checks still use current facts. A preparing bridge may have at most 60 ticks remaining and must match the request tick plus the authored duration when that event remains available. Capped history cannot prove every prior action; recovery validates consistency, and local saves remain untrusted for live play.
+
+The new marker's visual verification is pending; existing screenshots and performance measurements above predate this fix wave.
+
 ## Sample local states
 
 These excerpts come from the local runtime with run ID `example`, `version: 1`, and six-tick advances. The runtime sent gate toggle, pickup, suspend-input, then pickup again. Positions below are rounded for readability. The dragon stayed `idle` and the bridge stayed `absent` throughout.
@@ -102,7 +110,7 @@ The three resulting events carry IDs 0–2 and occur at ticks 120 (`gate.opened`
 
 ## Member 2 and Member 3 handoff
 
-The prepared bridge spans 3 m along X with entry anchor `[13, 2, 12.5]` and exit anchor `[16, 2, 12.5]`. Its deck sits at y=2 inside the reserved 3 m × 3 m footprint. Navigation tests confirm exactly nine one-metre cells become traversable after activation, that the 0.22 m-radius player can cross via the centerline, and that the far landing has no connected approach before activation. Browser traversal completed on far-landing cell `[18, 12]`. The prepared bridge uses timber tones, perimeter posts and rails. Preserve centerline clearance when replacing its visual geometry.
+The prepared bridge spans 3 m along X with entry anchor `[13, 2, 12.5]` and exit anchor `[16, 2, 12.5]`. Its deck sits at y=2 inside the reserved 3 m × 3 m footprint. Navigation tests confirm exactly nine one-metre cells become traversable after activation, that the 0.22 m-radius player can cross via the centerline, and that the far landing has no connected approach before activation. Browser traversal completed on far-landing cell `[18, 12]`. A gold floor marker now identifies that arrival cell, and the crossing objective names it. The prepared bridge uses timber tones, perimeter posts and rails. Preserve centerline clearance when replacing its visual geometry.
 
 Use the authored palette as the material reference. Weathered stone is `#9A9C83` and pale stone is `#BCAD8D`. Moss and foliage use `#526B48` and `#355B50`, water uses `#447774`, bronze and seal gold use `#A88043` and `#D9AF53`, and bridge timber uses `#805E44`. The terracotta dragon (`#B86549`), blue cloak (`#648EB5`) and warm light (`#FFE1AA`) establish the readable focal points. Meshes use lit rough surfaces with metallic accents. The authored cutaway substitutes an open ramp and visible gate for the concept's lower passage. Environment outskirts are sparse and the camera reveals more of the far landing as the player approaches.
 

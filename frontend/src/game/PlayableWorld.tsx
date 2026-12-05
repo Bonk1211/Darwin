@@ -1,6 +1,6 @@
 import { Canvas, useThree } from '@react-three/fiber';
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
-import type { LocalRuntime } from '../shared/localRuntime';
+import { createLocalRunId, type LocalRuntime } from '../shared/localRuntime';
 import { useRuntime } from '../shared/runtime';
 import { canHandleGameInput, keyDirection, nearestUse } from './input';
 import { GameHud } from './GameHud';
@@ -192,7 +192,7 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
       onRehearse={() => send({ type: 'rehearse-bridge' })} onReset={() => {
       stopHeartbeat();
       setPointerNotice(null);
-      runtime.reset(crypto.randomUUID());
+      runtime.reset(createLocalRunId());
     }} />
   </section>;
 }

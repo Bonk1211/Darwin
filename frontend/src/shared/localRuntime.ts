@@ -14,6 +14,11 @@ export interface LocalRuntime {
 const stepMs = SCENARIO.rules.stepSeconds * 1000;
 const { maxFrameTicks } = SCENARIO.rules;
 
+export function createLocalRunId(): string {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), value =>
+    value.toString(16).padStart(8, '0')).join('');
+}
+
 export function createLocalRuntime(runId: string, restored?: LocalState): LocalRuntime {
   let state = restored ?? initialState(runId);
   let elapsed = 0;

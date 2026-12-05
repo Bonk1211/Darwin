@@ -4,7 +4,7 @@ import type { Action, EntityId, LocalState } from './local/types';
 const objectives: Record<LocalState['objective'], string> = {
   retrieve: 'Retrieve the royal seal',
   explore: 'Seal recovered — explore the ruins',
-  cross: 'Reach the far landing',
+  cross: 'Reach the gold floor marker on the far landing',
   complete: 'Far landing reached',
 };
 

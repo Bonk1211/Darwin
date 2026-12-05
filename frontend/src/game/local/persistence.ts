@@ -1,4 +1,4 @@
-import { canTraverse } from './navigation.ts';
+import { canTraverse, findPath } from './navigation.ts';
 import { SCENARIO } from './scenario.ts';
 import type { Action, LocalState, Vec3 } from './types.ts';
 
@@ -105,7 +105,8 @@ function hasValidShape(value: unknown): value is LocalState {
       break;
     case 'preparing':
       if (!value.sealOwned || value.objective !== 'explore' || !counter(value.bridgeReadyTick)
-        || value.bridgeReadyTick <= value.tick) return false;
+        || value.bridgeReadyTick <= value.tick
+        || value.bridgeReadyTick - value.tick > SCENARIO.rules.bridgePreparationTicks) return false;
       break;
     case 'active':
       if (!value.sealOwned || value.bridgeReadyTick !== null || (value.objective !== 'cross' && value.objective !== 'complete')) return false;
@@ -142,7 +143,9 @@ export function decodeLocalState(raw: string): LocalState | null {
       ['objective.completed', saved.objective === 'complete'],
     ]);
     const seen = new Set<string>();
-    for (const { type } of saved.events) {
+    for (const { type, tick } of saved.events) {
+      if (type === 'bridge.requested' && saved.bridge === 'preparing'
+        && saved.bridgeReadyTick !== tick + SCENARIO.rules.bridgePreparationTicks) return null;
       if (type === 'gate.opened' || type === 'gate.closed') gateOpen = type === 'gate.opened';
       if (milestones.has(type) && (!milestones.get(type) || seen.has(type))) return null;
       seen.add(type);
@@ -152,6 +155,10 @@ export function decodeLocalState(raw: string): LocalState | null {
       for (const [type, achieved] of milestones) if (achieved && !seen.has(type)) return null;
       if (saved.dragon === 'alert' && !seen.has('dragon.alerted')) return null;
     }
+
+    // Side entry survives closing the gate and expiration of its event history.
+    const historicalRoutes = { ...saved, gateOpen: saved.gateOpen || saved.sideEntered };
+    if (!findPath([...SCENARIO.spawn], position, historicalRoutes)) return null;
 
     let previous = position;
     if (!canTraverse(position, position, saved)) return null;

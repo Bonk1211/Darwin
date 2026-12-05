@@ -4,7 +4,7 @@ import { decodeLocalState, encodeLocalState } from '../src/game/local/persistenc
 import { initialState } from '../src/game/local/scenario.ts';
 import { applyCommand } from '../src/game/local/simulation.ts';
 import type { LocalState } from '../src/game/local/types.ts';
-import { createLocalRuntime } from '../src/shared/localRuntime.ts';
+import { createLocalRunId, createLocalRuntime } from '../src/shared/localRuntime.ts';
 
 test('reset_rejects_prior_run', () => {
   const runtime = createLocalRuntime('first');
@@ -149,4 +149,45 @@ test('recovery retains facts whose milestone has aged out of the event history',
   const restored = decodeLocalState(encodeLocalState(runtime.getState()));
   assert.equal(restored?.events[0].id, 1);
   assert.equal(restored?.gateOpen, true);
+});
+
+test('local startup and reset IDs work without secure-context randomUUID', t => {
+  const descriptor = Object.getOwnPropertyDescriptor(crypto, 'randomUUID');
+  Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: undefined });
+  t.after(() => {
+    if (descriptor) Object.defineProperty(crypto, 'randomUUID', descriptor);
+    else Reflect.deleteProperty(crypto, 'randomUUID');
+  });
+  const first = createLocalRunId();
+  const runtime = createLocalRuntime(first);
+  runtime.reset(createLocalRunId());
+  assert.match(first, /^[0-9a-f]{32}$/);
+  assert.notEqual(runtime.getState().runId, first);
+  assert.deepEqual(runtime.getState().player.position, [4.5, 0, 2.5]);
+});
+
+test('recovery rejects an initial save teleported beyond both closed routes', () => {
+  const state = initialState('saved');
+  state.player.position = [9.5, 2, 12.5];
+  assert.equal(decodeLocalState(encodeLocalState(state)), null);
+});
+
+test('recovery permits a crossed gate closed from the upper side, even after history rolls over', () => {
+  const runtime = createLocalRuntime('saved');
+  runtime.send({ type: 'use', entityId: 'gate_1', action: 'toggle' });
+  for (let i = 0; i < 30; i++) runtime.elapse(100);
+  runtime.send({ type: 'destination', point: [1.5, .25, 6.5] });
+  for (let i = 0; i < 12; i++) runtime.elapse(100);
+  assert.equal(runtime.getState().sideEntered, true);
+  runtime.send({ type: 'use', entityId: 'gate_1', action: 'toggle' });
+  assert.equal(runtime.getState().gateOpen, false);
+  runtime.send({ type: 'use', entityId: 'seal_1', action: 'pickup' });
+  for (let i = 0; i < 100; i++) {
+    runtime.elapse(100);
+    assert.ok(decodeLocalState(encodeLocalState(runtime.getState())), `route frame ${i}`);
+  }
+  assert.equal(runtime.getState().sealOwned, true);
+  for (let i = 0; i < 210; i++) runtime.send({ type: 'destination', point: [-1, 0, 0] });
+  assert.ok(runtime.getState().events[0].id > 0);
+  assert.equal(decodeLocalState(encodeLocalState(runtime.getState()))?.sealOwned, true);
 });
