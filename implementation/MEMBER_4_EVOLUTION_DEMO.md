@@ -1,5 +1,7 @@
 # Member 4 — Evolution Monitor, audio and integration demo
 
+**Current ownership update:** main `797115b` adopts the [two-developer handoff](../docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md) and [Supabase / Three.js design](../docs/superpowers/specs/2026-12-05-supabase-backend-design.md). Dev B now owns the monitor/evidence responsibilities previously assigned to Member 4. Those documents supersede the Blender, GLB and four-member portions below. Contract v3 is planned; canonical code is still v2. Keep the existing monitor schema-compatible until Dev A lands the coordinated migration, then show actual scene preparation/readiness/activation. Do not implement a parallel wire schema or treat legacy export work as a current release gate. Historical implementation and test evidence below remains labelled as such.
+
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: the judge can inspect how their decision produced alternatives, a selection, a real build and inherited consequences, then challenge one assumption.
 
 ## Authored-scenario handoff
@@ -121,3 +123,5 @@ Limitations: the backend remains a read-only MOCK. Its mutation and asset routes
 No live rehearsal or recording is claimed by frontend fixtures. Audio provider integration is optional after the evidence trail passes; voice input remains out of scope.
 
 Contract update: main was pulled to f190f6b and Member 4 now consumes its v2 schema unchanged. Candidate navigation uses region activation/barrier updates; committed outcomes and triggers are displayed directly; replay requires a recorded pre-selection revision. The earlier v1 compatibility notes describe the pre-pull state, not the current implementation.
+
+Latest handoff check: Member 2's `76d58c0` supplies real deterministic commands, SQLite persistence and SSE on its branch. An isolated merge with Member 1's `e65c865` passed real side-route/distraction API-to-monitor checks, duplicate-command handling, refresh, and recovery of events committed during a disconnect. The shared runtime now marks browser-offline views stale immediately. See [the integration record](../tests/INTEGRATION.md#live-deterministic-handoff-check-2026-12-05) for timings and exact scope. Member 1 was subsequently merged into main; the SQLite backend remains unmerged and does not implement the new Supabase plan. Neither check counts as a full generated-story rehearsal.
