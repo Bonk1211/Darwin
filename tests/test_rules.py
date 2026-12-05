@@ -552,3 +552,23 @@ def test_results_project_to_valid_snapshots():
     snapshot = to_snapshot(g.state, last_event_id=7, jobs=[], generation_summaries=[])
     WorldSnapshot.model_validate_json(snapshot.model_dump_json())
     assert snapshot.player.inventory == [SEAL_ID] and snapshot.facts['player.region'] == 'seal_terrace'
+
+
+def test_finished_route_with_pending_use_resolves_like_an_arrival():
+    """Defensive branch: a stored route already past its arrival time (e.g. reloaded) still resolves
+    its pending interaction exactly once instead of silently dropping it."""
+    g = Game()
+    g.interact(BELL_ID, RING_BELL)
+    m = g.state.movement
+    assert m.mode == 'route' and m.pending_interaction.interaction_id == RING_BELL
+    end = m.path[-1]
+    data = g.state.model_dump()
+    data['simulated_at'] = m.arrives_at + timedelta(seconds=1)  # integrated past the end, movement still stored
+    data['player_position'] = end
+    stale = WorldState.model_validate(data)
+    result = call(advance, stale, m.arrives_at + timedelta(seconds=2))
+    assert result.state.movement is None
+    assert result.state.facts['dragon.distracted'] is True and RING_BELL in result.state.activated_interaction_ids
+    assert [o.kind for o in result.outcomes].count('dragon_distracted') == 1
+    again = call(advance, result.state, m.arrives_at + timedelta(seconds=3))
+    assert again.outcomes == [] and not again.world_changed

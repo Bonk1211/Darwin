@@ -12,7 +12,10 @@ Architecture (single worker, one process):
   would have. Tests use `FakeClock` (timers never fire) and call `await runtime.tick()`.
 * SSE: subscribe to the broker first, then replay persisted events after the cursor, then stream
   live events, dropping any event ID already sent (no gap, no duplicate).
-* Phase 4 hook: `app.state.commit_listeners` (see `CommitInfo`).
+* Phase 4: `app.engine.Engine` is registered as a commit listener (`CommitInfo`) and owns
+  orchestration (Director, Darwin selection, the single build queue, activation, judge tools).
+  `create_app(director=..., builder=..., autorun=...)` injects the Director provider and the build
+  adapter; `autorun=False` (tests) defers background work until `await app.state.engine.drain()`.
 """
 from __future__ import annotations
 
@@ -54,10 +57,13 @@ from app.contracts import (
     SetGoalCommand,
     WorldSnapshot,
 )
-from app.director import OpenAIDirector
+from app.director import DirectorProvider, OpenAIDirector
+from app.engine import Engine, EngineError
 from app.scenario import initial_state
 from app.state import WorldState, to_snapshot
-from app.store import CommandIdReused, EventDraft, RevisionConflict, SessionNotFound, Store, body_sha256
+from app.store import (
+    CommandIdReused, EventDraft, RevisionConflict, SessionNotFound, Store, body_sha256, committed, rejected, rule_event_drafts,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +93,7 @@ def api_error(status: int, code: str, message: str, retryable: bool = False, cur
 class CommitInfo:
     """Passed to every commit listener after a successful commit (already persisted and broadcast).
 
-    reason: 'session_created' | 'command' | 'settle' | 'recovery'.
+    reason: 'session_created' | 'command' | 'settle' | 'recovery' | 'engine' | 'intervention' | 'replay'.
     events: the persisted EngineEvents of this commit, in event_id order (empty for movement-only
             commits). milestone_ids: milestones newly recorded by this commit.
     state: the committed WorldState. command/receipt: set for reason == 'command'.
@@ -108,37 +114,7 @@ work. Exceptions are logged and swallowed; they never undo a commit."""
 
 
 # ---------------------------------------------------------------------- event building
-
-def committed(command_id: str) -> EventDraft:
-    return EventDraft('command.committed', {'command_id': command_id}, command_id=command_id)
-
-
-def rejected(command_id: str, rejection: CommandRejection) -> EventDraft:
-    return EventDraft('command.rejected', {'command_id': command_id, 'code': rejection.code, 'message': rejection.message},
-                      command_id=command_id)
-
-
-def rule_event_drafts(result: rules.RuleResult, command_id: str | None, lead: list[EventDraft]) -> list[EventDraft]:
-    """Ordered events for one RuleResult commit: `lead` (command.committed/rejected), one
-    outcome.committed per outcome, objective.completed per completed objective, milestone.recorded
-    per milestone (source = its outcome event), command.rejected per arrival rejection (original
-    interact command ID), then world.changed when the revision advanced. Motion alone: no events."""
-    drafts = list(lead)
-    base = len(drafts)
-    for outcome in result.outcomes:
-        drafts.append(EventDraft('outcome.committed', outcome.model_dump(mode='json'), command_id=command_id))
-    for objective_id in result.completed_objective_ids:
-        drafts.append(EventDraft('objective.completed', {'objective_id': objective_id}, command_id=command_id))
-    for milestone in result.milestones:
-        drafts.append(EventDraft('milestone.recorded', {'milestone_id': milestone.dedupe_key, 'kind': milestone.kind},
-                                 command_id=command_id, source_refs=(base + milestone.outcome_index,),
-                                 milestone_id=milestone.dedupe_key, milestone_kind=milestone.kind))
-    for arrival in result.arrival_rejections:
-        drafts.append(rejected(arrival.command_id, arrival.rejection))
-    if result.world_changed:
-        drafts.append(EventDraft('world.changed', {'revision': result.state.revision}, command_id=command_id))
-    return drafts
-
+# committed / rejected / rule_event_drafts live in app.store (shared with app.engine).
 
 def settle_event_drafts(before: WorldState, result: rules.RuleResult) -> list[EventDraft]:
     """Events for a scheduler commit. Outcomes carry the active movement's command ID. When the
@@ -298,15 +274,35 @@ class EngineRuntime:
 
     def commit(self, session_id: str, before: WorldState, new_state: WorldState | Callable[[int], WorldState] | None,
                drafts: list[EventDraft], *, reason: str, now: datetime, command=None, body_hash: str | None = None,
-               receipt: CommandReceipt | None = None, jobs=(), generations=()) -> CommitInfo:
+               receipt: CommandReceipt | None = None, jobs=(), generations=(), kv=()) -> CommitInfo:
         """The single world commit path. The caller must hold `self.lock(session_id)`.
-        Persists (state, events, milestones, receipt, jobs, generations) atomically, then broadcasts."""
+        Persists (state, events, milestones, receipt, jobs, generations, engine kv) atomically, then broadcasts."""
         record = (command.command_id, body_hash, receipt) if command is not None and receipt is not None else None
         result = self.store.commit(session_id, before.revision, new_state, drafts, timestamp=now, command=record,
-                                   jobs=list(jobs), generations=list(generations))
+                                   jobs=list(jobs), generations=list(generations), kv=list(kv))
         self.broker.publish(session_id, result.events)  # persisted first, then broadcast
         state = new_state if isinstance(new_state, WorldState) else self.store.load_state(session_id)
         return CommitInfo(session_id, reason, result.events, result.milestone_ids, state, command, receipt)
+
+    async def run_locked(self, session_id: str, fn: Callable[[WorldState, datetime], tuple[Any, list[CommitInfo]]], *,
+                         catch_up: bool = True) -> Any:
+        """Run `fn(state, now)` under the session lock, after committing everything due (unless
+        `catch_up=False`, used by startup recovery). `fn` returns (result, commit_infos); every commit is
+        notified to listeners after the lock is released. Exceptions from `fn` propagate (commits
+        already made are still notified)."""
+        self.require_session(session_id)
+        infos: list[CommitInfo] = []
+        try:
+            async with self.lock(session_id):
+                now = self.clock.now()
+                if catch_up:
+                    infos += self._catch_up(session_id, now)
+                result, made = fn(self.store.load_state(session_id), now)
+                infos += made
+                self._reschedule(session_id)
+                return result
+        finally:
+            await self._notify(infos)
 
     async def _notify(self, infos: list[CommitInfo]) -> None:
         for info in infos:
@@ -532,12 +528,22 @@ class EngineRuntime:
 
 # ---------------------------------------------------------------------- app
 
-def create_app(*, clock: Clock | None = None, settings: Settings | None = None, director: OpenAIDirector | None = None,
+def create_app(*, clock: Clock | None = None, settings: Settings | None = None, director: DirectorProvider | None = None,
+               builder: Callable | None = None, autorun: bool = True,
                id_factory: Callable[[str], str] = default_ids) -> FastAPI:
+    """`director`: defaults to OpenAIDirector.from_env(). `builder`: an async
+    `build_asset(request, emit_progress) -> BuildResult`; defaults to Member 3's adapter, reported
+    as `not_configured` in health while that default is used. `autorun=False` defers engine/build work
+    until `await app.state.engine.drain()` (deterministic tests)."""
+    from builder import build_asset as default_builder
+
     settings = settings or Settings.from_env()
     clock = clock or SystemClock()
     director = director or OpenAIDirector.from_env()
     runtime = EngineRuntime(settings=settings, clock=clock, id_factory=id_factory)
+    engine = Engine(runtime, director=director, builder=builder or default_builder, settings=settings, autorun=autorun,
+                    builder_configured=builder is not None and builder is not default_builder)
+    runtime.commit_listeners.append(engine.on_commit)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -545,8 +551,10 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
         store = Store(settings.db_path)
         try:
             await runtime.start(store)
+            await engine.start()
             yield
         finally:
+            await engine.stop()
             await runtime.stop()
             store.close()
 
@@ -561,9 +569,10 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     app.state.clock = clock
     app.state.director = director
     app.state.demo_tools_enabled = settings.demo_tools_enabled
-    app.state.builder_status = 'not_configured'  # honest until Phase 4 wires a builder
     app.state.engine_runtime = runtime
-    app.state.commit_listeners = runtime.commit_listeners  # Phase 4: append async CommitListener callables
+    app.state.engine = engine
+    app.state.builder_queue = engine.queue
+    app.state.commit_listeners = runtime.commit_listeners  # the engine is registered first
 
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException):
@@ -581,6 +590,13 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     async def missing_session(_request: Request, _exc: SessionNotFound):
         return JSONResponse({'error': {'code': 'SESSION_NOT_FOUND', 'message': 'Unknown session ID.', 'retryable': False}}, status_code=404)
 
+    @app.exception_handler(EngineError)
+    async def engine_error(_request: Request, exc: EngineError):
+        detail: dict[str, Any] = {'code': exc.code, 'message': exc.message, 'retryable': exc.retryable}
+        if exc.current_revision is not None:
+            detail['current_revision'] = exc.current_revision
+        return JSONResponse({'error': detail}, status_code=exc.status)
+
     @app.exception_handler(RevisionConflict)
     async def revision_conflict(_request: Request, exc: RevisionConflict):
         return JSONResponse({'error': {'code': 'STALE_REVISION', 'message': 'Refresh the world snapshot.', 'retryable': True,
@@ -591,13 +607,15 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
         if not app.state.demo_tools_enabled:
             api_error(403, 'DEMO_TOOLS_DISABLED', 'Judge tools are disabled by backend configuration.')
 
-    def not_implemented():
-        api_error(503, 'NOT_IMPLEMENTED', 'This operation is not implemented yet.')
-
     @app.get('/api/v1/health', response_model=HealthResponse)
     async def health():
-        return {'status': 'ok', 'contract_version': 2, 'builder_status': app.state.builder_status,
-                'demo_tools_enabled': app.state.demo_tools_enabled, 'director_status': director.status()}
+        # A scripted/fake Director is labelled `mock`; status never claims a provider is reachable.
+        raw = director.status() if hasattr(director, 'status') else 'not_configured'
+        fake = raw not in ('configured', 'not_configured')
+        builder_status = engine.builder_status
+        status = 'degraded' if builder_status == 'unknown' else ('mock' if fake else 'ok')
+        return {'status': status, 'contract_version': 2, 'builder_status': builder_status,
+                'demo_tools_enabled': app.state.demo_tools_enabled, 'director_status': 'configured' if fake else raw}
 
     @app.post('/api/v1/sessions', response_model=WorldSnapshot, status_code=201)
     async def create_session(body: CreateSessionRequest):
@@ -629,22 +647,26 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
 
     @app.post('/api/v1/sessions/{session_id}/jobs/{job_id}/client-result', response_model=CommandReceipt, status_code=202)
     async def client_result(session_id: str, job_id: str, body: ClientAssetResult):
+        """Browser load acknowledgement. Necessary but not sufficient: `loaded` activates only after the
+        backend revalidates the plan against the latest state. Idempotent by command_id."""
         runtime.require_session(session_id)
         if runtime.store.get_job(session_id, job_id) is None:
             api_error(404, 'JOB_NOT_FOUND', 'Unknown job ID.')
-        not_implemented()
+        return await engine.client_result(session_id, job_id, body)
 
     @app.post('/api/v1/sessions/{session_id}/interventions', response_model=CommandReceipt, status_code=202,
               dependencies=[Depends(require_demo_tools)])
     async def intervention(session_id: str, body: InterventionRequest):
+        """Judge/debug fact change (allowlist: dragon.can_hear). Revalidates the pending generation."""
         runtime.require_session(session_id)
-        not_implemented()
+        return await engine.intervene(session_id, body)
 
     @app.post('/api/v1/sessions/{session_id}/replays', response_model=ReplayResponse, status_code=201,
               dependencies=[Depends(require_demo_tools)])
     async def replay(session_id: str, body: ReplayRequest):
+        """Labelled replay in a NEW session from the generation's pre-selection snapshot."""
         runtime.require_session(session_id)
-        not_implemented()
+        return ReplayResponse(session_id=await engine.replay(session_id, body))
 
     @app.get('/api/v1/sessions/{session_id}/events', response_class=StreamingResponse, responses={200: {
         'content': {'text/event-stream': {}},

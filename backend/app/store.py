@@ -16,6 +16,11 @@ Schema (version 1, created idempotently):
   generations(session_id, generation_id, seq, status, record_json)        PK(session_id, generation_id)
   jobs(session_id, job_id, seq, status, job_json)                         PK(session_id, job_id)
   assets(asset_id, ext, session_id, sha256, byte_size, created_at)        PK(asset_id, ext)
+  engine_kv(session_id, key, value_json)                                  PK(session_id, key)
+
+`engine_kv` (added in Phase 4, created idempotently, so schema_version stays 1) holds engine
+bookkeeping that has no contract shape: pre-selection WorldState snapshots for replays
+(`presel:<generation_id>`) and per-line dialogue delivery status (`dialogue:<generation_id>`).
 """
 from __future__ import annotations
 
@@ -103,6 +108,12 @@ CREATE TABLE IF NOT EXISTS assets (
     created_at TEXT NOT NULL,
     PRIMARY KEY (asset_id, ext)
 );
+CREATE TABLE IF NOT EXISTS engine_kv (
+    session_id TEXT NOT NULL REFERENCES sessions(session_id),
+    key TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    PRIMARY KEY (session_id, key)
+);
 """
 
 
@@ -153,6 +164,54 @@ class EventDraft:
 class CommitResult:
     events: list  # list[EngineEvent], in event_id order
     milestone_ids: list[str] = field(default_factory=list)  # newly recorded milestones
+    assigned: list[int | None] = field(default_factory=list)  # event ID per draft (None = skipped milestone)
+
+
+@dataclass(frozen=True)
+class MilestoneRow:
+    milestone_id: str
+    kind: str
+    event_id: int  # the milestone.recorded event that carried it
+
+
+GenerationWrite = GenerationRecord | Callable[[list[int | None]], GenerationRecord]
+"""A generation to upsert in a commit, or a callable receiving the event ID assigned to each draft
+of the same commit (None for a skipped duplicate milestone), so a record can reference its own events."""
+
+
+# ---------------------------------------------------------------------------- shared event drafts
+
+def committed(command_id: str) -> EventDraft:
+    return EventDraft('command.committed', {'command_id': command_id}, command_id=command_id)
+
+
+def rejected(command_id: str, rejection) -> EventDraft:
+    return EventDraft('command.rejected', {'command_id': command_id, 'code': rejection.code, 'message': rejection.message},
+                      command_id=command_id)
+
+
+def rule_event_drafts(result, command_id: str | None, lead: list[EventDraft], *, generation_id: str | None = None,
+                      job_id: str | None = None) -> list[EventDraft]:
+    """Ordered events for one rules.RuleResult commit: `lead` (command.committed/rejected), one
+    outcome.committed per outcome, objective.completed per completed objective, milestone.recorded
+    per milestone (source = its outcome event), command.rejected per arrival rejection (original
+    interact command ID), then world.changed when the revision advanced. Motion alone: no events."""
+    drafts = list(lead)
+    base = len(drafts)
+    env = {'generation_id': generation_id, 'job_id': job_id}
+    for outcome in result.outcomes:
+        drafts.append(EventDraft('outcome.committed', outcome.model_dump(mode='json'), command_id=command_id, **env))
+    for objective_id in result.completed_objective_ids:
+        drafts.append(EventDraft('objective.completed', {'objective_id': objective_id}, command_id=command_id, **env))
+    for milestone in result.milestones:
+        drafts.append(EventDraft('milestone.recorded', {'milestone_id': milestone.dedupe_key, 'kind': milestone.kind},
+                                 command_id=command_id, source_refs=(base + milestone.outcome_index,),
+                                 milestone_id=milestone.dedupe_key, milestone_kind=milestone.kind, **env))
+    for arrival in result.arrival_rejections:
+        drafts.append(rejected(arrival.command_id, arrival.rejection))
+    if result.world_changed:
+        drafts.append(EventDraft('world.changed', {'revision': result.state.revision}, command_id=command_id, **env))
+    return drafts
 
 
 @dataclass
@@ -282,13 +341,15 @@ class Store:
     def commit(self, session_id: str, expected_prev_revision: int,
                new_state: WorldState | Callable[[int], WorldState] | None, event_drafts: list[EventDraft], *,
                timestamp: datetime, command: tuple[str, str, CommandReceipt] | None = None,
-               jobs: list[JobRecord] = (), generations: list[GenerationRecord] = ()) -> CommitResult:
+               jobs: list[JobRecord] = (), generations: list[GenerationWrite] = (),
+               kv: list[tuple[str, Any]] = ()) -> CommitResult:
         """Atomically write the new state, numbered events, milestones and the command receipt.
 
         `new_state` may be a callable receiving the first event ID this commit will assign (so a
         state can reference its own command event, e.g. stated Evidence). `None` keeps the stored
         state (event-only commit, e.g. job progress). `command` is (command_id, body_sha256, receipt).
-        `jobs`/`generations` are upserted in the same transaction as their events.
+        `jobs`/`generations`/`kv` are upserted in the same transaction as their events (a generation
+        may be a callable receiving the assigned event IDs, see GenerationWrite).
         Raises RevisionConflict if the stored revision differs from `expected_prev_revision`.
         """
         with self._tx() as db:
@@ -311,9 +372,11 @@ class Store:
                 revision = expected_prev_revision
             for job in jobs:
                 self._upsert_job(db, session_id, job)
-            for record in generations:
-                self._upsert_generation(db, session_id, record)
             result = self._write_events(db, session_id, session['branch_id'], revision, event_drafts, timestamp)
+            for record in generations:
+                self._upsert_generation(db, session_id, record(list(result.assigned)) if callable(record) else record)
+            for key, value in kv:
+                self._put_kv(db, session_id, key, value)
             if command is not None:
                 command_id, body_hash, receipt = command
                 db.execute('INSERT INTO commands (session_id, command_id, body_sha256, receipt_json, created_at) VALUES (?, ?, ?, ?, ?)',
@@ -337,6 +400,7 @@ class Store:
                                     (session_id, draft.milestone_id, draft.milestone_kind or draft.type, next_id))
                 if cursor.rowcount == 0:
                     assigned.append(None)  # already recorded: one-shot, no new event
+                    out.assigned.append(None)
                     continue
                 out.milestone_ids.append(draft.milestone_id)
             event = EVENT_ADAPTER.validate_python({
@@ -348,6 +412,7 @@ class Store:
             db.execute('INSERT INTO events (session_id, event_id, type, revision, event_json) VALUES (?, ?, ?, ?, ?)',
                        (session_id, next_id, draft.type, revision, event.model_dump_json()))
             assigned.append(next_id)
+            out.assigned.append(next_id)
             out.events.append(event)
             next_id += 1
         return out
@@ -369,6 +434,31 @@ class Store:
             row = self._conn.execute('SELECT body_sha256, receipt_json FROM commands WHERE session_id = ? AND command_id = ?',
                                      (session_id, command_id)).fetchone()
         return None if row is None else (row['body_sha256'], CommandReceipt.model_validate_json(row['receipt_json']))
+
+    def recent_events(self, session_id: str, types: tuple[str, ...], limit: int = 20) -> list:
+        """The latest `limit` persisted events of the given types, in event_id order."""
+        marks = ','.join('?' for _ in types)
+        with self._lock:
+            rows = self._conn.execute(f'SELECT event_json FROM events WHERE session_id = ? AND type IN ({marks}) '
+                                      'ORDER BY event_id DESC LIMIT ?', (session_id, *types, limit)).fetchall()
+        return [EVENT_ADAPTER.validate_json(row['event_json']) for row in reversed(rows)]
+
+    def get_event(self, session_id: str, event_id: int):
+        with self._lock:
+            row = self._conn.execute('SELECT event_json FROM events WHERE session_id = ? AND event_id = ?',
+                                     (session_id, event_id)).fetchone()
+        return None if row is None else EVENT_ADAPTER.validate_json(row['event_json'])
+
+    def list_milestones(self, session_id: str) -> list[MilestoneRow]:
+        """Recorded milestones in the order they were committed."""
+        with self._lock:
+            rows = self._conn.execute('SELECT milestone_id, kind, event_id FROM milestones WHERE session_id = ? ORDER BY event_id',
+                                      (session_id,)).fetchall()
+        return [MilestoneRow(row['milestone_id'], row['kind'], row['event_id']) for row in rows]
+
+    def session_label(self, session_id: str) -> str | None:
+        with self._lock:
+            return self._session_row(self._conn, session_id)['label']
 
     def milestone_recorded(self, session_id: str, milestone_id: str) -> bool:
         with self._lock:
@@ -396,6 +486,12 @@ class Store:
         with self._tx() as db:
             self._session_row(db, session_id)
             self._upsert_generation(db, session_id, record)
+
+    def list_generations(self, session_id: str) -> list[GenerationRecord]:
+        """Every generation record of a session, oldest first."""
+        with self._lock:
+            rows = self._conn.execute('SELECT record_json FROM generations WHERE session_id = ? ORDER BY seq', (session_id,)).fetchall()
+        return [GenerationRecord.model_validate_json(row['record_json']) for row in rows]
 
     def get_generation(self, session_id: str, generation_id: str) -> GenerationRecord | None:
         with self._lock:
@@ -438,6 +534,25 @@ class Store:
         with self._lock:
             rows = self._conn.execute('SELECT status, job_json FROM jobs WHERE session_id = ? ORDER BY seq', (session_id,)).fetchall()
         return [JobRecord.model_validate_json(r['job_json']) for r in rows if statuses is None or r['status'] in statuses]
+
+    # ------------------------------------------------------------------ engine bookkeeping
+
+    @staticmethod
+    def _put_kv(db: sqlite3.Connection, session_id: str, key: str, value: Any) -> None:
+        raw = value.model_dump_json() if isinstance(value, BaseModel) else json.dumps(value, sort_keys=True)
+        db.execute('INSERT INTO engine_kv (session_id, key, value_json) VALUES (?, ?, ?) '
+                   'ON CONFLICT (session_id, key) DO UPDATE SET value_json = excluded.value_json', (session_id, key, raw))
+
+    def put_kv(self, session_id: str, key: str, value: Any) -> None:
+        with self._tx() as db:
+            self._session_row(db, session_id)
+            self._put_kv(db, session_id, key, value)
+
+    def get_kv(self, session_id: str, key: str) -> Any | None:
+        """The stored JSON value (parsed), or None."""
+        with self._lock:
+            row = self._conn.execute('SELECT value_json FROM engine_kv WHERE session_id = ? AND key = ?', (session_id, key)).fetchone()
+        return None if row is None else json.loads(row['value_json'])
 
     # ------------------------------------------------------------------ asset registry
 

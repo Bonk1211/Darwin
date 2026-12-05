@@ -3950,6 +3950,7 @@
     },
     "/api/v1/sessions/{session_id}/interventions": {
       "post": {
+        "description": "Judge/debug fact change (allowlist: dragon.can_hear). Revalidates the pending generation.",
         "operationId": "intervention_api_v1_sessions__session_id__interventions_post",
         "parameters": [
           {
@@ -4147,6 +4148,7 @@
     },
     "/api/v1/sessions/{session_id}/jobs/{job_id}/client-result": {
       "post": {
+        "description": "Browser load acknowledgement. Necessary but not sufficient: `loaded` activates only after the\nbackend revalidates the plan against the latest state. Idempotent by command_id.",
         "operationId": "client_result_api_v1_sessions__session_id__jobs__job_id__client_result_post",
         "parameters": [
           {
@@ -4255,6 +4257,7 @@
     },
     "/api/v1/sessions/{session_id}/replays": {
       "post": {
+        "description": "Labelled replay in a NEW session from the generation's pre-selection snapshot.",
         "operationId": "replay_api_v1_sessions__session_id__replays_post",
         "parameters": [
           {

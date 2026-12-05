@@ -246,7 +246,11 @@ def _run(w: _Work, until: datetime, *, stop_on_change: bool = False) -> datetime
         last_k = _ticks(m.started_at, _movement_end(m))
         k0 = _ticks(m.started_at, s.simulated_at)
         if k0 >= last_k:  # defensive: an already-finished plan settles where it stands
+            pending = m.pending_interaction if m.mode == 'route' else None
             w.settle()
+            if pending is not None:  # resolve it like a normal arrival instead of silently dropping it
+                _resolve_arrival(w, m.command_id, pending)
+            _check_objective(w)
             continue
         k1 = min(_ticks(m.started_at, until), last_k)
         if k1 <= k0:

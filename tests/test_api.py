@@ -549,7 +549,7 @@ def test_store_rejects_stale_commit_and_rolls_back(settings, clock):
     reopened.close()
 
 
-# ------------------------------------------------------------------ demo tools, Phase 4 stubs and assets
+# ------------------------------------------------------------------ demo tools gate, client results and assets
 
 @pytest.mark.parametrize('enabled', [False, True])
 def test_judge_gate_is_backend_controlled(settings, clock, enabled):
@@ -566,9 +566,9 @@ def test_judge_gate_is_backend_controlled(settings, clock, enabled):
             # Forbidden regardless of anything else: bad body, unknown session.
             assert client.post(f'{api.base}/interventions', json={'nonsense': True}).status_code == 403
             assert client.post('/api/v1/sessions/missing/replays', json={}).status_code == 403
-        else:
-            assert intervention.status_code == replay.status_code == 503
-            assert intervention.json()['error']['code'] == 'NOT_IMPLEMENTED'
+        else:  # enabled: real handlers (nothing pending to revalidate, no such generation to replay)
+            assert intervention.status_code == 409 and intervention.json()['error']['code'] == 'NO_PENDING_GENERATION'
+            assert replay.status_code == 404 and replay.json()['error']['code'] == 'GENERATION_NOT_FOUND'
             assert client.post('/api/v1/sessions/missing/interventions', json={**body, 'expected_revision': 0}).status_code == 404
 
 
@@ -584,7 +584,8 @@ def test_client_result_is_not_faked(api, clock):
     assert api.client.post(f'{api.base}/jobs/job_x/client-result', json=callback).status_code == 404
     api.store.save_job(api.sid, make_job('job_x', 'running', clock))
     response = api.client.post(f'{api.base}/jobs/job_x/client-result', json=callback)
-    assert response.status_code == 503 and response.json()['error']['code'] == 'NOT_IMPLEMENTED'
+    assert response.status_code == 409 and response.json()['error']['code'] == 'JOB_NOT_READY'  # no asset yet: never faked
+    assert api.store.get_job(api.sid, 'job_x').status == 'running'
 
 
 def test_generation_and_job_reads_come_from_the_store(api):
