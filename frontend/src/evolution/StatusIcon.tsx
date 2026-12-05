@@ -7,6 +7,8 @@ const paths: Record<IslandStatus, string> = {
   failed: 'M12 7v6m0 3v1',
   superseded: 'M7 9a6 6 0 1 1-1 6M7 5v4h4',
   unavailable: 'M7 12h10',
+  skipped: 'm8 8 6 4-6 4V8m8 0v8',
+  cancelled: 'm8 8 8 8m0-8-8 8',
 };
 
 export function StatusIcon({ status }: { status: IslandStatus }) {

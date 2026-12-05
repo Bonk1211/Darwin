@@ -25,7 +25,7 @@ function SessionMonitor({ sessionId }: { sessionId: string }) {
     <DashboardHeader connection={connection} />
     {error && <p role="alert" className="error">{error}</p>}
     {error && !snapshot && <section className="session-body"><SessionForm sessionId={sessionId} /></section>}
-    {snapshot && <EvolutionMonitor standalone />}
+    <EvolutionMonitor standalone />
   </>;
 }
 
