@@ -1,5 +1,5 @@
 async (page) => {
-  // Controlled UI regression, NOT a live judge/model rehearsal.
+  // Controlled contract-v3 UI regression, NOT a live judge/model rehearsal.
   // Requires the monitor dev server on 5174; all test-session API/SSE traffic is stubbed.
   const context = await page.context().browser().newContext();
   const p = await context.newPage();
@@ -47,13 +47,14 @@ async (page) => {
         }
         if (path.endsWith('/replays')) {
           if (loseReplayResponse) { loseReplayResponse = false; return route.abort('connectionreset'); }
-          return route.fulfill({ status: 201, json: { contract_version: 2, session_id: 'session_replay_test', branch_id: 'branch_replay_test' } });
+          return route.fulfill({ status: 201, json: { session_id: 'session_replay_test' } });
         }
         throw new Error(`Unexpected mutation: ${path}`);
       }
       if (path.endsWith('/health')) return route.fulfill({ json: {
-        contract_version: 2, status: 'ok', builder_status: 'idle', demo_tools_enabled: demoEnabled,
+        contract_version: seed.contract_version, status: 'ok', renderer: 'threejs', demo_tools_enabled: demoEnabled, director_status: 'not_configured',
       } });
+      if (path.includes('/scenes/')) return route.fulfill({ json: fixture.scenes.find(scene => path.endsWith('/' + scene.recipe.scene_id)) });
       if (path.includes('/generations/')) return route.fulfill({ json: generation });
       return route.fulfill({ json: snapshot });
     });
@@ -98,7 +99,7 @@ async (page) => {
     check(await controls.getByRole('button').isDisabled() && await controls.getByLabel('Dragon can hear').isDisabled(), 'Backend gate must disable judge inputs');
     check(mutations.length === 3, 'Reloads or disabled controls issued extra mutations');
     check(errors.length === 0, errors.join('; '));
-    return { scope: 'Controlled contract-v2 UI regression', active_replay: true, retry_idempotency: true,
+    return { scope: 'Controlled contract-v3 UI regression', active_replay: true, retry_idempotency: true,
       planning_disabled: true, activation_race: true, backend_gate: true, page_errors: errors };
   } catch (error) {
     throw new Error(`${stage}: ${error.message}`);

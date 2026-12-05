@@ -46,7 +46,7 @@
     const base = {
       contract_version: initial.contract_version, event_id: initial.last_event_id,
       session_id: initial.session_id, branch_id: initial.branch_id, revision: initial.revision,
-      timestamp: '2026-12-05T12:00:00Z', command_id: null, generation_id: null, job_id: null,
+      timestamp: '2026-12-05T12:00:00Z', command_id: null, generation_id: null, scene_id: null,
     };
     const line = (offset, text, branch = initial.branch_id, revision = initial.revision) => ({
       ...base, event_id: base.event_id + offset, branch_id: branch, revision, type: 'dialogue.ready',
