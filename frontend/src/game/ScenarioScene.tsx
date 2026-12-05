@@ -6,7 +6,7 @@ import {
   type InstancedMesh,
   type Group, type OrthographicCamera,
 } from 'three';
-import { cameraOffset, cameraZoom, followTarget } from './camera';
+import { cameraLookAt, cameraOffset, cameraZoom, followTarget } from './camera';
 import { primaryAction } from './input';
 import { SCENARIO, type Region } from './local/scenario';
 import type { Action, EntityId, LocalState, Vec3 } from './local/types';
@@ -29,9 +29,7 @@ function FollowCamera({ position, reducedMotion }: { position: Vec3; reducedMoti
       view.updateProjectionMatrix();
     }
     target.current = followTarget(target.current, position, delta, reducedMotion.current);
-    const [px, y, pz] = target.current;
-    const x = px + 0.55;
-    const z = pz + 1.75;
+    const [x, y, z] = cameraLookAt(target.current);
     view.position.set(x + cameraOffset[0], y + cameraOffset[1], z + cameraOffset[2]);
     view.lookAt(x, y, z);
   });
