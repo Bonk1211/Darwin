@@ -20,16 +20,22 @@ From the game, select **Open Evolution Monitor** to pass the game session to the
 
 “Live” selects HTTP transport. FastAPI still reports **MOCK** and serves the immutable fixture session and numbered event replay. Mutation stubs return `503 NOT_IMPLEMENTED`; judge controls return `403 DEMO_TOOLS_DISABLED` by default.
 
-## Four parallel work areas
+## Two-developer backend plan
+
+**Current direction: fully Three.js geometry.** The reviewed plans retire external geometry builds and required asset Storage. Dev A owns persistent gameplay/live input; Dev B owns adaptation and trusted procedural scene rendering. Contract v3 is planned; the code below still runs the existing v2 scaffold until implementation.
+
+The backend domain now has two feature owners: [Dev A — persistent gameplay](docs/superpowers/plans/2026-12-05-dev-a-playable-world.md) and [Dev B — adaptive encounters](docs/superpowers/plans/2026-12-05-dev-b-adaptive-encounters.md). Start with the [shared handoff](docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md) and [Supabase design](docs/superpowers/specs/2026-12-05-supabase-backend-design.md). The selected target is Supabase Postgres with procedural Three.js scene recipes, with FastAPI retaining authoritative rules, HTTP and SSE. MCP configuration/authentication is complete; database migrations and runtime integration are still planned. Existing MOCK startup commands below/above do not prove Supabase integration.
+
+## Work areas (covered by the two-dev plan)
 
 | Member | Own these files | First working slice | Agreed handoff |
 |---|---|---|---|
 | **1 — Playable world** | `frontend/src/game/`, `frontend/src/shared/`, app shell and frontend dependencies | Replace the preview with prepared-world movement and interactions | `useRuntime()` / shared API client; use contract entity IDs and snapshots |
-| **2 — Darwin backend** | `backend/app/`, `contracts/`, backend dependencies and API/rule tests | Replace MOCK reads with SQLite session/command/event transactions | Versioned schemas, snapshots, events and single builder queue |
-| **3 — Blender builder** | `backend/builder/`, `tests/test_builder.py` | Real asymmetric-marker GLB export, then one bridge/bell | `async build_asset(request, emit_progress) -> BuildResult`; stable failure codes |
+| **2 — Darwin backend** | `backend/app/`, `contracts/`, backend dependencies and API/rule tests | Replace MOCK reads with Supabase Postgres session/command/event transactions | Versioned schemas, snapshots, events and validated scene recipes |
+| **3 — Procedural scene rendering (Dev B)** | `frontend/src/game/` scene templates; `backend/app/scenes.py` (planned) | Trusted Three.js bridge/bell templates | Validated SceneRecipe, browser readiness and server activation |
 | **4 — Evolution and demo** | `frontend/monitor/`, `frontend/src/evolution/`, [integration checklist](tests/INTEGRATION.md) and demo notes | Candidate/lineage/evidence presentation using the shared runtime | Attach to the game session by ID; captions/audio added after core proof |
 
-Member 1 coordinates shell/API-client changes; Member 2 coordinates schema/dependency changes. Member 3 requests Python dependencies through Member 2. Member 4 owns the standalone monitor frontend. Suggested branches are `codex/member-1-world`, `codex/member-2-engine`, `codex/member-3-builder`, and `codex/member-4-evolution`; they have not been created.
+Member 1 coordinates shell/API-client changes; Member 2 coordinates schema/dependency changes. Dev B requests schema/dependency changes through Dev A. Member 4 owns the standalone monitor frontend. Suggested branches are `codex/member-1-world`, `codex/member-2-engine`, `codex/member-3-scenes`, and `codex/member-4-evolution`; they have not been created.
 
 Each member starts with [their existing implementation guide](implementation/README.md). Integrate small runnable changes into one branch. Do not fork the shared contract or copy fixture types into component files.
 
@@ -61,7 +67,7 @@ backend/
 contracts/           Version 1 types, schemas and fixtures
 tests/               Boundary checks and integration checklist
 implementation/      Existing four-member work plans
-runtime/             Future SQLite/assets; ignored, created when needed
+runtime/             Local export staging/cache only; durable state/assets live in Supabase
 ```
 
 Keep one backend worker on localhost. Use environment variables from the example files; never put service credentials in `VITE_*` variables. `DARWIN_DEMO_TOOLS_ENABLED=true make backend` enables the gate but the scaffold still returns NOT_IMPLEMENTED. This flag is not authentication.

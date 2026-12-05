@@ -1,5 +1,8 @@
 # Authored scenario first; generated continuation second
 
+> **Current rendering decision:** Geometry is fully Three.js. Follow the [two-dev plan](superpowers/plans/2026-12-05-two-dev-backend-handoff.md) and [scene design](superpowers/specs/2026-12-05-supabase-backend-design.md) for procedural templates, Supabase Postgres and activation. Older file-build/asset-delivery directions below are superseded; preserve the authored gameplay and art requirements.
+
+
 Agreed direction, 5 December 2026. This is an implementation plan, not a claim that the playable scenario or revised API already exists. Member 1 can build independently of the Game Master/Director, Darwin selection and Blender services. The authored starting world establishes the rules that generated continuations must respect.
 
 ## Ownership and delivery sequence

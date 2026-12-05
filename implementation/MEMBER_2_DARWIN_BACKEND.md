@@ -1,5 +1,8 @@
 # Member 2 — Darwin Engine and authoritative backend
 
+> **Current Three.js-only direction — 5 December 2026:** The [two-dev handoff](../docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md) and [Supabase/Three.js design](../docs/superpowers/specs/2026-12-05-supabase-backend-design.md) supersede the build/export/asset-Storage pipeline and old ownership assignments below. Use trusted Three.js templates and persisted scene recipes, with server-authoritative activation. These older implementation details describe the former design; current code still needs the coordinated v3 migration. Gameplay/story requirements remain unless explicitly replaced.
+
+
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: the player takes a valid route outside current proposals; committed consequences automatically produce a fresh next storyline, with internal alternatives, reproducible selection and preserved achievements.
 
 ## Authored-scenario handoff
@@ -33,11 +36,17 @@ Tell the Director the exact available mechanics, entities and capabilities. Unsu
 
 Test two legal approaches to the same objective, including one outside current proposals; an unsupported action must fail honestly. The resulting facts trigger the next beat, preserve achievements and supersede incompatible work. The visual concept is not a new contract or a completed implementation.
 
+## Current implementation baseline
+
+After PR #1 merge, main `2613f37` already contains pure rules, Director, deterministic selection, contract v2, local playable frontend and standalone monitor/narration. The API still serves fixtures and rejects mutations; Supabase Store, migrations, build orchestration and real asset publication are unfinished. Use the reviewed two-dev plans below to integrate existing modules rather than recreate them. Local gameplay is not evidence of live backend integration; F1 in the handoff assigns that missing work. Play/Inspect/Demo currently apply to the local simulator; live monitoring uses a separate attached page.
+
 ## Ownership
 
-Own `backend/app/`, `contracts/`, backend dependency/lock files, schema export, state/rule tests and SQLite migrations/schema creation. Coordinate contract changes. Member 3 owns `backend/builder/` and the Blender adapter. You own the only build queue and the only world commit path.
+This domain is now split between two backend developers. Follow [Dev A: playable world](../docs/superpowers/plans/2026-12-05-dev-a-playable-world.md), [Dev B: adaptive encounters](../docs/superpowers/plans/2026-12-05-dev-b-adaptive-encounters.md), and their [shared handoff](../docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md). The [Supabase design](../docs/superpowers/specs/2026-12-05-supabase-backend-design.md) supersedes earlier local-database assumptions. A owns canonical contracts, PostgreSQL transactions, migrations, security, API and dependency/lock/env changes. B owns Director/selection/orchestration, serial builds and private Storage publication; all state mutations use A's store. Neither implements a second database or queue.
 
-Use FastAPI/Uvicorn, Pydantic, SQLite and a hosted model's Python SDK. One process/worker for the demo. Use application lifespan to manage the queue consumer and MCP adapter lifecycle. Do not hold database transactions across network or Blender waits.
+Own `backend/app/`, `contracts/`, backend dependency/lock files, schema export, state/rule tests and Supabase Postgres migrations, grants/RLS and private Storage setup. Coordinate contract changes. Member 3 owns `backend/builder/` and the Blender adapter. You own the only build queue and the only world commit path.
+
+Use FastAPI/Uvicorn, Pydantic, Supabase Postgres via Psycopg and a hosted model's Python SDK. One process/worker for the demo. Use application lifespan to manage the queue consumer and MCP adapter lifecycle. Await Postgres queries within short transactions; never hold them across model, Storage, Blender or browser waits. Keep SSE as the live transport. Serve registered Storage objects through the same-origin asset route; runtime secrets stay server-side.
 
 ## Build tasks in order
 
@@ -46,7 +55,7 @@ Use FastAPI/Uvicorn, Pydantic, SQLite and a hosted model's Python SDK. One proce
 3. **Director.** Trigger from committed milestones as defined above. Send source action/outcome evidence, resulting facts/location/inventory, current unfinished objective, supported mechanics and any explicit intent. Require two structured candidates in one call. Validate Pydantic output, legal effects, referenced entities, feasibility and different mechanisms. One bounded repair attempt for malformed/duplicate/impossible output; then explicit rejection. Never accept generated code or fabricate a second candidate.
 4. **Darwin selection.** Store both alternatives and all checks. Evaluate hard preconditions first; independently verify supported goal/preference claims against candidate actions/completion conditions. Rank by declared policy. Start with documented component build units, e.g. prepared reuse 0, bell 1, bridge 2. This is a workload heuristic, not measured speed. Stable tie-break; no hidden presenter choice.
 5. **State and intent inheritance.** Observed escape remains a fact; an explicit nonviolence instruction becomes a scoped supported predicate. No permanent player classification from one choice. GenerationRecord references parent, source events and inherited facts. Subsequent instructions supersede intent explicitly.
-6. **Build integration, by 13:00.** Schedule only the winner. Call Member 3's `build_asset` through the single consumer. Persist returned metadata; validate/register immutable file; emit `asset.ready`. Await frontend readiness without blocking ordinary requests. Recheck branch, goal and relevant facts before activation, then commit scene/navigation/objective together.
+6. **Build integration, by 13:00.** Schedule only the winner. Call Member 3's `build_asset` through the single consumer. Persist returned metadata; validate/upload immutable GLB to private Supabase Storage, verify its checksum, then atomically register its object reference and emit `asset.ready`. Await frontend readiness without blocking ordinary requests. Recheck branch, goal and relevant facts before activation, then commit scene/navigation/objective together.
 7. **Judge control and recovery, by 14:00.** Allowlisted intervention invalidates dependent work. Replay creates a separate labelled session from the pre-selection snapshot; preserve original history. Unknown Blender worker state blocks new builds. Restart marks unfinished jobs interrupted instead of guessing completion. No automatic retry of unknown in-flight mutations.
 8. **Audio hook.** Give Member 4 approved dialogue and dependencies. Optional TTS orchestration lives server-side through a Member 4-owned adapter; publish audio via the asset registry. TTS failure cannot fail scene activation.
 

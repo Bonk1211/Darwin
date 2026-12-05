@@ -1,5 +1,8 @@
 # DARWIN ENGINE — Hackathon MVP PRD
 
+> **Current Three.js-only direction — 5 December 2026:** The [two-dev handoff](docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md) and [Supabase/Three.js design](docs/superpowers/specs/2026-12-05-supabase-backend-design.md) supersede the build/export/asset-Storage pipeline and old ownership assignments below. Use trusted Three.js templates and persisted scene recipes, with server-authoritative activation. These older implementation details describe the former design; current code still needs the coordinated v3 migration. Gameplay/story requirements remain unless explicitly replaced.
+
+
 Version 3.4 · Updated 5 December 2026 · TUNIC-inspired visuals, Zelda-like player freedom; runtime behaviour remains proposed
 
 Event: 5 December 2026, 10:00–16:30 build window. Team: four people. Demo device: MacBook Pro M4; memory configuration unconfirmed.
@@ -167,6 +170,8 @@ Autonomy means the team completes plan → build → validate → activate after
 
 ## 5. Selected technical architecture
 
+Persistence revision, 5 December 2026: use the [Supabase design](docs/superpowers/specs/2026-12-05-supabase-backend-design.md) and [two-developer handoff](docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md). Backend Dev A owns persistent gameplay/migrations; Dev B owns adaptation/build publication. This is the selected implementation plan, not a completed runtime migration. Supabase MCP access is development tooling; FastAPI uses separate runtime credentials. No new browser Auth/Realtime or Edge Function runtime is required.
+
 | Layer | Choice |
 |---|---|
 | Client | React, Vite, TypeScript |
@@ -175,12 +180,13 @@ Autonomy means the team completes plan → build → validate → activate after
 | Schemas / rules | Pydantic; explicit deterministic game-rule functions |
 | AI | Hosted model via its Python SDK; provider/model selected after access and latency checks |
 | Asset creation | Local Blender + pinned Blender MCP installation + official MCP Python client |
-| Persistence | SQLite, short transactions for world changes and events |
+| Persistence | Supabase Postgres, short row-locked transactions for state, receipts and events |
+| Asset storage | Private Supabase Storage; validated GLBs served through the existing backend asset route |
 | Live updates | HTTP POST commands; Server-Sent Events for backend events |
 | Audio | Direct hosted TTS initially; optional Agora conversational integration after the core loop works |
 | Verification | pytest for state/rules/jobs; manual browser and full-demo rehearsals |
 
-Assumption: cloud inference/voice is acceptable; confirm credentials and budget at the opening gate. Rendering, backend, persistence and Blender run locally. This is not an offline-AI claim.
+Assumption: cloud inference/voice is acceptable; confirm credentials and budget at the opening gate. Rendering, FastAPI and Blender run locally; Supabase Postgres and private Storage are hosted. Gameplay persistence requires network access. This is not an offline demo claim.
 
 ```text
 Player explores → authoritative action/outcome commit → milestone trigger
@@ -194,14 +200,14 @@ Player explores → authoritative action/outcome commit → milestone trigger
                          ↓                                     │
                    GLB + manifest                              │
                          ↓                                     │
-                 Asset / route checks                          │
+          Asset / route checks + private Storage upload                          │
                          ↓                                     │
                   Browser load-ready                           │
                          └──────────────┬──────────────────────┘
                                         ↓
                          Revalidate current state → commit
                                         ↓
-                              SQLite + numbered events
+                              Supabase Postgres + numbered events
                                         ↓
                             Game + proof panel update
 ```
@@ -375,7 +381,7 @@ Assign actual names at kickoff. These are human team responsibilities, not four 
 | Member | Owns | Concrete deliverables | Done when |
 |---|---|---|---|
 | **1 — Playable world** | React/Three.js game scene | Starting chamber, independently discoverable passage and transition; keyboard and click-to-move with stairs/slopes; inventory and supported interactions; GLB loading; readiness callback; collision activation and disposal. | Receives a valid manifest, loads a new bridge/prop without restart, and the player completes its supported objective. |
-| **2 — Darwin Engine/backend** | FastAPI, Director, authoritative state and selector | Pydantic contract; milestone detection/deduplication and internal next-beat generation; evidence/intent separation; deterministic selection; SQLite commits/events; precondition checks; idempotency and stale-job protection. | A committed discovery/outcome triggers fresh grounded variants and a valid next beat without a typed prompt; rule tests pass. |
+| **2 — Darwin Engine/backend** | FastAPI, Director, authoritative state and selector | Pydantic contract; milestone detection/deduplication and internal next-beat generation; evidence/intent separation; deterministic selection; Supabase Postgres commits/events; precondition checks; idempotency and stale-job protection. | A committed discovery/outcome triggers fresh grounded variants and a valid next beat without a typed prompt; rule tests pass. |
 | **3 — Blender construction** | Local asset pipeline | Working pinned MCP setup; restricted primitive/modelling operations; serial jobs; bridge/prop export; dimensions/anchors/budget validation; failure/reset procedure. | Five fresh simple builds export and load through Member 1's interface; timing and failures are recorded. |
 | **4 — Evolution proof and demo** | React proof UI, audio integration and end-to-end verification | Actual-versus-anticipated path and supersession proof; lineage/candidate cards; evidence and inheritance inspector; live event replay; judge intervention control; short NPC TTS/captions; stress matrix and presenter runbook. | Judge can trace one action through actual candidates, selection, build and playable result; refresh and failure status are truthful. |
 
