@@ -268,6 +268,20 @@ def new_bell(position, dims=(1.0, 1.5, 1.0)) -> CandidatePlan:
     return bell_plan('cand_new_bell', entities=[entity], interactions=[PICKUP], scene_spec=spec)
 
 
+def test_bell_site_for_stair_encounter_fits_and_is_reachable():
+    from app import navigation
+    from app.darwin import BELL_MAX_DIMENSIONS_M, suggested_bell_position
+
+    state = base_state()
+    state.player_position = (6.5, 1.25, 8.5)
+    site = suggested_bell_position(state)
+    assert site is not None and navigation.reachable(state.player_position, site, state.navigation)
+    assert navigation.region_at(site[0], site[2], state.navigation).grade_z == 0
+    assert all(entity.position != site for entity in state.entities if entity.template == 'bell')
+    plan = new_bell(site, dims=BELL_MAX_DIMENSIONS_M)
+    assert check(validate_candidate(plan, state, ctx(state)), SCENE_SPEC_FIT).passed
+
+
 def test_bell_placement():
     state = base_state()
     good = validate_candidate(new_bell((2.5, 0.0, 1.5)), state, ctx(state))
