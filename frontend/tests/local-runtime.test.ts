@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { decodeLocalState, encodeLocalState } from '../src/game/local/persistence.ts';
+import { initialState } from '../src/game/local/scenario.ts';
+import { applyCommand } from '../src/game/local/simulation.ts';
+import type { LocalState } from '../src/game/local/types.ts';
+import { createLocalRuntime } from '../src/shared/localRuntime.ts';
+
+test('reset_rejects_prior_run', () => {
+  const runtime = createLocalRuntime('first');
+  runtime.send({ type: 'destination', point: [5.5, 0, 2.5] });
+  const old = runtime.getState().receipts[0].command;
+  runtime.reset('second');
+  assert.deepEqual(runtime.getState(), initialState('second'));
+  assert.equal(applyCommand(runtime.getState(), old).receipt.code, 'WRONG_RUN');
+});
+
+test('dispose_stops_notifications', () => {
+  const runtime = createLocalRuntime('first');
+  let notifications = 0;
+  runtime.subscribe(() => notifications++);
+  runtime.send({ type: 'cancel' });
+  runtime.dispose();
+  const disposed = runtime.getState();
+  runtime.elapse(1000);
+  runtime.reset('second');
+  assert.equal(runtime.send({ type: 'cancel' }).status, 'rejected');
+  assert.equal(notifications, 1);
+  assert.equal(runtime.getState(), disposed);
+});
+
+test('stalled_frame_is_bounded', () => {
+  const runtime = createLocalRuntime('first');
+  runtime.elapse(10000);
+  assert.equal(runtime.getState().tick, 6);
+  runtime.elapse(1);
+  assert.equal(runtime.getState().tick, 6);
+  runtime.elapse(16);
+  assert.equal(runtime.getState().tick, 7);
+});
+
+test('a frame just beyond the tick cap drops its excess time', () => {
+  const runtime = createLocalRuntime('first');
+  runtime.elapse(110);
+  assert.equal(runtime.getState().tick, 6);
+  runtime.elapse(7);
+  assert.equal(runtime.getState().tick, 6);
+});
+
+test('recovery releases held direction and retains a capped receipt history', () => {
+  const runtime = createLocalRuntime('saved');
+  for (let index = 0; index < 270; index++) runtime.send({ type: 'direction', x: 1, z: 0 });
+  const restored = decodeLocalState(encodeLocalState(runtime.getState()))!;
+  assert.deepEqual(restored.motion.direction, [0, 0]);
+  assert.equal(restored.receipts.length, 256);
+  assert.equal(restored.lastSequence, 270);
+});
+
+test('recovery_clears_motion and continues sequencing', () => {
+  const runtime = createLocalRuntime('saved', {
+    ...initialState('saved'), sealOwned: true, sideEntered: true, gateOpen: true, objective: 'explore',
+    player: { position: [9.5, 2, 12.5], inventory: ['seal_1'] },
+  });
+  runtime.send({ type: 'use', entityId: 'bell_1', action: 'ring' });
+  const moving = runtime.getState();
+  assert.ok(moving.motion.pendingUse && moving.motion.path.length);
+  const restored = decodeLocalState(encodeLocalState(moving))!;
+  assert.deepEqual(restored.player, { position: [9.5, 2, 12.5], inventory: ['seal_1'] });
+  assert.deepEqual(restored.motion, { direction: [0, 0], expiresAtTick: 0, path: [], pendingUse: null });
+  const resumed = createLocalRuntime('saved', restored);
+  assert.equal(resumed.send({ type: 'cancel' }).status, 'accepted');
+  assert.equal(resumed.getState().lastSequence, moving.lastSequence + 1);
+});
+
+test('decoding handles malformed, unsupported and valid initial saves', () => {
+  assert.equal(decodeLocalState('{broken'), null);
+  assert.equal(decodeLocalState(JSON.stringify({ version: 99 })), null);
+  assert.deepEqual(decodeLocalState(encodeLocalState(initialState('saved')))!.player.position, [4.5, 0, 2.5]);
+});
+
+test('decoding rejects corrupt positions, facts, intents and histories', () => {
+  const runtime = createLocalRuntime('saved');
+  runtime.send({ type: 'use', entityId: 'bell_1', action: 'ring' });
+  const moving = runtime.getState();
+  const corruptions: Array<[string, (state: LocalState) => void]> = [
+    ['nonfinite position', state => { state.player.position[0] = Infinity; }],
+    ['off-surface player', state => { state.player.position = [13.5, 2, 12.5]; }],
+    ['occupied footprint', state => { state.player.position = [7.5, 0, 4.5]; }],
+    ['unconnected far landing', state => { state.player.position = [18.5, 2, 12.5]; }],
+    ['off-surface path', state => { state.motion.path[0] = [30, 0, 0]; }],
+    ['unsupported target', state => { Object.assign(state.motion.pendingUse!, { entityId: 'missing' }); }],
+    ['unsupported action', state => { Object.assign(state.receipts[0].command.intent, { action: 'pickup' }); }],
+    ['impossible inventory', state => { state.player.inventory = ['seal_1']; }],
+    ['missing ownership milestone', state => { state.sealOwned = true; }],
+    ['invalid events', state => { state.events = [{ id: 1, tick: 0, type: 'job.updated', text: 'bad' }]; }],
+    ['mismatched receipt', state => { state.receipts[0].receipt.id = 'unrelated'; }],
+    ['wrong receipt run', state => { state.receipts[0].command.runId = 'unrelated'; }],
+    ['missing receipt', state => { state.receipts = []; }],
+  ];
+  for (const [label, corrupt] of corruptions) {
+    const state = structuredClone(moving);
+    corrupt(state);
+    assert.equal(decodeLocalState(encodeLocalState(state)), null, label);
+  }
+  assert.equal(decodeLocalState(encodeLocalState(moving).replace('[4.5,0,2.5]', '[1e999,0,2.5]')), null);
+});
+
+test('history cannot contradict current gate, seal, or dragon facts', () => {
+  const runtime = createLocalRuntime('saved');
+  const state = runtime.getState();
+  for (const type of ['gate.opened', 'seal.collected', 'dragon.distracted']) {
+    const corrupt = { ...state, events: [{ id: 0, tick: 0, type, text: 'Claimed outcome' }], nextEventId: 1 };
+    assert.equal(decodeLocalState(encodeLocalState(corrupt)), null, type);
+  }
+});
