@@ -23,3 +23,17 @@ Inspect→500×800 resize→Play preserved the same run with one canvas and upda
 ## Task 2 — foreground visibility
 
 At `[1.5,0,5.4]` the gate arch faded to opacity 0.1800001 with transparency enabled and depth writes disabled; all five sibling arch groups remained fully opaque. The open gate handle still received its mesh click through faded decoration and closed the gate. Reset restored arch opacity to 1. Ten resets produced ten distinct run IDs and stable resource counts: 61 scene materials, 16 renderer geometries, 3 textures, 7 shader programs and one canvas. Tests cover finite sightlines (including bounds behind the camera/player), head/torso probes, camera-inside bounds, reduced-motion opacity and frame subdivision.
+
+## Task 3 — composition RED case
+
+At the accepted camera in `tunic-view-after-spawn.jpg`, the repeated contrasting tile grid dominates the center; the isolated circular green tree cap dominates the right third; the tall pale background columns fill the top/right frame; the sanctuary has no clear sheltered visual grouping. These violate the spec's material grouping, irregular connected ledges, background hierarchy and sanctuary composition criteria. This is the pre-change visual failure record.
+
+Task 2 forced WebGL loss/reload preserved the run and rebuilt one canvas with 61 scene materials, 16 geometries and 3 textures. Shader programs were 6 immediately after recovery versus 7 after exercising both opaque/faded variants; this is shader warm-up, not a resource leak claim.
+
+### Composition result
+
+The art extraction preserved the baseline view and passed 88 tests/build before visual changes. Shared resources now belong to `SceneArtProvider`; cloned foreground materials belong to `VisualOccluder`. The revision uses larger, lower-contrast stone slabs, pale mineral stone against cooler greenery, a double stone inlay around the seal, irregular tree ledges, lower distant terrain and one broken distant ruin instead of seven repeated pillar islands. The foreground tree that obscured the bell area was removed. Sanctuary pillars join the arch cutaways.
+
+Actual composed captures: [spawn](evidence/tunic-view-composed-spawn.jpg), [main stair](evidence/tunic-view-composed-main-stair.jpg), [side ramp](evidence/tunic-view-composed-side-ramp.jpg), [seal sanctuary](evidence/tunic-view-composed-seal.jpg), [far landing](evidence/tunic-view-composed-far-landing.jpg), [Demo](evidence/tunic-view-composed-demo.jpg), [narrow Demo](evidence/tunic-view-composed-narrow.jpg). Main stair, bell and gate opening are readable from the courtyard; the chamber and seal inlay establish the destination. Fade preserves the player silhouette at the sanctuary foreground arch. The visual support planes/map coordinates are unchanged; slab relief is 0.012 m and the stone inlay reaches 0.026 m above the terrace.
+
+Real mesh clicks opened the gate, traversed the side ramp, collected one seal with an idle dragon, and crossed the scripted bridge to completion. A fresh run's bell click produced `dragon.distracted`. The former stair click ambiguity is an entity-in-front-of-floor projection, not a navigation bypass; visible floor or keyboard reaches the same stair position. This remains the normal object-first picking rule rather than adding an undisclosed click modifier.
