@@ -1,0 +1,108 @@
+async (page) => {
+  // Controlled UI regression, NOT a live judge/model rehearsal.
+  // Requires the monitor dev server on 5174; all test-session API/SSE traffic is stubbed.
+  const context = await page.context().browser().newContext();
+  const p = await context.newPage();
+  p.setDefaultTimeout(10000);
+  const errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  const mutations = [];
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  let seed, record, generation, snapshot;
+  let demoEnabled = true;
+  let loseReplayResponse = true;
+  let stage = 'setup';
+  function setStatus(status) {
+    generation = { ...generation, status, selection: status === 'planning' ? null : record.selection };
+    snapshot = { ...snapshot, last_event_id: snapshot.last_event_id + 1,
+      generation_summaries: snapshot.generation_summaries.map(g => g.generation_id === generation.generation_id ? { ...g, status } : g) };
+  }
+  try {
+    await p.goto('http://127.0.0.1:5174/');
+    await p.getByRole('heading', { name: 'Evolution Monitor' }).waitFor();
+    const fixture = await p.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').find(entry => entry.name.includes('/contracts/fixtures/demo.json'))?.name;
+      if (!url) throw new Error('The monitor dev server did not load the canonical MOCK fixture.');
+      return (await import(url)).default;
+    });
+    seed = fixture.snapshot;
+    record = fixture.generations.find(g => g.generation_id === seed.generation_summaries.at(-1).generation_id);
+    generation = { ...record, status: 'active' };
+    snapshot = { ...seed, active_generation_id: record.generation_id };
+    await p.addInitScript(() => {
+      window.EventSource = class {
+        constructor() { setTimeout(() => this.onopen?.({}), 10); }
+        addEventListener() {}
+        close() {}
+      };
+    });
+    await p.route('**/api/v1/**', async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'POST') {
+        mutations.push({ path, body: request.postDataJSON() });
+        if (path.endsWith('/interventions')) {
+          setStatus('active');
+          return route.fulfill({ status: 409, json: { error: { code: 'ENCOUNTER_ALREADY_ACTIVE', message: 'Use a pre-selection replay.' } } });
+        }
+        if (path.endsWith('/replays')) {
+          if (loseReplayResponse) { loseReplayResponse = false; return route.abort('connectionreset'); }
+          return route.fulfill({ status: 201, json: { contract_version: 2, session_id: 'session_replay_test', branch_id: 'branch_replay_test' } });
+        }
+        throw new Error(`Unexpected mutation: ${path}`);
+      }
+      if (path.endsWith('/health')) return route.fulfill({ json: {
+        contract_version: 2, status: 'ok', builder_status: 'idle', demo_tools_enabled: demoEnabled,
+      } });
+      if (path.includes('/generations/')) return route.fulfill({ json: generation });
+      return route.fulfill({ json: snapshot });
+    });
+    async function open() {
+      await p.goto('http://127.0.0.1:5174/?session=session_mock');
+      await p.getByRole('status').filter({ hasText: 'Connection: connected.' }).waitFor();
+      const details = p.locator('details').filter({ has: p.locator('summary', { hasText: /^Judge controls$/ }) });
+      if (!await details.evaluate(node => node.open)) await details.locator('summary').click();
+      return details;
+    }
+    stage = 'active replay';
+    let controls = await open();
+    const replay = controls.getByRole('button', { name: 'Create pre-selection replay' });
+    await replay.click();
+    await controls.getByRole('status').filter({ hasText: /fetch/i }).waitFor();
+    await replay.click();
+    const link = controls.getByRole('link', { name: 'Open labelled replay' });
+    await link.waitFor();
+    check(mutations.length === 2 && mutations.every(m => m.path.endsWith('/replays')), 'Active encounter must use only replay');
+    check(mutations[0].body.command_id === mutations[1].body.command_id, 'Lost replay response must retry the same command ID');
+    check(mutations[0].body.generation_id === generation.generation_id && !('expected_revision' in mutations[0].body), 'Replay request differs from the contract');
+    const replayUrl = new URL(await link.getAttribute('href'));
+    check(replayUrl.searchParams.get('session') === 'session_replay_test' && replayUrl.searchParams.get('original') === seed.session_id,
+      'Replay link must preserve both session identities');
+
+    stage = 'planning is unavailable';
+    setStatus('planning');
+    controls = await open();
+    check(await controls.getByRole('button').isDisabled(), 'Planning must not allow intervention');
+
+    stage = 'activation race';
+    setStatus('awaiting_client');
+    controls = await open();
+    await controls.getByRole('button', { name: 'Apply fact intervention' }).click();
+    await controls.getByRole('status').filter({ hasText: 'The encounter is already active.' }).waitFor();
+    await controls.getByRole('button', { name: 'Create pre-selection replay' }).waitFor();
+    check(!(await controls.innerText()).includes('World revision changed'), 'An active-encounter refusal is not a stale revision');
+
+    stage = 'backend gate';
+    demoEnabled = false;
+    controls = await open();
+    check(await controls.getByRole('button').isDisabled() && await controls.getByLabel('Dragon can hear').isDisabled(), 'Backend gate must disable judge inputs');
+    check(mutations.length === 3, 'Reloads or disabled controls issued extra mutations');
+    check(errors.length === 0, errors.join('; '));
+    return { scope: 'Controlled contract-v2 UI regression', active_replay: true, retry_idempotency: true,
+      planning_disabled: true, activation_race: true, backend_gate: true, page_errors: errors };
+  } catch (error) {
+    throw new Error(`${stage}: ${error.message}`);
+  } finally {
+    await context.close();
+  }
+}
