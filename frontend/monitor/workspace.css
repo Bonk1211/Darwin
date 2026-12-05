@@ -14,7 +14,7 @@
   max-width: none;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 0 clamp(12px, 2vw, 32px) 48px;
+  padding: 0 clamp(12px, 1vw, 16px) 48px;
 
   & .workspace-bar, & .workspace-brand, & .view-bar, & .workspace-counts { display: flex; align-items: center; }
   & .workspace-bar {
@@ -26,9 +26,7 @@
   & .connection-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #cfa95e; }
   & .connection-badge[data-state="connected"]::before { background: #9ec997; }
   & .connection-badge[data-state="offline"]::before { background: #dd9986; }
-  & .dashboard-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-  & .fullscreen-toggle { display: grid; place-items: center; min-width: 36px; padding: 7px; }
-  & a.game-link { padding: 7px 12px; border: 1px solid var(--brass); border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; }
+  & a.game-link { margin-left: auto; padding: 7px 12px; border: 1px solid var(--brass); border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; }
   & a.game-link:hover { background: var(--raised); border-color: var(--gold); }
   & .session-body { margin-block: 4px 12px; }
   & .session-body .session-line, & .session-body .goal-strip { margin: 0; }
@@ -97,7 +95,7 @@
 }
 
 @media (max-width: 620px) {
-  .monitor-page .workspace-bar, .monitor-page .dashboard-actions { gap: 6px; }
+  .monitor-page .workspace-bar { gap: 6px; }
   .monitor-page .workspace-brand img { width: clamp(94px, 30vw, 132px); }
   .monitor-page .monitor > .panel-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .monitor-page .workspace-counts { gap: 16px; }
