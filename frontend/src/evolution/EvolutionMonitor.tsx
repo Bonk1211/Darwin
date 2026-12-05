@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { EvolutionTree } from './EvolutionTree';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
 import { useDisclosurePreferences } from './preferences';
 import { MonitorTools, RetiredGenerations } from './MonitorTools';
@@ -47,8 +48,16 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
 }
 
 export function EvolutionMonitor() {
-  const { snapshot, generation: currentGeneration, events, isMock, selectedGenerationId, dataMode, local } = useRuntime();
+  const { snapshot, generation: currentGeneration, events, isMock, selectedGenerationId, selectGeneration, dataMode, local } = useRuntime();
   const root = useDisclosurePreferences(snapshot?.session_id);
+  const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
+  useEffect(() => {
+    if (!target || target.generation !== selectedGenerationId || target.generation !== currentGeneration?.generation_id ||
+        target.session !== snapshot?.session_id || target.branch !== snapshot.branch_id) return;
+    const card = root.current?.querySelector<HTMLElement>(`[data-candidate-id="${CSS.escape(target.candidate)}"]`);
+    const panel = card?.closest('details');
+    if (panel && card) { panel.open = true; card.focus(); setTarget(null); }
+  }, [target, selectedGenerationId, currentGeneration, root, snapshot?.session_id, snapshot?.branch_id]);
   if (dataMode === 'local') return local ? <LocalMonitor runtime={local} /> : null;
   const generation = currentGeneration?.branch_id === snapshot?.branch_id ? currentGeneration : null;
   const { observations, statedGoals, commands, consequences } = collectEvolutionEvidence(snapshot, generation, events);
@@ -63,6 +72,11 @@ export function EvolutionMonitor() {
       {isMock && <span className="pill mock">Mock evidence</span>}
     </div>
     {selectedGenerationId && <p className="notice">Inspecting pinned generation {selectedGenerationId}. The world continues independently; use Follow latest to return to the newest record.</p>}
+    <EvolutionTree inspectProposal={(id, candidate) => {
+      if (!snapshot) return;
+      selectGeneration(id);
+      setTarget({ generation: id, candidate, session: snapshot.session_id, branch: snapshot.branch_id });
+    }} />
     <div className="monitor-flow">
       <section className="monitor-step" aria-labelledby="monitor-action">
         <h3 id="monitor-action">What actually happened</h3>
@@ -133,7 +147,7 @@ export function EvolutionMonitor() {
       <div className="candidates">{generation.candidates.map((candidate) => {
         const selected = selection?.selected_candidate_id === candidate.candidate_id;
         const validation = generation.validation.find((item) => item.candidate_id === candidate.candidate_id);
-        return <article key={candidate.candidate_id} className={selected ? 'candidate selected' : 'candidate'}>
+        return <article key={candidate.candidate_id} data-candidate-id={candidate.candidate_id} tabIndex={-1} className={selected ? 'candidate selected' : 'candidate'}>
           <h4>{candidate.title}</h4>
           <p className="monitor-reference">{selected ? 'Selected' : validation?.eligible === false ? 'Ineligible' : 'Alternative'}</p>
           <p>{candidate.objective.description}</p>
