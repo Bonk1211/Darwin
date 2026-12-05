@@ -2,6 +2,12 @@
 
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: one unexpected goal produces two real candidate plans, an explainable reproducible selection, and a committed playable continuation that preserves prior facts.
 
+## Supporting both deliverables and all display modes
+
+Your backend supplies **Deliverable 1: Playable Game Frontend** and **Deliverable 2: Game Logic Evolution Dashboard** from the same state/events. The frontend's Play / Inspect / Demo selector changes layout only; it must not become a backend world field, pause command or generation trigger.
+
+Continue processing existing actions/jobs while Inspect hides the game. Client readiness remains valid in any display mode. Verify a mid-build view switch preserves IDs and causes only one activation. Implement the separate `DARWIN_DEMO_TOOLS_ENABLED` setting and 403 behaviour in the [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md); selecting Demo or Inspect must never grant intervention/replay access. Expose its availability via health without secrets.
+
 ## Ownership
 
 Own `backend/app/`, `contracts/`, backend dependency/lock files, schema export, state/rule tests and SQLite migrations/schema creation. Coordinate contract changes. Member 3 owns `backend/builder/` and the Blender adapter. You own the only build queue and the only world commit path.

@@ -2,6 +2,12 @@
 
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md), especially the BuildRequest/BuildResult boundary. Your outcome: a selected structured scene specification becomes a validated, correctly oriented GLB that Member 1 can use in a running game.
 
+## Supporting the two deliverables across display modes
+
+Your output feeds **Deliverable 1: Playable Game Frontend**; real job stages/metadata feed **Deliverable 2: Game Logic Evolution Dashboard**. The application supports Play (game), Inspect (dashboard) and Demo (both).
+
+A view switch must never enqueue, cancel or restart Blender work. Keep job/asset IDs stable regardless of whether the game is visible. With Members 1/2, test starting a build in Demo, viewing progress in Inspect and returning to Play: one export, one acknowledgment effect and one activation. Inspect must show genuine progress while the hidden game loader still processes the asset. The Blender viewport is optional supplementary evidence, not a third required deliverable.
+
 ## Ownership
 
 Own `backend/builder/`, trusted Blender modelling/export scripts and compatibility/setup notes. Member 2 owns queue scheduling, persistent jobs and world activation. You own one build operation and its diagnostics, not another backend or a second job queue.

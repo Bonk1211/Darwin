@@ -10,6 +10,13 @@ Start with the [latest MVP PRD](../MVP_PRD_Offscript.md). The repository keeps o
 | [Member 3 — Blender builder](MEMBER_3_BLENDER_BUILDER.md) | Restricted procedural construction, MCP integration and GLB export. |
 | [Member 4 — Evolution proof/demo](MEMBER_4_EVOLUTION_DEMO.md) | Candidate/lineage UI, audio, judge controls and rehearsals. |
 
+## Two deliverables, three display modes
+
+1. **Playable Game Frontend** — Member 1: experience the evolving encounters.
+2. **Game Logic Evolution Dashboard (Evolution Monitor)** — Member 4: inspect the evidence, candidate logic, selection and inherited consequences.
+
+One application/session supports **Play** (full-width game), **Inspect** (full-width dashboard) and **Demo** (both, default). Member 1 owns the mode selector and shared runtime; Member 4 owns responsive dashboard content and audio/captions. Members 2/3 keep backend/build jobs independent of the display mode. Switching never resets the world, restarts generation or grants judge permissions. See the [shared view contract](SHARED_CONTRACT_AND_INTEGRATION.md) for lifecycle, input and integration checks.
+
 ## First 30 minutes
 
 1. Assign actual names; agree scope and available credentials/device.

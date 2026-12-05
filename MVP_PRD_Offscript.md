@@ -1,6 +1,6 @@
 # DARWIN ENGINE — Hackathon MVP PRD
 
-Version 3.1 · Updated 4 December 2026 · Proposed, not implemented
+Version 3.2 · Updated 4 December 2026 · Proposed, not implemented
 
 Event: 5 December 2026, 10:00–16:30 build window. Team: four people. Demo device: MacBook Pro M4; memory configuration unconfirmed.
 
@@ -47,6 +47,16 @@ The player-value hypothesis is agency and relevant challenges, not automatically
 This is the only current PRD. Archived copies were removed at the user's request. See the [implementation pack](implementation/README.md) for the four member guides and [shared API contract](implementation/SHARED_CONTRACT_AND_INTEGRATION.md).
 
 ## 2. MVP boundary
+
+### Two main user-facing deliverables
+
+| Deliverable | Purpose and required output | Owner |
+|---|---|---|
+| **Playable Game Frontend** | Experience exploration, interactions, NPC dialogue, the selected generated encounter and persistent consequences. | Member 1 |
+| **Game Logic Evolution Dashboard (Evolution Monitor)** | Inspect observed decisions, inherited facts, candidate logic, validation, selection, build progress and committed before/after changes. | Member 4 |
+
+Both are required for the MVP. They are views within one application backed by the same Darwin Engine state/event stream, not separate products or independently simulated worlds. Members 2 and 3 supply shared backend and asset capabilities. The dashboard must show changes to objectives, routes, interactions and world facts; agent activity cards alone do not satisfy this deliverable.
+
 
 Build a stylised top-down 3D diorama with click-to-move, a simple walkability grid, one starting encounter and one generated continuation. Provide text instructions and ordinary interactions. Speaking is optional; NPC text-to-speech and captions are the initial voice feature.
 
@@ -228,7 +238,27 @@ These are acceptance targets, not measured performance. Report median, slowest r
 
 ## 9. Interface and proof of live generation
 
-Game occupies approximately two-thirds of the screen; developer-team proof view occupies one-third.
+### Play / Inspect / Demo display modes
+
+A persistent, keyboard-accessible mode selector is visible in all three modes. “Full-width” means the application content area, not the browser Fullscreen API.
+
+| Mode | Layout | Purpose |
+|---|---|---|
+| **Play** | Game fills the content area; dashboard hidden. | Experience the adventure with objective, controls, goal input and captions available. |
+| **Inspect** | Evolution Dashboard fills the content area; game hidden. | Read candidate logic, validation, selection and inherited consequences in detail. |
+| **Demo** | Game approximately two-thirds, dashboard one-third at presentation width. | Default on a fresh launch; judges see action and explanation together. |
+
+Modes are presentation state, not separate sessions. Switching preserves the player, inventory, objective, generation, job, event cursor, camera and dashboard selection. It must not remount/reset the game, reconnect SSE, trigger a model/build request or replay audio. Resize the canvas/camera when returning to a visible game view. Keep shared state, loaders and job acknowledgments running while a view is hidden.
+
+Inspect disables new movement/interact input; an already accepted movement, simulation timers and backend generation continue. It is not a pause mode. Clearly indicate “World continues live” and allow returning to Play/Demo. Suppress game shortcuts whenever focus is in a text input, dashboard or mode selector. Narration/captions use one shared queue and stay available in every mode; toggling a mode never restarts a line.
+
+At narrow widths, Demo stacks game then dashboard; each remains usable without horizontal overflow. Store the selected mode in sessionStorage for refresh; missing/invalid values fall back to Demo. Restoring a view does not replace normal world snapshot recovery.
+
+The display mode does not grant judge privileges. Intervention/replay controls are available in Inspect/Demo only when the backend's separate demo-tools setting permits them; changing the UI tab cannot enable those endpoints.
+
+Member 1 owns mode state, shell, shared client/store and canvas lifecycle. Member 4 owns responsive dashboard content and shared audio/caption presentation. Member 2 keeps APIs mode-independent and enforces judge-tool permissions; Member 3's build lifecycle continues in every mode.
+
+### Content of the two deliverables
 
 Game: top-down scene, objective, inventory, text input, captions, mute control, interaction cues. Optional push-to-talk only after the core loop. Critical audio has visual equivalents.
 
@@ -255,6 +285,12 @@ Evidence sequence: judge supplies an unprepared goal → inspect request/output 
 
 | Test | Required result |
 |---|---|
+| Two deliverables | Playable game and Evolution Dashboard both work against the same session; dashboard shows actual logic/fact changes, not only activity. |
+| Display modes | Play, Inspect and Demo render their stated layouts; default is Demo; keyboard navigation and narrow-width stacking work. |
+| Mid-build mode switch | Switch Demo → Inspect → Play during generation: one request/job/stream, no reset, no duplicate acknowledgment, asset activates once. |
+| Mode input/audio | Inspect blocks new game movement; accepted work continues. Typing never moves the player; captions remain available and narration does not replay. |
+| Mode refresh | Mode preference restores alongside authoritative world/job recovery; IDs and state agree across both views. |
+| Judge-tool separation | Selecting Inspect/Demo never enables backend-disabled intervention/replay endpoints. |
 | Escape | New location reached; dragon/ seal facts preserved; no forced reset. |
 | Variation | One real request yields two mechanically distinct proposals; duplicates trigger one bounded retry or an explicit inability to provide alternatives. |
 | Selection | Stored rule results and declared ranking policy reproduce the selected candidate; no presenter-picked winner. |
@@ -291,6 +327,8 @@ Assign actual names at kickoff. These are human team responsibilities, not four 
 | **4 — Evolution proof and demo** | React proof UI, audio integration and end-to-end verification | Lineage/candidate cards; evidence and inheritance inspector; live event replay; judge intervention control; short NPC TTS/captions; stress matrix and presenter runbook. | Judge can trace one action through actual candidates, selection, build and playable result; refresh and failure status are truthful. |
 
 Member 4 is integration/rehearsal coordinator, not sole owner of all testing. Each member verifies their boundary and fixes its failures. If overloaded, cut TTS before cutting the evolution proof; captions/text remain.
+
+Display-mode handoff: Member 1 supplies `viewMode` and `setViewMode` through the shared shell; Member 4 builds the dashboard to occupy either full width or the Demo panel. These are frontend-only values, not additions to the world/API schema. All four verify a mode change during a real build before the demo.
 
 ### Shared contract in the first 30 minutes
 

@@ -2,6 +2,14 @@
 
 Read the [latest PRD](../MVP_PRD_Offscript.md) and [shared contract](SHARED_CONTRACT_AND_INTEGRATION.md). Your outcome: the judge can inspect how their decision produced alternatives, a selection, a real build and inherited consequences, then challenge one assumption.
 
+## Deliverable and display-mode ownership
+
+You own **Deliverable 2: Game Logic Evolution Dashboard (Evolution Monitor)**. Member 1 owns **Deliverable 1: Playable Game Frontend** and the shared shell. Show changes to objectives, routes, interactions and inherited facts; agent status cards alone are insufficient.
+
+Consume Member 1's `viewMode` / `setViewMode`: Play hides your dashboard, Inspect gives it full width, Demo places it beside the game (~one-third width, stacking on narrow screens). Preserve selected generation, entity and expanded evidence across mode changes. Keep dashboard content readable in both sizes; no second store/SSE stream.
+
+Place narration/captions and shared goal input above the mode-specific layout with Member 1 so they remain available in Play, Inspect and Demo. Do not replay audio on remount/resize. Inspect displays “World continues live”; it is not a pause button. Put intervention/replay controls in Inspect/Demo only when backend demo tools are enabled; display mode itself grants no authority.
+
 ## Ownership
 
 Own `frontend/src/evolution/`, captions/audio presentation, a server-side TTS adapter in an agreed Member 4-owned module, integration scenarios and demo notes. Member 1 owns the app shell/shared API store; Member 2 owns endpoints and authoritative events. You coordinate integration, but each owner fixes/tests their component.
@@ -14,7 +22,7 @@ Do not implement a parallel game state, fake agent progress, a separate frontend
 2. **Evolution Monitor, by 11:45.** Show Generation 0 → two candidate cards → selected Generation 1. Display Observed / Stated / Inherited separately. Candidate cards show mechanism, actual hard checks and selection factors. Unbuilt candidates must never look like existing world locations.
 3. **Input and proof.** Provide short free-text goal entry, submit status and honest errors. Show exact judge instruction, source event IDs, selected plan and generation ID. Optional expanded details include sanitized model output and real job stages/timings. No hidden reasoning display, fabricated confidence bars or staged rejection animation.
 4. **Real backend integration, by 13:00.** Consume Member 1's shared event connection. Fetch GenerationRecord when candidates/selection update; use latest JobRecord for asset progress. Replace fixture mode on the live route. Refresh must reconstruct candidate/selection/status cards from persistence, not just events held in browser memory.
-5. **Judge intervention, by 14:00.** Allow a relevant existing fact change in demo mode using the API. Explain that this is a judge control. If the encounter is already completed, create a labelled replay from its pre-selection snapshot instead of mutating past success. Keep both histories distinct. When no candidate depends on the changed fact, show unchanged selection truthfully.
+5. **Judge intervention, by 14:00.** Allow a relevant existing fact change in Inspect/Demo only when the backend demo-tools setting permits the API. Explain that this is a judge control. If the encounter is already completed, create a labelled replay from its pre-selection snapshot instead of mutating past success. Keep both histories distinct. When no candidate depends on the changed fact, show unchanged selection truthfully.
 6. **Audio after core proof.** Use approved short lines, captions and mute. Agree with Member 2 a TTS adapter that accepts approved text, returns a registered audio ID, and publishes `dialogue.ready`; credentials remain server-side. Provide a Start Demo click to unlock browser audio. Queue one important line at a time; cancel superseded lines on `dialogue.cancelled`/branch change. TTS failure leaves captions and gameplay intact. Optional voice input/Agora is out of scope until everything else passes.
 7. **Integration and rehearsal, 15:00–16:00.** Coordinate five full trials where time permits; log per-stage timings, FPS observations, failures and fallback use. Teammates bring unseen requests within the advertised grammar. Do not silently fix the database between trials.
 
@@ -39,6 +47,8 @@ Actor summary cards are real work stages, not claims of four separate thinking m
 
 ## Three-minute runbook
 
+Start in Demo to show both deliverables. Briefly use Play for the playable reveal, then Inspect for the detailed selection/inheritance explanation; return to Demo for the judge intervention. Switching must preserve the current session and job, never replay prepared results or start another generation. Member 1 implements the selector; you rehearse the presentation and verify its evidence remains consistent.
+
 1. **0:00–0:20:** “This is the prepared encounter. The dragon guards the seal.” Point to initial facts.
 2. **0:20–0:40:** Judge leaves and supplies an original goal using supported actions.
 3. **0:40–1:20:** Show two generated alternatives, feasibility checks and selection. Explain the actual reason, not a memorized winner.
@@ -51,6 +61,10 @@ If timing differs, show actual status. If fallback is used, say so. Opening goal
 ## Joint release checklist
 
 Own the record, not every fix:
+
+- Both deliverables and all three layouts work; mode switching mid-build preserves one session/job/stream: Members 1/2/3/4.
+- Keyboard focus, narrow layout, captions and non-replayed audio work across modes: Members 1/4.
+- Backend-disabled judge tools stay disabled regardless of display mode: Members 2/4.
 
 - Fresh instruction yields two real distinct candidates and deterministic selection: Member 2.
 - Actual generated geometry is usable: Members 1/3.

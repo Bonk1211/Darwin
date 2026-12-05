@@ -13,13 +13,35 @@ Contract version: `1`. Status: implementation specification, not a running API. 
 - Browser loads same-origin `/api/...` and `/assets/...`; Vite proxies both to FastAPI in development. No credentials or absolute filesystem paths go to the browser.
 - All development mocks display a visible MOCK label. Remove fixture mode from the presentation path; retain explicit recorded/fallback labels.
 
+### Two deliverables and frontend view contract
+
+Deliverable 1 is the **Playable Game Frontend** (Member 1). Deliverable 2 is the **Game Logic Evolution Dashboard / Evolution Monitor** (Member 4). One app shell and one authoritative session supply both.
+
+Frontend-only shell contract, owned by Member 1:
+
+```typescript
+type ViewMode = 'play' | 'inspect' | 'demo';
+// Shared shell state, not fields in WorldSnapshot or HTTP payloads:
+// viewMode: ViewMode
+// setViewMode(mode: ViewMode): void
+```
+
+- **Play:** full-width game, dashboard hidden; player goal input and captions remain accessible.
+- **Inspect:** full-width dashboard, game hidden; disable new game input, but accepted actions, simulation and builds continue. Display “World continues live”.
+- **Demo:** side-by-side game/dashboard (~2:1); stack at narrow widths. Default on first launch.
+- Persist mode under sessionStorage key `darwin.viewMode`; validate enum and fall back to Demo. Mode switching performs no backend mutation, session creation, SSE reconnection, model request or build request. No API version bump is needed.
+- Keep the game instance, shared store, event connection and asset-loading/acknowledgment controller alive across switches. Hide/reflow views rather than destroying runtime state. A hidden canvas must not control whether assets finish loading or acknowledge readiness. Restore valid canvas dimensions on show.
+- Member 4 consumes the shell state. Preserve dashboard selected generation/entity across switches. Shared narration/caption state lives above the view layout; no duplicate playback or mode-triggered cancellation.
+- Mode controls are keyboard accessible, visibly selected and reachable in every mode. Game keyboard shortcuts run only in Play/Demo with gameplay focus, never while typing or using dashboard controls.
+- Distinguish `viewMode` from backend demo-tools enablement. Member 2 enforces an explicit `DARWIN_DEMO_TOOLS_ENABLED` setting (default false); `/interventions` and `/replays` return 403 `DEMO_TOOLS_DISABLED` when off. Health exposes `demo_tools_enabled` so the UI can hide/disable controls. This is a local-demo feature gate, not authentication for a public deployment. Switching to Inspect/Demo never changes it.
+
 ## 2. HTTP interface
 
 Base prefix: `/api/v1`. Session ID is abbreviated as `{s}`. Error body: `{"error":{"code":"STALE_REVISION","message":"Refresh the world snapshot.","retryable":true,"current_revision":8}}`.
 
 | Method / path | Request | Response / owner |
 |---|---|---|
-| `GET /health` | None | `200 {status, contract_version, builder_status}`. No secrets. Member 2. |
+| `GET /health` | None | `200 {status, contract_version, builder_status, demo_tools_enabled}`. No secrets. Member 2. |
 | `POST /sessions` | `{command_id, seed:"dragon_demo"}` | `201 WorldSnapshot`. Replay same command returns existing session. |
 | `GET /sessions/{s}` | None | `200 WorldSnapshot`, including replay cursor and pending jobs. |
 | `POST /sessions/{s}/commands` | Command envelope below | `202 CommandReceipt`; accepted is not committed success. |
@@ -27,12 +49,12 @@ Base prefix: `/api/v1`. Session ID is abbreviated as `{s}`. Error body: `{"error
 | `GET /sessions/{s}/generations/{g}` | None | GenerationRecord including both candidates and validation/selection results. |
 | `GET /sessions/{s}/jobs/{j}` | None | JobRecord with latest status and manifest when available. |
 | `POST /sessions/{s}/jobs/{j}/client-result` | `{command_id, client_id, asset_id, status:"loaded"|"failed", error_code:null|string}` | `202 CommandReceipt`; loaded may trigger revalidation and activation. |
-| `POST /sessions/{s}/interventions` | `{command_id, expected_revision, fact_key, value}` | `202 CommandReceipt`; only allowlisted existing facts, e.g. `dragon.can_hear`. Demo mode only. |
-| `POST /sessions/{s}/replays` | `{command_id, generation_id, fact_key, value}` | `201 {session_id}` for a new labelled replay session from stored pre-selection snapshot. Never overwrite original history. |
+| `POST /sessions/{s}/interventions` | `{command_id, expected_revision, fact_key, value}` | `202 CommandReceipt`; only allowlisted existing facts, e.g. `dragon.can_hear`. Backend demo-tools setting required; independent of display mode. |
+| `POST /sessions/{s}/replays` | `{command_id, generation_id, fact_key, value}` | `201 {session_id}` for a new labelled replay session from stored pre-selection snapshot. Never overwrite original history; backend demo-tools setting required. |
 | `GET /assets/{asset_id}.glb` | None | Validated immutable file; a server registry resolves the ID. |
 | `GET /assets/{audio_id}.mp3` | None | Optional published TTS audio, same asset registry. |
 
-Validation errors: 422 bad schema/unsupported enum; 404 missing ID; 409 stale revision or same command ID with different body; 429 bounded work queue full; 503 model/builder unavailable. Runtime failures after acceptance arrive through events and job status, not a retroactive HTTP error. Bound request text to 1,000 characters initially. Match returned errors to user-visible messages.
+Validation errors: 403 demo tools disabled; 422 bad schema/unsupported enum; 404 missing ID; 409 stale revision or same command ID with different body; 429 bounded work queue full; 503 model/builder unavailable. Runtime failures after acceptance arrive through events and job status, not a retroactive HTTP error. Bound request text to 1,000 characters initially. Match returned errors to user-visible messages.
 
 Example command:
 
@@ -179,6 +201,12 @@ Target commands once implemented: `uv run uvicorn app.main:app --host 127.0.0.1 
 Member 4 coordinates checkpoints at 11:45, 13:00, 14:00 and 15:00. Each owner fixes their failures. Merge small runnable slices after interface checks, not four isolated projects at the end.
 
 ## 6. Integrated release checks
+
+- Deliverable 1 is usable in Play and Demo; Deliverable 2 is usable in Inspect and Demo. Both show the same authoritative session.
+- During a real build, switch all three modes: no extra request, connection, job or world reset; pending assets still load/acknowledge while Inspect is visible.
+- Inspect accepts no new movement input; already committed actions continue. Text entry never triggers game shortcuts. Audio plays once with captions in all views.
+- Refresh restores valid mode preference and world state; malformed preference falls back to Demo. Narrow Demo layout stacks without overflow.
+- Disable backend demo tools, select Inspect/Demo and directly call intervention/replay: both remain forbidden.
 
 - Fresh judge input; two mechanically distinct candidates; selected plan follows policy.
 - Actual playable generated geometry; entity IDs match inspector and game.
