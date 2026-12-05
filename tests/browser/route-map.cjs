@@ -78,6 +78,10 @@ async function run() {
     assert.equal(await comparison.locator('[data-route="expected"]').count(), 1);
     assert.ok(await comparison.locator('.route-entry').count() >= 7);
     assert.equal(await comparison.locator('.route-map-pin').count(), 5);
+    await comparison.getByText('The ruins / top view', { exact: true }).waitFor();
+    assert.ok(await comparison.locator('[data-route-arrow="expected"]').count() > 0);
+    assert.ok(await comparison.locator('[data-region="main_stairs"] line').count() > 0);
+    assert.equal(await comparison.locator('[data-entity="dragon_1"] ellipse').count(), 1);
     await comparison.getByRole('group', { name: 'Route color legend', exact: true }).waitFor();
     const regionTransform = await comparison.locator('[data-region="courtyard"]').getAttribute('transform');
     assert.match(regionTransform, /rotate\(45\)/, 'Floor geometry should use the same overhead heading as the routes');
