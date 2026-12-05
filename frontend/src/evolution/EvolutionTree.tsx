@@ -10,9 +10,10 @@ const x = (depth: number) => 24 + depth * column;
 const y = (row: number) => 72 + row * rowHeight;
 
 function NodeLabel({ item }: { item: TreeItem }) {
+  const isId = item.kind === 'Generation' || item.kind === 'History';
   return <>
     <span aria-hidden="true" className={`lineage-mark mark-${item.mark}`} />
-    <span className="lineage-label"><small>{item.kind}</small><strong>{item.title}</strong></span>
+    <span className="lineage-label"><small>{item.kind}</small><strong className={isId ? 'lineage-id' : undefined} title={isId ? item.title : undefined}>{item.title}</strong></span>
     <span className="lineage-caption">{item.caption}</span>
   </>;
 }

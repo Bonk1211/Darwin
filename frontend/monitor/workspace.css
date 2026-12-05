@@ -160,7 +160,7 @@
   & .lineage-viewport:not(.lineage-list) .lineage-plot { margin-inline: auto; }
   & .lineage .lineage-item { color: var(--ivory); }
   & .lineage :is(.lineage-label small, .lineage-caption) { color: var(--muted); }
-  & .lineage .lineage-item:is(:hover, :focus-visible, [aria-pressed="true"]) { --paper: var(--raised); border-color: var(--inset); }
+  & .lineage :where(button).lineage-item:is(:hover, :focus-visible, [aria-pressed="true"]) { --paper: var(--raised); border-color: var(--inset); }
   & .lineage .lineage-item[aria-pressed="true"] { border-color: var(--brass); }
   & .lineage-item[aria-pressed="true"] .mark-generation { background: var(--gold); border-color: var(--gold); outline-color: var(--gold); }
 
