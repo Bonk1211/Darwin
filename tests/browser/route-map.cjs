@@ -28,6 +28,7 @@ async function run() {
       };
     }, fixture.events);
     const requests = [];
+    let snapshot = fixture.snapshot;
     await page.route('**/api/v1/**', route => {
       const request = route.request();
       requests.push(request.method());
@@ -36,7 +37,7 @@ async function run() {
         : pathname.endsWith('/agents') ? null
           : pathname.includes('/generations/') ? fixture.generations.find(item => pathname.endsWith('/' + item.generation_id))
             : pathname.includes('/scenes/') ? fixture.scenes.find(item => pathname.endsWith('/' + item.recipe.scene_id))
-              : fixture.snapshot;
+              : snapshot;
       return route.fulfill({ json });
     });
     const url = new URL(process.env.MONITOR_ORIGIN || 'http://127.0.0.1:5174/');
@@ -55,6 +56,7 @@ async function run() {
     assert.match(regionTransform, /rotate\(45\)/, 'Floor geometry should use the same overhead heading as the routes');
     await comparison.getByText('Green · Player route', { exact: true }).waitFor();
     await comparison.getByText('Yellow · Expected route', { exact: true }).waitFor();
+    await comparison.locator('svg').getByText('Expected route', { exact: true }).waitFor();
     const map = await comparison.locator('.route-map-column').boundingBox();
     const timeline = await comparison.locator('.route-evidence').boundingBox();
     assert.ok(timeline.x >= map.x + map.width - 1, 'Desktop timeline belongs beside the map');
@@ -76,6 +78,16 @@ async function run() {
     assert.ok(narrowTimeline.y >= narrowMap.y + narrowMap.height - 1, 'Mobile timeline belongs below the map');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal page overflow');
     await comparison.screenshot({ path: path.join(artifacts, 'mobile.png') });
+
+    const [bellPlan, otherPlan] = fixture.snapshot.generation_summaries;
+    snapshot = { ...fixture.snapshot, scene_summaries: [], active_generation_id: bellPlan.generation_id,
+      generation_summaries: [{ ...otherPlan, status: 'completed' }, { ...bellPlan, status: 'active' }] };
+    await page.reload();
+    const expected = comparison.locator('[data-route="expected"]');
+    await expected.waitFor();
+    await page.locator('#generation-select').selectOption(otherPlan.generation_id);
+    await page.locator('.generation-pin').getByText(otherPlan.generation_id, { exact: true }).waitFor();
+    assert.equal(await expected.count(), 1, 'Pinning another generation should keep the expected route visible');
     assert.deepEqual(errors, []);
     assert.ok(requests.every(method => method === 'GET'), 'Route inspection must not mutate the session');
     console.log('Route map browser checks passed: desktop/mobile, both overlays, timeline linking, keyboard, proposal disclosure, no page errors.');

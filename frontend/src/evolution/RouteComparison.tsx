@@ -6,8 +6,9 @@ import { RouteMap } from './RouteMap';
 import './routeComparison.css';
 
 export function RouteComparison() {
-  const { snapshot, generation, historicalGenerations, events } = useRuntime();
-  const result = comparePreparedRoute(snapshot, [...historicalGenerations, ...(generation ? [generation] : [])], events);
+  const { snapshot, generation, latestGeneration, historicalGenerations, events } = useRuntime();
+  const records = [latestGeneration, generation, ...historicalGenerations].filter(record => record !== null);
+  const result = comparePreparedRoute(snapshot, records, events);
   if (!result) return null;
   return <RouteComparisonView key={`${snapshot?.session_id}:${snapshot?.branch_id}:${result.route.event_id}`} result={result} />;
 }

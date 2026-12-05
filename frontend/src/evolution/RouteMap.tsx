@@ -80,6 +80,8 @@ export function RouteMap({ data, activeEvent, onSelect }: {
 }) {
   const id = useId().replaceAll(':', '');
   const activeMilestone = data.milestones.find(item => item.eventId === activeEvent);
+  const expectedStart = data.expected.length > 0 ? project(data.expected[0]) : null;
+  const expectedFirstTurn = data.expected.length > 1 ? project(data.expected[1]) : null;
   return <figure className="route-map">
     <div className="route-map-heading"><span className="eyebrow">The ruins / top view</span><span>Aligned with the game camera</span></div>
     <svg viewBox={`0 0 ${mapWidth} ${mapHeight}`} role="group" aria-labelledby={`${id}-title ${id}-description`}>
@@ -141,9 +143,14 @@ export function RouteMap({ data, activeEvent, onSelect }: {
       </g>
       <RouteStroke kind="expected" route={data.expected} selected={activeEvent === data.selectionEventId} />
       <RouteStroke kind="player" route={data.milestones.map(item => item.point)} />
-      {data.expected.length > 0 && <g aria-hidden="true" transform={`translate(${project(data.expected[0]).join(' ')})`}>
+      {expectedStart && <g aria-hidden="true" transform={`translate(${expectedStart.join(' ')})`}>
         <circle r="4" fill="#192f2c" stroke="#f2cb78" strokeWidth="2" />
         <text x="10" y="-7" className="route-map-note-label">Start</text>
+      </g>}
+      {expectedStart && expectedFirstTurn && <g aria-hidden="true"
+        transform={`translate(${(expectedStart[0] + expectedFirstTurn[0]) / 2} ${(expectedStart[1] + expectedFirstTurn[1]) / 2})`}>
+        <path d="M7 0h11" stroke="#f2cb78" strokeOpacity=".65" />
+        <text x="23" y="4" className="route-map-note-label route-map-expected-label">Expected route</text>
       </g>}
       {data.milestones.map(item => {
         const [x, y] = project(item.point);
