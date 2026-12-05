@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { EvolutionMonitor } from '../src/evolution/EvolutionMonitor';
 import { RuntimeProvider, useRuntime } from '../src/shared/runtime';
 import '../src/styles.css';
+import { gamePageUrl } from './gamePageUrl';
 import dashboardLogo from '../../slides materials/01-logo-branching-gateway.png';
 import './typography.css';
 import './workspace.css';
@@ -22,27 +23,20 @@ function SessionMonitor({ sessionId }: { sessionId: string }) {
   const { snapshot, error, connection } = useRuntime();
   return <>
     <DashboardHeader connection={connection} />
-    <details className="session-settings" open={snapshot ? undefined : true}>
-      <summary>Session settings</summary>
-      <div className="session-body">
-        <p className="session-line">
-          <span>{snapshot?.session_id ?? sessionId}</span>
-          <span>{snapshot ? `Revision ${snapshot.revision} · contract v${snapshot.contract_version}` : error ? 'Session unavailable' : 'Connecting to session…'}</span>
-        </p>
-        <SessionForm sessionId={sessionId} />
-      </div>
-    </details>
     {error && <p role="alert" className="error">{error}</p>}
+    {error && !snapshot && <section className="session-body"><SessionForm sessionId={sessionId} /></section>}
     {snapshot && <EvolutionMonitor standalone />}
   </>;
 }
 
 function DashboardHeader({ connection }: { connection: string }) {
+  const gameUrl = gamePageUrl(window.location.href, import.meta.env.VITE_GAME_URL, import.meta.env.DEV);
   return (
     <header className="workspace-bar">
       <h1 className="workspace-brand">
         <img src={dashboardLogo} alt="Darwin Engine" width={2172} height={724} />
       </h1>
+      <a className="game-link" href={gameUrl}>Open game</a>
       <span className="connection-badge" role="status" data-state={connection} aria-label={`Connection: ${connection}`}>{connection}</span>
     </header>
   );
