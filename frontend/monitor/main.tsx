@@ -18,8 +18,9 @@ function SessionForm({ sessionId }: { sessionId?: string }) {
 }
 
 function SessionMonitor({ sessionId }: { sessionId: string }) {
-  const { snapshot, error } = useRuntime();
+  const { snapshot, error, connection } = useRuntime();
   return <>
+    <DashboardHeader connection={connection} />
     <details className="session-settings" open={snapshot ? undefined : true}>
       <summary>Session settings</summary>
       <div className="session-body">
@@ -35,22 +36,28 @@ function SessionMonitor({ sessionId }: { sessionId: string }) {
   </>;
 }
 
-function MonitorApp() {
-  return <main className="monitor-page">
+function DashboardHeader({ connection }: { connection: string }) {
+  return (
     <header className="workspace-bar">
       <div className="workspace-brand">
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M5 18V6m0 9c8 0 6-9 13-9" stroke="currentColor" strokeWidth="2"/>
           <circle cx="5" cy="18" r="3" fill="currentColor"/><circle cx="5" cy="5" r="2.5" fill="currentColor"/><circle cx="18" cy="6" r="3" fill="currentColor"/>
-        </svg><strong>Darwin</strong><span>/</span> Dashboard
+        </svg><h1>Darwin Engine</h1>
       </div>
+      <span className="connection-badge" role="status" data-state={connection} aria-label={`Connection: ${connection}`}>{connection}</span>
     </header>
+  );
+}
+
+function MonitorApp() {
+  return <main className="monitor-page">
+
     {sessionId ? <RuntimeProvider sessionId={sessionId}><SessionMonitor sessionId={sessionId} /></RuntimeProvider>
-      : <section className="session-body" aria-labelledby="monitor-session-title">
-        <h1 id="monitor-session-title">Evolution Monitor</h1>
-        <p>Open a game session to view its evolution.</p>
+      : <><DashboardHeader connection="No session" /><section className="session-body" aria-labelledby="monitor-session-title">
+        <h2 id="monitor-session-title">Open a session</h2>
         <SessionForm />
-      </section>}
+      </section></>}
   </main>;
 }
 

@@ -12,7 +12,7 @@ async (page) => {
   let stage = 'fixture';
   try {
     await p.goto('http://127.0.0.1:5174/');
-    await p.getByRole('heading', { name: 'Evolution Monitor' }).waitFor();
+    await p.getByRole('heading', { name: 'Darwin Engine' }).waitFor();
     const fixture = await p.evaluate(async () => {
       const runtimeUrl = performance.getEntriesByType('resource').find(entry => new URL(entry.name).pathname.endsWith('/frontend/src/shared/runtime.tsx'))?.name;
       if (!runtimeUrl) throw new Error('Start the monitor dev server to load the test fixture.');
@@ -53,13 +53,13 @@ async (page) => {
       return route.fulfill({ json: snapshot });
     });
     const panel = p.getByRole('region', { name: 'Scene preparation and activation' });
-    const connectionStatus = p.locator('.island-context').getByRole('status');
+    const connectionStatus = p.locator('.workspace-bar').getByRole('status');
     async function open() {
       const start = requests.length;
       await p.goto('http://127.0.0.1:5174/?session=session_mock');
-      await p.getByRole('button', { name: 'Activity View', exact: true }).click();
-      await p.getByRole('button', { name: 'Build tools', exact: true }).click();
-      await connectionStatus.filter({ hasText: 'Connection: connected.' }).waitFor();
+      await p.getByRole('tab', { name: 'Overview', exact: true }).click();
+      await p.getByRole('tab', { name: 'Build tools', exact: true }).click();
+      await connectionStatus.filter({ hasText: /^connected$/ }).waitFor();
       return start;
     }
     function setStatus(status) {
@@ -96,8 +96,8 @@ async (page) => {
     const requestsBeforeRecovery = requests.length;
     failRequest = false;
     await p.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await connectionStatus.filter({ hasText: 'Connection: offline.' }).waitFor();
-    await connectionStatus.filter({ hasText: 'Connection: connected.' }).waitFor();
+    await connectionStatus.filter({ hasText: /^offline$/ }).waitFor();
+    await connectionStatus.filter({ hasText: /^connected$/ }).waitFor();
     await panel.getByText('Persisted scene recipe', { exact: true }).waitFor();
     check(snapshot.last_event_id === cursorBeforeRecovery, 'Recovery changed the test cursor');
     check(requests.slice(requestsBeforeRecovery).some(request => request.url.endsWith('/scenes/' + scene.recipe.scene_id)),

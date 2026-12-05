@@ -11,7 +11,7 @@
   let stage = 'setup';
   try {
     await p.goto('http://127.0.0.1:5174/');
-    await p.getByRole('heading', { name: 'Evolution Monitor' }).waitFor();
+    await p.getByRole('heading', { name: 'Darwin Engine' }).waitFor();
     const fixture = await p.evaluate(async () => {
       const runtimeUrl = performance.getEntriesByType('resource').find(entry => new URL(entry.name).pathname.endsWith('/frontend/src/shared/runtime.tsx'))?.name;
       if (!runtimeUrl) throw new Error('Start the monitor dev server to load the test fixture.');

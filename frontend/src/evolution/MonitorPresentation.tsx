@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useRuntime } from '../shared/runtime';
 import { GenerationPicker } from './MonitorTools';
 import { AgentIsland } from './AgentIsland';
@@ -7,46 +7,60 @@ import { useMonitorScenes } from './monitorScenes';
 import './island.css';
 
 const viewKey = 'darwin.monitor.presentation';
-type Presentation = 'island' | 'activity';
-function readView(): Presentation {
-  try { return sessionStorage.getItem(viewKey) === 'activity' ? 'activity' : 'island'; }
-  catch { return 'island'; }
+const views = ['Overview', 'Agent Island', 'Evidence', 'Build tools'] as const;
+export type MonitorView = typeof views[number];
+function readView(options: readonly MonitorView[]): MonitorView {
+  try {
+    const saved = sessionStorage.getItem(viewKey);
+    if (saved === 'activity') return 'Overview';
+    return options.find(view => view === saved) ?? 'Agent Island';
+  } catch { return 'Agent Island'; }
 }
 
-export function MonitorPresentation({ children }: { children: ReactNode }) {
+export function MonitorPresentation({ standalone, children }: { standalone: boolean;
+  children: (view: MonitorView, changeView: (view: MonitorView) => void) => ReactNode }) {
   const runtime = useRuntime();
   const { snapshot, selectedGenerationId, connection, scriptedDirector, dataMode, viewMode } = runtime;
-  const [view, setView] = useState(readView);
+  const options = standalone ? views : views.slice(0, 2);
+  const [view, setView] = useState(() => readView(options));
+  const panel = useId();
   const scenes = useMonitorScenes();
   const state = deriveIslandState({ ...runtime, local: dataMode === 'local',
     sceneRecords: Object.values(scenes).flatMap(detail => detail.record ? [detail.record] : []) });
-  function changeView(next: Presentation) {
+  function changeView(next: MonitorView) {
     setView(next);
     try { sessionStorage.setItem(viewKey, next); } catch { /* Optional tab preference. */ }
   }
-  return <section className="monitor-presentation" aria-label="Evolution Monitor presentations">
-    <header className="island-header">
-      <div><span className="eyebrow">Darwin Engine / observation deck</span><h2>Evolution Monitor</h2></div>
-      <nav aria-label="Monitor view">
-        <button aria-pressed={view === 'island'} onClick={() => changeView('island')}>Agent Island</button>
-        <button aria-pressed={view === 'activity'} onClick={() => changeView('activity')}>Activity View</button>
-      </nav>
-    </header>
+  return <section className="monitor-presentation" aria-label="Darwin Engine views">
+    {!standalone && <h2>Darwin Engine</h2>}
+    <div className="view-bar"><div className="workspace-views" role="tablist" aria-label="Dashboard views">
+      {options.map((name, i) => <button key={name} role="tab" id={panel + i} aria-controls={panel}
+        aria-selected={view === name} tabIndex={view === name ? 0 : -1} onClick={() => changeView(name)}
+        onKeyDown={event => {
+          const n = options.length;
+          const index = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[event.key];
+          if (index === undefined) return;
+          event.preventDefault();
+          changeView(options[index]);
+          document.getElementById(panel + index)?.focus();
+        }}>{name}</button>)}
+    </div></div>
     <div className="island-context">
-      <span className="island-connection" role="status">Connection: {connection}. {dataMode === 'local' ? 'No Game Master connected.'
-        : connection !== 'connected' ? 'Displayed records may be stale.' : ''}</span>
+      {!standalone && <span role="status">{dataMode === 'local' ? 'No Game Master connected.' : connection}</span>}
       {scriptedDirector && <span className="pill">Scripted director</span>}
       <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>
     </div>
     {dataMode !== 'local' && <div className="island-generation"><div><GenerationPicker /></div>
       <span>{selectedGenerationId ? 'Historical selection · static recorded state' : 'Following latest generation'}</span>
     </div>}
-    <div hidden={view !== 'island'}>
-      <AgentIsland state={state} active={view === 'island' && !(dataMode === 'local' && viewMode === 'play')}
+    <div role="tabpanel" id={panel} aria-labelledby={panel + options.indexOf(view)}>
+    <div hidden={view !== 'Agent Island'}>
+      <AgentIsland state={state} active={view === 'Agent Island' && !(dataMode === 'local' && viewMode === 'play')}
         idleMotion={!selectedGenerationId && (dataMode === 'local' || connection === 'connected')}
-        onActivity={() => changeView('activity')} />
+        onActivity={() => changeView('Overview')} />
     </div>
     {/* Keep disclosures and existing scene reads mounted across presentation changes. */}
-    <div hidden={view !== 'activity'}>{children}</div>
+    <div hidden={view === 'Agent Island'}>{children(view, changeView)}</div>
+    </div>
   </section>;
 }

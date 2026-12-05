@@ -7,7 +7,7 @@ import type { FactKey } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { collectEvolutionEvidence, generationFailure } from './evidence';
 import { RouteComparison } from './RouteComparison';
-import { MonitorPresentation } from './MonitorPresentation';
+import { MonitorPresentation, type MonitorView } from './MonitorPresentation';
 import { MonitorSceneProvider } from './monitorScenes';
 
 const factLabels: Record<FactKey, string> = {
@@ -33,7 +33,7 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
   const observed = state.events.filter(event => event.type !== 'command.rejected');
 
   return <section className="monitor local-monitor" aria-labelledby="monitor-title">
-    <div className="panel-heading"><h2 id="monitor-title">Activity View</h2></div>
+    <div className="panel-heading"><h2 id="monitor-title">Overview</h2></div>
     <p className="muted">No Game Master connected.</p>
     <h3>Current facts</h3>
     <dl className="facts">
@@ -50,12 +50,13 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
 }
 
 export function EvolutionMonitor({ standalone = false }: { standalone?: boolean }) {
-  return <MonitorSceneProvider><MonitorPresentation><ActivityView standalone={standalone} /></MonitorPresentation></MonitorSceneProvider>;
+  return <MonitorSceneProvider><MonitorPresentation standalone={standalone}>{(view, setView) =>
+    <SessionDetails standalone={standalone} view={view} setView={setView} />
+  }</MonitorPresentation></MonitorSceneProvider>;
 }
 
-function ActivityView({ standalone }: { standalone: boolean }) {
-  const [view, setView] = useState<'Overview' | 'Evidence' | 'Build tools'>('Overview');
-  const { snapshot, generation: currentGeneration, events, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
+function SessionDetails({ standalone, view, setView }: { standalone: boolean; view: MonitorView; setView: (view: MonitorView) => void }) {
+  const { snapshot, generation: currentGeneration, events, selectedGenerationId, selectGeneration, dataMode, local } = useRuntime();
   const root = useDisclosurePreferences(snapshot?.session_id);
   const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
   useEffect(() => {
@@ -88,21 +89,13 @@ function ActivityView({ standalone }: { standalone: boolean }) {
         </> : <p className="muted">{generation ? 'No proposal selected yet.' : 'Waiting for a generation.'}</p>}
       </section>;
 
-  return <section ref={root} className="monitor" aria-labelledby="monitor-title">
+  return <section ref={root} className="monitor" aria-label="Session details">
     <div className="panel-heading">
-      <h1 id="monitor-title">Activity View</h1>
       {standalone && snapshot && <dl className="workspace-counts">
         <div><dt>Generations</dt><dd>{snapshot.generation_summaries.length}</dd></div>
         <div><dt>Recent events</dt><dd>{events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id).length}</dd></div>
       </dl>}
     </div>
-    {standalone && <div className="view-bar">
-      <div className="workspace-views" role="group" aria-label="Dashboard views">
-        {(['Overview', 'Evidence', 'Build tools'] as const).map(name =>
-          <button key={name} aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>)}
-      </div>
-      <span className="workspace-mode">{connection}</span>
-    </div>}
     {selectedGenerationId && <p className="notice">Pinned generation {selectedGenerationId} {standalone && view !== 'Overview' && <button onClick={() => selectGeneration(null)}>Follow latest</button>}</p>}
     <div hidden={standalone && view !== 'Overview'}>
     <EvolutionTree inspectProposal={(id, candidate) => {
