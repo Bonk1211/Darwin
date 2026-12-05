@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { EvolutionMonitor } from '../src/evolution/EvolutionMonitor';
 import { RuntimeProvider, useRuntime } from '../src/shared/runtime';
 import '../src/styles.css';
+import dashboardLogo from '../../slides materials/01-logo-branching-gateway.png';
 import './typography.css';
 import './workspace.css';
 
@@ -39,12 +40,9 @@ function SessionMonitor({ sessionId }: { sessionId: string }) {
 function DashboardHeader({ connection }: { connection: string }) {
   return (
     <header className="workspace-bar">
-      <div className="workspace-brand">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M5 18V6m0 9c8 0 6-9 13-9" stroke="currentColor" strokeWidth="2"/>
-          <circle cx="5" cy="18" r="3" fill="currentColor"/><circle cx="5" cy="5" r="2.5" fill="currentColor"/><circle cx="18" cy="6" r="3" fill="currentColor"/>
-        </svg><h1>Darwin Engine</h1>
-      </div>
+      <h1 className="workspace-brand">
+        <img src={dashboardLogo} alt="Darwin Engine" width={2172} height={724} />
+      </h1>
       <span className="connection-badge" role="status" data-state={connection} aria-label={`Connection: ${connection}`}>{connection}</span>
     </header>
   );
