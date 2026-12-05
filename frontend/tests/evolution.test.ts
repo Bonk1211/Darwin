@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { EngineEvent, Evidence, FixtureBundle } from '../../contracts/types';
-import { collectEvolutionEvidence } from '../src/evolution/evidence.ts';
+import { collectEvolutionEvidence, comparePreparedRoute } from '../src/evolution/evidence.ts';
 
 const fixture = JSON.parse(
   readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8'),
@@ -64,4 +64,33 @@ test('discovered-route fixture links committed completion without a stated goal'
     assert.equal(recovered.observations.length, result.observations.length);
     assert.deepEqual(recovered.consequences, []); // Missing event details must not be fabricated.
   }
+});
+
+test('route comparison uses proposals published before discovery, not the resulting continuation', () => {
+  const result = comparePreparedRoute(fixture.snapshot, fixture.generations, fixture.events)!;
+  assert.equal(result.route.event_id, 9);
+  assert.equal(result.record?.generation_id, 'gen_initial');
+  assert.equal(result.proposed?.event_id, 2);
+  assert.equal(result.candidates.length, 2);
+  assert.ok(result.candidates.every(candidate => candidate.gateInteractions.length === 0 && !candidate.activatesSideRamp && !candidate.gateBarrier));
+  const initial = fixture.generations[0];
+  const includesGate = { ...initial, candidates: initial.candidates.map((candidate, index) => index ? candidate : {
+    ...candidate, interactions: [{ interaction_id: 'toggle_gate_1', entity_id: 'gate_1', type: 'toggle' as const, parameters: { target_entity_id: 'gate_1' } }],
+    navigation_patch: { activate_region_ids: [], barrier_updates: [{ barrier_id: 'gate_edge', open: true }] },
+  }) };
+  const declared = comparePreparedRoute(fixture.snapshot, [includesGate], fixture.events)!.candidates[0];
+  assert.deepEqual(declared.gateInteractions, ['toggle (toggle_gate_1)']);
+  assert.equal(declared.gateBarrier?.open, true);
+});
+
+test('route comparison needs observed action and matching prior history; facts alone are insufficient', () => {
+  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, []), null);
+  const withoutProposals = fixture.events.filter(event => event.type !== 'candidates.proposed');
+  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, withoutProposals)?.record, undefined);
+  assert.deepEqual(comparePreparedRoute(fixture.snapshot, [], fixture.events)?.candidates, []);
+  const otherBranch = fixture.events.map(event => ({ ...event, branch_id: 'other_branch' }));
+  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, otherBranch), null);
+  const later = fixture.events.find(event => event.type === 'candidates.proposed' && event.generation_id === 'gen_continuation')!;
+  const missingLatest: EngineEvent = { ...later, event_id: 8, revision: 1, generation_id: 'gen_unavailable' };
+  assert.equal(comparePreparedRoute(fixture.snapshot, fixture.generations, [...fixture.events, missingLatest])?.record, undefined);
 });

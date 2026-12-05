@@ -1,17 +1,24 @@
 ﻿async (page) => {
   // Run with the Playwright browser tool's filename option, or call this function
-  // with a Playwright Page. Requires a VITE_DATA_MODE=live game on 5175 and MOCK API 8000.
+  // with a Playwright Page. Requires a VITE_DATA_MODE=live game on 5175 and monitor dev server on 5174.
   // This is a controlled component test, not a live generation demonstration.
-  const api = 'http://127.0.0.1:8000/api/v1';
-  const initial = await (await page.request.get(`${api}/sessions/session_mock`)).json();
-  const records = await Promise.all(initial.generation_summaries.map(async item =>
-    (await page.request.get(`${api}/sessions/session_mock/generations/${item.generation_id}`)).json()));
-  let snapshot = initial;
-  const p = await page.context().newPage();
+  let initial, records, snapshot;
+  const context = await page.context().browser().newContext();
+  const p = await context.newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   let stage = 'setup';
   try {
+    await p.goto('http://127.0.0.1:5174/');
+    await p.getByRole('heading', { name: 'Evolution Monitor' }).waitFor();
+    const fixture = await p.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').find(entry => entry.name.includes('/contracts/fixtures/demo.json'))?.name;
+      if (!url) throw new Error('The monitor dev server did not load the canonical MOCK fixture.');
+      return (await import(url)).default;
+    });
+    initial = fixture.snapshot;
+    records = fixture.generations;
+    snapshot = initial;
     await p.addInitScript(() => {
       window.__plays = []; window.__pauses = [];
       window.EventSource = class {
@@ -72,5 +79,5 @@
     await root.getByRole('button', { name: 'Mute', exact: true }).click();
     check((await p.evaluate(() => window.__pauses)).includes('/assets/line_7.mp3'), 'Mute must stop active playback');
     return { historicalAudioSkipped: true, captionsMatchPlayback: true, serialPlayback: true, cancellation: true, branchReset: true, mute: true };
-  } catch (error) { throw new Error(stage + ': ' + error.message + ' errors=' + errors.join(';') + ' ' + JSON.stringify(await p.evaluate(() => ({plays:window.__plays,pauses:window.__pauses,caption:document.querySelector('section[aria-label="Narration and captions"] .caption')?.textContent})))); } finally { await p.close(); }
+  } catch (error) { throw new Error(stage + ': ' + error.message + ' errors=' + errors.join(';') + ' ' + JSON.stringify(await p.evaluate(() => ({plays:window.__plays,pauses:window.__pauses,caption:document.querySelector('section[aria-label="Narration and captions"] .caption')?.textContent})))); } finally { await context.close(); }
 }
