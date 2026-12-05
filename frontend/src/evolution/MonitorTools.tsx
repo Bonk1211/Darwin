@@ -2,12 +2,11 @@ import { EntityInspector } from './EntityInspector';
 import { useRuntime } from '../shared/runtime';
 import { JudgeControls } from './JudgeControls';
 import { Captions } from './Narration';
+import { SceneStatusPanel } from './SceneStatusPanel';
 
 export function MonitorTools() {
   const { snapshot, generation, events, connection, historyUnavailable, selectedGenerationId, selectGeneration } = useRuntime();
   const scoped = events.filter(e => e.session_id === snapshot?.session_id && e.branch_id === snapshot.branch_id);
-  const scenes = snapshot?.scene_summaries.filter(s => s.generation_id === generation?.generation_id) ?? [];
-  const sceneEvents = scoped.filter(e => e.type === 'scene.prepared' || e.type === 'scene.failed' || e.type === 'scene.activated');
   const original = new URLSearchParams(window.location.search).get('original');
   const originalUrl = new URL(window.location.href);
   originalUrl.searchParams.delete('original');
@@ -20,19 +19,7 @@ export function MonitorTools() {
       <option value="">Follow latest</option>
       {snapshot?.generation_summaries.map(g => <option key={g.generation_id} value={g.generation_id}>{g.generation_id} · {g.status}</option>)}
     </select>
-    <h3>Scene preparation and activation</h3>
-    {generation && <p>{generation.parent_generation_id ?? 'Prepared world'} → {generation.generation_id} · {generation.status}</p>}
-    <p>{generation && snapshot?.active_generation_id === generation.generation_id ? 'This generation is the active scene.' : 'The inspected generation is not the active scene.'}</p>
-    {!scenes.length && <p className="muted">{generation?.selection && generation.status !== 'planning' && generation.status !== 'selecting'
-      ? 'No scene recipe: the selected continuation reuses the prepared world.' : 'No scene recipe recorded for this generation.'}</p>}
-    {scenes.map(scene => <article className="candidate" key={scene.scene_id}>
-      <h4>Scene {scene.scene_id} · {scene.status}</h4>
-      {scene.status === 'awaiting_client' && <p>Recipe prepared; awaiting browser readiness and backend activation. Not yet playable.</p>}
-      {scene.status === 'active' && <p>Activated by the backend after the browser reported ready.</p>}
-      {scene.status === 'superseded' && <p>Obsolete recipe; it can never activate.</p>}
-      {sceneEvents.filter(e => e.scene_id === scene.scene_id).map(e => <p key={e.event_id} className={e.type === 'scene.failed' ? 'error' : undefined}>
-        Event #{e.event_id}: {e.type}{e.type === 'scene.failed' ? ` (${e.payload.code}); the world was not changed.` : ''}</p>)}
-    </article>)}
+    <SceneStatusPanel />
     <details><summary>Source and outcome references</summary>
       <p>Trigger: {generation?.trigger.kind ?? 'Not recorded'} · milestones: {generation?.trigger.milestone_ids.join(', ') || 'None'}</p>
       <p>Pre-selection revision: {generation?.pre_selection_revision ?? 'Unavailable'}</p>
@@ -43,7 +30,12 @@ export function MonitorTools() {
     <details><summary>Committed generation outcomes</summary>
       {generation?.outcome_event_ids.length ? generation.outcome_event_ids.map(id => {
         const event = scoped.find(e => e.event_id === id);
-        return <p key={id}>Event #{id}: {event?.type === 'objective.completed' ? 'Completed ' + event.payload.objective_id : event?.type === 'outcome.committed' ? event.payload.detail : event?.type ?? 'Details unavailable in retained history'}</p>;
+        return <p key={id}>Event #{id}: {event?.type === 'objective.completed' ? 'Completed ' + event.payload.objective_id
+          : event?.type === 'outcome.committed' ? event.payload.detail
+          : event?.type === 'system.error' ? `${event.payload.code}: ${event.payload.message}`
+          : event?.type === 'generation.rejected' ? event.payload.reason
+          : event?.type === 'scene.failed' ? `Scene preparation failed: ${event.payload.code}`
+          : event?.type ?? 'Details unavailable in retained history'}</p>;
       }) : <p>No outcome references recorded.</p>}
     </details>
     <EntityInspector />
