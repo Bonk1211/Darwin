@@ -69,3 +69,9 @@ Apple M4 / 24 GiB, Chrome 158.0.0.0, Vite development build, emulated viewport 1
 | Side route / seal collected | 7200 | 8.3 | 9.2 | 1133 | 219218 |
 
 All p95 results are below 33.3 ms. [Machine-readable measurements](evidence/tunic-route-benchmarks.json). Final captures: [Play](evidence/tunic-view-final-play.jpg), [Demo](evidence/tunic-view-final-demo.jpg), [narrow Demo](evidence/tunic-view-final-narrow.jpg), [collected seal](evidence/tunic-view-final-seal.jpg). Earlier captures remain historical comparison evidence.
+
+### Final independent review and correction
+
+A fresh code reviewer found the gate's gold handle outside the E interaction radius. The handle and open-state click target now share an inward offset of `[0.78,0.88,0.26]` relative to the unchanged authoritative gate anchor. A regression checking E from both sides of the handle in both gate states failed at the old offset and passes after the correction; all 95 frontend tests and the build pass. Existing screenshots/benchmarks precede this small handle relocation; no camera, geometry count, navigation or gameplay-rule change was made. No Critical or Minor review findings were raised. Native checks and the edited-save limitation remain as disclosed above.
+
+After correction, actual keyboard traversal reached `[2.266,0,5.266]`; E opened and closed the gate at the same position, with the correct nearby prompt in each state. Mesh clicks also opened and closed it successfully. The final Play capture was refreshed after this fix; other comparison captures remain pre-fix.

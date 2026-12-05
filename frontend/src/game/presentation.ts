@@ -18,3 +18,5 @@ export function dragonLookTarget(mood: LocalState['dragon']): Vec3 | null {
   if (mood === 'alert') return [6.5, 2, 10];
   return null;
 }
+
+export const gateHandlePosition: Vec3 = [.78, .88, .26];

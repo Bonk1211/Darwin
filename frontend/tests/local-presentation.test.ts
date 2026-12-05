@@ -39,3 +39,18 @@ test('dragon attention points to the causal prop or guarded threshold', () => {
   first[0]=100;
   assert.deepEqual(dragonLookTarget('distracted'),[7.5,0,4.5]);
 });
+
+test('standing beside either side of the gate handle offers E for opening and closing', async () => {
+  const { gateHandlePosition } = await import('../src/game/presentation.ts');
+  const { nearestUse } = await import('../src/game/input.ts');
+  const { initialState, SCENARIO } = await import('../src/game/local/scenario.ts');
+  const gate = SCENARIO.entities.find(entity => entity.id === 'gate_1')!;
+  for (const open of [false, true]) {
+    for (const side of [-.18, .18]) {
+      const state = initialState('handle');
+      state.gateOpen = open;
+      state.player.position = [gate.position[0] + gateHandlePosition[0] + side, 0, gate.position[2] + .05];
+      assert.deepEqual(nearestUse(state), { entityId: 'gate_1', action: 'toggle' });
+    }
+  }
+});

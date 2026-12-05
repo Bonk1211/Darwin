@@ -2,7 +2,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Vector3, type Group, type OrthographicCamera } from 'three';
 import { cameraLookAt, cameraOffset, cameraZoom, followTarget } from './camera';
-import { avatarPose, dragonLookTarget } from './presentation';
+import { avatarPose, dragonLookTarget, gateHandlePosition } from './presentation';
 import { primaryAction } from './input';
 import { SCENARIO, type Region } from './local/scenario';
 import type { Action, EntityId, LocalState, Vec3 } from './local/types';
@@ -217,9 +217,11 @@ function Gate({ open }: { open: boolean }) {
       })}
       {[.27, .81, 1.35].map(y => <Part key={y} tint="iron" at={[-side * .75, y, -.027]} size={[1.47, .099, .097]} />)}
     </group>)}
-    <Part tint="goldShade" at={[1.58, .83, .25]} size={[.24, .27, .11]} />
-    <Part shape="post" tint="iron" at={[1.53, 1.02, .21]} size={[.072, .38, .071]} turn={[0, 0, open ? -.55 : .55]} />
-    <Part shape="ball" tint="gold" at={[open ? 1.64 : 1.43, 1.19, .21]} size={[.135, .135, .135]} />
+    <group position={gateHandlePosition}>
+    <Part tint="goldShade" at={[.04, -.05, -.01]} size={[.24, .27, .11]} />
+    <Part shape="post" tint="iron" at={[-.01, .14, -.05]} size={[.072, .38, .071]} turn={[0, 0, open ? -.55 : .55]} />
+    <Part shape="ball" tint="gold" at={[open ? .1 : -.11, .31, -.05]} size={[.135, .135, .135]} />
+    </group>
   </>;
 }
 
@@ -265,7 +267,7 @@ function ScenarioContents({ state, onGroundClick, onUse }: {
         {gate ? <Gate open={state.gateOpen} /> : dragon ? <Dragon mood={state.dragon} reducedMotion={reducedMotion} />
           : seal ? <Seal owned={state.sealOwned} /> : <Bell />}
         {!(seal && state.sealOwned) && <mesh dispose={null} geometry={art.geometry.hitbox}
-          position={gate ? (state.gateOpen ? [1.54, .88, .26] : [0, .83, .48]) : [0, dragon ? .57 : .77, 0]}
+          position={gate ? (state.gateOpen ? gateHandlePosition : [0, .83, .48]) : [0, dragon ? .57 : .77, 0]}
           scale={gate ? (state.gateOpen ? [.4, .88, .42] : [3.3, 1.7, .45]) : dragon ? [1.8, 1.17, 1.77] : [1, 1.55, 1]}
           onClick={(event) => { event.stopPropagation(); onUse(id, primaryAction[id]); }}>
           <meshBasicMaterial visible={false} />
