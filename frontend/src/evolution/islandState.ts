@@ -30,9 +30,9 @@ export interface IslandState {
 }
 
 /** Presentation only. No clocks, commands, requests, or inferred progress percentages. */
-export function deriveIslandState({ snapshot, generation, events, selectedGenerationId, connection, isMock, local = false, sceneRecords = [] }: {
+export function deriveIslandState({ snapshot, generation, events, selectedGenerationId, connection, scriptedDirector, local = false, sceneRecords = [] }: {
   snapshot: WorldSnapshot | null; generation: GenerationRecord | null; events: EngineEvent[];
-  selectedGenerationId: string | null; connection: string; isMock: boolean; local?: boolean; sceneRecords?: SceneRecord[];
+  selectedGenerationId: string | null; connection: string; scriptedDirector: boolean; local?: boolean; sceneRecords?: SceneRecord[];
 }): IslandState {
   const expected = selectedGenerationId ?? snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   const scope = `${snapshot?.session_id ?? 'local'}/${snapshot?.branch_id ?? ''}/${expected ?? ''}`;
@@ -52,7 +52,7 @@ export function deriveIslandState({ snapshot, generation, events, selectedGenera
     s.recipe.scene_id === g.scene_id && s.recipe.source_revision <= snapshot.revision);
   const status = snapshot.generation_summaries.find(s => s.generation_id === g.generation_id)?.status ?? g.status;
   const terminal = ['completed', 'active', 'failed', 'rejected', 'superseded'].includes(status);
-  result.live = !selectedGenerationId && !isMock && connection === 'connected' && !terminal;
+  result.live = !selectedGenerationId && !scriptedDirector && connection === 'connected' && !terminal;
   const [director, darwin, builder, gateway] = roles;
   const set = (role: RoleState, status: IslandStatus, stage: string) => Object.assign(role, { status, stage });
   const choice = g.candidates.find(c => c.candidate_id === g.selection?.selected_candidate_id);
@@ -117,7 +117,7 @@ export function deriveIslandState({ snapshot, generation, events, selectedGenera
   } else if (status === 'failed' || status === 'rejected') {
     roles.filter(r => ['waiting', 'working'].includes(r.status)).forEach(r => set(r, 'unavailable', 'Pipeline stopped before this stage completed'));
   }
-  if (connection !== 'connected' && !isMock) {
+  if (connection !== 'connected') {
     roles.filter(r => r.status === 'working').forEach(r => set(r, 'unavailable', `Connection ${connection} · last recorded: ${r.stage}`));
   }
   result.handoffs = scoped.flatMap<IslandState['handoffs'][number]>(e => {

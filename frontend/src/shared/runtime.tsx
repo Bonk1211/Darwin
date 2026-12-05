@@ -1,19 +1,14 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import fixtureData from '../../../contracts/fixtures/demo.json';
-import type { Command, CommandReceipt, EngineEvent, FixtureBundle, GenerationRecord, HealthResponse, SceneClientResult, SceneErrorCode, WorldSnapshot } from '../../../contracts/types';
+import type { Command, CommandReceipt, EngineEvent, GenerationRecord, HealthResponse, SceneClientResult, SceneErrorCode, WorldSnapshot } from '../../../contracts/types';
 import { decodeLocalState, encodeLocalState, LOCAL_STATE_KEY } from '../game/local/persistence';
 import { api, ApiError, connectEvents } from './api';
 import { createInputSequencer, sceneResultCommand, type InputIntent } from './liveCommands';
 import { createLocalRunId, createLocalRuntime, type LocalRuntime } from './localRuntime';
 import { acceptSnapshot, appendEvent, parseViewMode, resolveDataMode, VIEW_MODE_KEY, type DataMode, type ViewMode } from './state';
 
-// JSON tuples are checked by the backend contract tests.
-const defaultFixture = fixtureData as unknown as FixtureBundle;
-const configuredMode = import.meta.env.VITE_DATA_MODE ?? 'mock';
-type Connection = 'mock' | 'local' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
+type Connection = 'local' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
 
 interface Runtime {
-  mockScenes?: FixtureBundle['scenes'];
   dataMode: DataMode;
   local: LocalRuntime | null;
   snapshot: WorldSnapshot | null;
@@ -28,7 +23,7 @@ interface Runtime {
   health: HealthResponse | null;
   connection: Connection;
   error: string | null;
-  isMock: boolean;
+  scriptedDirector: boolean;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   sendCommand: (command: Command) => Promise<CommandReceipt>;
@@ -54,33 +49,30 @@ function sessionCommandId(): string {
   } catch { return crypto.randomUUID(); }
 }
 
-export function RuntimeProvider({ children, sessionId, preview = false, sample }: {
+export function RuntimeProvider({ children, sessionId }: {
   children: ReactNode;
   sessionId?: string;
-  preview?: boolean;
-  sample?: FixtureBundle;
 }) {
-  const dataMode = resolveDataMode(configuredMode, sessionId, preview);
+  const dataMode = resolveDataMode(import.meta.env.VITE_DATA_MODE, sessionId);
   if (!dataMode) {
-    return <p role="alert" className="error">Invalid VITE_DATA_MODE. Choose mock, local, or live.</p>;
+    return <p role="alert" className="error">Invalid VITE_DATA_MODE. Choose local or live.</p>;
   }
-  return <ConfiguredRuntimeProvider key={`${dataMode}:${sessionId ?? ''}`} dataMode={dataMode} sessionId={sessionId} fixture={sample ?? defaultFixture}>
+  return <ConfiguredRuntimeProvider key={`${dataMode}:${sessionId ?? ''}`} dataMode={dataMode} sessionId={sessionId}>
     {children}
   </ConfiguredRuntimeProvider>;
 }
 
 const storageWarning = 'Local progress could not be saved to this tab. You can keep playing.';
 
-function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
-  children: ReactNode; dataMode: DataMode; sessionId?: string; fixture: FixtureBundle;
+function ConfiguredRuntimeProvider({ children, dataMode, sessionId }: {
+  children: ReactNode; dataMode: DataMode; sessionId?: string;
 }) {
-  const fixtureMode = dataMode === 'mock';
   const sequence = useRef(createInputSequencer());
   const sceneResults = useRef(new Map<string, SceneClientResult>());
   const [local, setLocal] = useState<LocalRuntime | null>(null);
-  const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(fixtureMode ? fixture.snapshot : null);
-  const [generation, setGeneration] = useState<GenerationRecord | null>(fixtureMode ? fixture.generations.at(-1) ?? null : null);
-  const [events, setEvents] = useState<EngineEvent[]>(fixtureMode ? fixture.events : []);
+  const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null);
+  const [generation, setGeneration] = useState<GenerationRecord | null>(null);
+  const [events, setEvents] = useState<EngineEvent[]>([]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [connection, setConnection] = useState<Connection>(dataMode === 'live' ? 'connecting' : dataMode);
   const [error, setError] = useState<string | null>(null);
@@ -96,10 +88,9 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
   const [recoveryCount, setRecoveryCount] = useState(0);
   const [inspected, setInspected] = useState<GenerationRecord | null>(null);
   const [inspectionError, setInspectionError] = useState<string | null>(null);
-  const [historicalGenerations, setHistoricalGenerations] = useState<GenerationRecord[]>(fixtureMode ? fixture.generations : []);
+  const [historicalGenerations, setHistoricalGenerations] = useState<GenerationRecord[]>([]);
   const retiredIds = snapshot?.generation_summaries.filter(item => item.status === 'superseded').map(item => item.generation_id).join(',') ?? '';
   useEffect(() => {
-    if (fixtureMode) { setHistoricalGenerations(fixture.generations); return; }
     setHistoricalGenerations([]);
     if (!snapshot || !retiredIds) return;
     const controller = new AbortController();
@@ -108,7 +99,7 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
       setHistoricalGenerations(results.flatMap(result => result.status === 'fulfilled' && result.value.branch_id === snapshot.branch_id ? [result.value] : []));
     });
     return () => controller.abort();
-  }, [snapshot?.session_id, snapshot?.branch_id, retiredIds, fixtureMode, fixture, recoveryCount]);
+  }, [snapshot?.session_id, snapshot?.branch_id, retiredIds, recoveryCount]);
   const selectionKey = snapshot ? 'darwin.monitor.generation.' + snapshot.session_id : null;
   useEffect(() => {
     try { setSelectedGenerationId(selectionKey ? sessionStorage.getItem(selectionKey) : null); }
@@ -119,20 +110,19 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
     try { if (selectionKey) { if (id) sessionStorage.setItem(selectionKey, id); else sessionStorage.removeItem(selectionKey); } } catch { /* Optional preference. */ }
   }
   async function refreshSnapshot() {
-    if (!snapshot || fixtureMode) return;
+    if (!snapshot) return;
     const next = await api.snapshot(snapshot.session_id);
     setSnapshot(current => acceptSnapshot(current, next));
   }
   useEffect(() => {
     setInspected(null); setInspectionError(null);
     if (!snapshot || !selectedGenerationId) return;
-    if (fixtureMode) { setInspected(fixture.generations.find(record => record.generation_id === selectedGenerationId) ?? null); return; }
     const controller = new AbortController();
     void api.generation(snapshot.session_id, selectedGenerationId, controller.signal).then(record => {
       if (!controller.signal.aborted && record.branch_id === snapshot.branch_id) setInspected(record);
     }).catch(cause => { if (!controller.signal.aborted) setInspectionError(String(cause)); });
     return () => controller.abort();
-  }, [snapshot?.session_id, snapshot?.branch_id, snapshot?.last_event_id, selectedGenerationId, fixtureMode, fixture, recoveryCount]);
+  }, [snapshot?.session_id, snapshot?.branch_id, snapshot?.last_event_id, selectedGenerationId, recoveryCount]);
 
   const latestGenerationId = snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   useEffect(() => {
@@ -357,7 +347,6 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
 
   async function sendCommand(command: Command): Promise<CommandReceipt> {
     if (dataMode === 'local') throw new ApiError(503, 'LOCAL_ONLY', 'Local play uses the local simulation controls.');
-    if (fixtureMode) throw new ApiError(503, 'MOCK_READ_ONLY', 'Fixture preview is read-only. Connect the backend to send commands.');
     if (!snapshot) throw new ApiError(503, 'NO_SESSION', 'Wait for the session to connect.');
     try {
       const receipt = await api.command(snapshot.session_id, command);
@@ -403,9 +392,9 @@ function ConfiguredRuntimeProvider({ children, dataMode, sessionId, fixture }: {
   const expectedGenerationId = selectedGenerationId ?? snapshot?.generation_summaries.at(-1)?.generation_id ?? snapshot?.active_generation_id;
   const candidateRecord = selectedGenerationId ? inspected : generation;
   const visibleGeneration = candidateRecord?.generation_id === expectedGenerationId && candidateRecord?.branch_id === snapshot?.branch_id ? candidateRecord : null;
-  return <RuntimeContext.Provider value={{ dataMode, mockScenes: fixtureMode ? fixture.scenes : undefined, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, latestGeneration: generation, events, health, connection, error: inspectionError ?? error,
+  return <RuntimeContext.Provider value={{ dataMode, local, viewMode, setViewMode, snapshot, generation: visibleGeneration, latestGeneration: generation, events, health, connection, error: inspectionError ?? error,
     selectedGenerationId, selectGeneration, refreshSnapshot, historyUnavailable, historicalGenerations,
-    isMock: dataMode !== 'live' || health?.status === 'mock', sendCommand, sendInput, reportScene }}>{children}</RuntimeContext.Provider>;
+    scriptedDirector: health?.status === 'mock', sendCommand, sendInput, reportScene }}>{children}</RuntimeContext.Provider>;
 }
 
 export function useRuntime(): Runtime {

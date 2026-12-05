@@ -5,7 +5,7 @@ import { judgeAction, judgeConflictMessage } from './judge';
 import { GenerationPicker } from './MonitorTools';
 
 export function JudgeControls() {
-  const { snapshot, generation, health, isMock, connection, refreshSnapshot, selectedGenerationId } = useRuntime();
+  const { snapshot, generation, health, scriptedDirector, connection, refreshSnapshot, selectedGenerationId } = useRuntime();
   const [value, setValue] = useState('false');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
@@ -13,7 +13,7 @@ export function JudgeControls() {
   const attempt = useRef<{ signature: string; commandId: string } | null>(null);
   const { replay: requiresReplay, available } = judgeAction(snapshot, generation);
   const inspectedRecordLoaded = !selectedGenerationId || selectedGenerationId === generation?.generation_id;
-  const enabled = available && inspectedRecordLoaded && health?.demo_tools_enabled && !isMock && connection === 'connected';
+  const enabled = available && inspectedRecordLoaded && health?.demo_tools_enabled && !scriptedDirector && connection === 'connected';
   async function submit() {
     if (!enabled || !snapshot || !generation || pending) return;
     setPending(true); setMessage(''); setReplay(null);

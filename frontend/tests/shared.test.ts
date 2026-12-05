@@ -53,9 +53,8 @@ test('local view preferences do not change monitor data-source selection', () =>
   assert.equal(parseViewMode(null), 'demo');
   assert.equal(resolveDataMode('local'), 'local');
   assert.equal(resolveDataMode('live'), 'live');
-  assert.equal(resolveDataMode('mock'), 'mock');
+  assert.equal(resolveDataMode(), 'live');
+  assert.equal(resolveDataMode('mock'), 'live');
   assert.equal(resolveDataMode('local', 'session_1'), 'live');
-  assert.equal(resolveDataMode('live', undefined, true), 'mock');
-  assert.equal(resolveDataMode('local', undefined, true), 'mock');
   assert.equal(resolveDataMode('invalid'), null);
 });

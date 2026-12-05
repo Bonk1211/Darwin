@@ -13,9 +13,12 @@
     await p.goto('http://127.0.0.1:5174/');
     await p.getByRole('heading', { name: 'Evolution Monitor' }).waitFor();
     const fixture = await p.evaluate(async () => {
-      const url = performance.getEntriesByType('resource').find(entry => entry.name.includes('/contracts/fixtures/demo.json'))?.name;
-      if (!url) throw new Error('The monitor dev server did not load the canonical MOCK fixture.');
-      return (await import(url)).default;
+      const runtimeUrl = performance.getEntriesByType('resource').find(entry => new URL(entry.name).pathname.endsWith('/frontend/src/shared/runtime.tsx'))?.name;
+      if (!runtimeUrl) throw new Error('Start the monitor dev server to load the test fixture.');
+      const fixtureUrl = new URL(runtimeUrl);
+      fixtureUrl.pathname = fixtureUrl.pathname.replace('/frontend/src/shared/runtime.tsx', '/contracts/fixtures/demo.json');
+      fixtureUrl.search = '?import';
+      return (await import(fixtureUrl.href)).default;
     });
     initial = { ...fixture.snapshot, scene_summaries: [] }; // Controlled audio test; scene readiness is tested separately.
     records = fixture.generations;

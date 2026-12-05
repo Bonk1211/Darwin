@@ -26,7 +26,7 @@ export function MonitorTools() {
   const { snapshot, generation, events, connection, historyUnavailable } = useRuntime();
   const scoped = events.filter(e => e.session_id === snapshot?.session_id && e.branch_id === snapshot.branch_id);
   return <section className="monitor-tools" aria-label="Generation history and scene status">
-    <p role="status">Connection: {connection}.{connection !== 'connected' && connection !== 'mock' && ' Displayed records may be stale.'}</p>
+    <p role="status">Connection: {connection}.{connection !== 'connected' && ' Displayed records may be stale.'}</p>
     <ReplayNotice />
     <SceneStatusPanel />
     <details><summary>Source and outcome references</summary>

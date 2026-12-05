@@ -1,11 +1,10 @@
 import type { EngineEvent, WorldSnapshot } from '../../../contracts/types';
 
-export type DataMode = 'mock' | 'local' | 'live';
+export type DataMode = 'local' | 'live';
 
-export function resolveDataMode(configured: string, sessionId?: string, preview = false): DataMode | null {
-  if (preview) return 'mock';
-  if (sessionId) return 'live';
-  return configured === 'mock' || configured === 'local' || configured === 'live' ? configured : null;
+export function resolveDataMode(configured = 'live', sessionId?: string): DataMode | null {
+  if (sessionId || configured === 'mock') return 'live';
+  return configured === 'local' || configured === 'live' ? configured : null;
 }
 
 export type ViewMode = 'play' | 'inspect' | 'demo';

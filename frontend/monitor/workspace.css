@@ -22,7 +22,6 @@
   & .workspace-brand svg { color: #afbd9d; }
   & .workspace-brand strong { color: var(--ivory); font-size: 17px; font-weight: 650; }
   & .workspace-brand span { color: var(--brass); }
-  & .sample-switch { margin: 0; font-size: 13px; }
   & .session-settings { margin: 0; padding: 0; border: 0; }
   & .session-settings > summary { width: fit-content; margin-left: auto; padding: 8px 0; font-size: 13px; }
   & .session-body { margin-block: 4px 12px; }

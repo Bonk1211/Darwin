@@ -6,8 +6,27 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const fixture = require('../../contracts/fixtures/demo.json');
 const origin = process.env.MONITOR_ORIGIN || 'http://127.0.0.1:5174';
+const sessionUrl = `${origin}/?session=${encodeURIComponent(fixture.snapshot.session_id)}`;
 const artifacts = path.resolve(__dirname, '../../runtime/agent-island');
 fs.mkdirSync(artifacts, { recursive: true });
+
+function fixtureResponse(data, pathname) {
+  if (pathname.endsWith('/health')) return { status: 'ok', contract_version: 3, renderer: 'threejs', demo_tools_enabled: false, director_status: 'configured' };
+  if (pathname.includes('/generations/')) return data.generations.find(g => pathname.endsWith('/' + g.generation_id));
+  if (pathname.includes('/scenes/')) return data.scenes.find(s => pathname.endsWith('/' + s.recipe.scene_id));
+  return data.snapshot;
+}
+
+async function attachFixture(context) {
+  await context.addInitScript(() => {
+    window.EventSource = class {
+      constructor() { setTimeout(() => this.onopen?.(), 0); }
+      addEventListener() {}
+      close() {}
+    };
+  });
+  await context.route('**/api/v1/**', route => route.fulfill({ json: fixtureResponse(fixture, new URL(route.request().url()).pathname) }));
+}
 
 async function run() {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -16,7 +35,16 @@ async function run() {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(origin);
+    const emptyRequests = [];
+    page.on('request', request => { if (request.url().includes('/api/v1/')) emptyRequests.push(request.url()); });
+    await page.goto(`${origin}/?sample=active`);
+    await page.getByRole('textbox', { name: 'Game session ID' }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Explore mock tree' }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Agent Island' }).count(), 0);
+    assert.deepEqual(emptyRequests, [], 'An empty dashboard must not create or fetch a session');
+    await attachFixture(context);
+    await page.getByRole('textbox', { name: 'Game session ID' }).fill(fixture.snapshot.session_id);
+    await page.getByRole('button', { name: 'Open session' }).click();
     await page.locator('.island-map-label').first().waitFor();
     await page.screenshot({ path: path.join(artifacts, 'desktop.png'), fullPage: true });
     assert.equal(await page.getByRole('button', { name: 'Agent Island', exact: true }).getAttribute('aria-pressed'), 'true');
@@ -89,15 +117,9 @@ async function run() {
     });
     await live.route('**/api/v1/**', async route => {
       const request = route.request(); requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
-      const url = new URL(request.url()).pathname;
-      let body;
-      if (url.endsWith('/health')) body = { status: 'ok', contract_version: 3, renderer: 'threejs', demo_tools_enabled: false, director_status: 'configured' };
-      else if (url.includes('/generations/')) body = data.generations.find(g => url.endsWith('/' + g.generation_id));
-      else if (url.includes('/scenes/')) body = data.scenes.find(s => url.endsWith('/' + s.recipe.scene_id));
-      else body = data.snapshot;
-      await route.fulfill({ json: body });
+      await route.fulfill({ json: fixtureResponse(data, new URL(request.url()).pathname) });
     });
-    await p.goto(`${origin}/?session=session_mock`);
+    await p.goto(sessionUrl);
     await p.locator('.island-role-buttons button').first().filter({ hasText: 'Working' }).waitFor();
     await p.locator('.island-map-label').first().waitFor();
     const before = requests.length;
@@ -157,12 +179,13 @@ async function run() {
     await live.close();
     assert.deepEqual(errors, []);
     const unsupported = await browser.newContext();
+    await attachFixture(unsupported);
     await unsupported.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...args) { return /webgl/.test(type) ? null : get.call(this, type, ...args); };
     });
     const fallback = await unsupported.newPage();
-    await fallback.goto(origin);
+    await fallback.goto(sessionUrl);
     await fallback.getByRole('button', { name: 'Open Activity View', exact: true }).waitFor();
     await fallback.locator('.island-role-buttons button').nth(2).click();
     assert.equal(await fallback.locator('#island-role-name').innerText(), 'Builder');

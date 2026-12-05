@@ -11,7 +11,7 @@ function input(status: GenerationStatus, patch: Partial<GenerationRecord> = {}) 
   const generation = { ...structuredClone(base), status, ...patch };
   const snapshot = { ...structuredClone(fixture.snapshot), scene_summaries: [],
     generation_summaries: [{ generation_id: generation.generation_id, status, parent_generation_id: null, selected_candidate_id: generation.selection?.selected_candidate_id ?? null }] };
-  return { generation, snapshot, events: [] as EngineEvent[], connection: 'connected', isMock: false, selectedGenerationId: null as string | null };
+  return { generation, snapshot, events: [] as EngineEvent[], connection: 'connected', scriptedDirector: false, selectedGenerationId: null as string | null };
 }
 const states = (value: ReturnType<typeof deriveIslandState>) => value.roles.map(r => r.status);
 
@@ -19,7 +19,7 @@ test('recorded scene lifecycle maps preparation, failure and activation without 
   for (const frame of frames) {
     const generation = frame.generations.at(-1)!;
     const value = deriveIslandState({ snapshot: frame.snapshot, generation, events: [], sceneRecords: frame.scenes,
-      connection: 'mock', isMock: true, selectedGenerationId: null });
+      connection: 'connected', scriptedDirector: true, selectedGenerationId: null });
     assert.equal(value.live, false);
     assert.equal(value.roles[0].status, 'completed');
     assert.equal(value.roles[1].status, 'completed');
@@ -83,11 +83,11 @@ test('missing, mismatched, local and disconnected evidence does not manufacture 
   assert.equal(unknown.roles[2].status, 'unavailable');
 });
 
-test('historical and mock records are static, even when their last recorded stage was working', () => {
+test('historical and scripted records are static, even when their last recorded stage was working', () => {
   const i = input('selecting', { selection: null });
   assert.equal(deriveIslandState(i).live, true);
   assert.equal(deriveIslandState({ ...i, selectedGenerationId: base.generation_id }).live, false);
-  assert.equal(deriveIslandState({ ...i, isMock: true }).live, false);
+  assert.equal(deriveIslandState({ ...i, scriptedDirector: true }).live, false);
 });
 
 test('only new scoped handoffs animate; late events, replay, scope switches and reconnects do not', () => {

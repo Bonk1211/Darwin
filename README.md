@@ -30,7 +30,7 @@ Start each service in its own terminal:
 | Live Three.js game | `VITE_DATA_MODE=live make frontend` | http://127.0.0.1:5173 |
 | Evolution Monitor | `make monitor` | http://127.0.0.1:5174 |
 
-`make backend` loads `backend/.env`. Open the monitor from the game to attach the same session. The monitor consumes state/events; it does not acknowledge scene readiness. `VITE_DATA_MODE=local make frontend` runs the separately labelled offline simulator, with no backend writes. Default mock mode previews labelled fixtures.
+`make backend` loads `backend/.env`. Open the monitor from the game to attach the same session. The monitor consumes state/events; it does not acknowledge scene readiness. The game defaults to live mode. `VITE_DATA_MODE=local make frontend` runs the separately labelled offline simulator, with no backend writes.
 
 ## Runtime flow
 

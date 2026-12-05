@@ -15,7 +15,7 @@ function readView(): Presentation {
 
 export function MonitorPresentation({ children }: { children: ReactNode }) {
   const runtime = useRuntime();
-  const { snapshot, selectedGenerationId, connection, isMock, dataMode, viewMode } = runtime;
+  const { snapshot, selectedGenerationId, connection, scriptedDirector, dataMode, viewMode } = runtime;
   const [view, setView] = useState(readView);
   const scenes = useMonitorScenes();
   const state = deriveIslandState({ ...runtime, local: dataMode === 'local',
@@ -34,16 +34,16 @@ export function MonitorPresentation({ children }: { children: ReactNode }) {
     </header>
     <div className="island-context">
       <span className="island-connection" role="status">Connection: {connection}. {dataMode === 'local' ? 'No Game Master connected.'
-        : connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : ''}</span>
-      {isMock && dataMode !== 'local' && <span className="pill mock">Mock evidence</span>}
+        : connection !== 'connected' ? 'Displayed records may be stale.' : ''}</span>
+      {scriptedDirector && <span className="pill">Scripted director</span>}
       <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>
     </div>
     {dataMode !== 'local' && <div className="island-generation"><div><GenerationPicker /></div>
-      <span>{selectedGenerationId ? 'Historical selection · static recorded state' : isMock ? 'Fixture data · recorded state' : 'Following latest generation'}</span>
+      <span>{selectedGenerationId ? 'Historical selection · static recorded state' : 'Following latest generation'}</span>
     </div>}
     <div hidden={view !== 'island'}>
       <AgentIsland state={state} active={view === 'island' && !(dataMode === 'local' && viewMode === 'play')}
-        idleMotion={!selectedGenerationId && (dataMode === 'local' || isMock || connection === 'connected')}
+        idleMotion={!selectedGenerationId && (dataMode === 'local' || connection === 'connected')}
         onActivity={() => changeView('activity')} />
     </div>
     {/* Keep disclosures and existing scene reads mounted across presentation changes. */}

@@ -55,7 +55,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
 
 function ActivityView({ standalone }: { standalone: boolean }) {
   const [view, setView] = useState<'Overview' | 'Evidence' | 'Build tools'>('Overview');
-  const { snapshot, generation: currentGeneration, events, isMock, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
+  const { snapshot, generation: currentGeneration, events, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
   const root = useDisclosurePreferences(snapshot?.session_id);
   const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
   useEffect(() => {
@@ -95,14 +95,13 @@ function ActivityView({ standalone }: { standalone: boolean }) {
         <div><dt>Generations</dt><dd>{snapshot.generation_summaries.length}</dd></div>
         <div><dt>Recent events</dt><dd>{events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id).length}</dd></div>
       </dl>}
-      {!standalone && isMock && <span className="pill mock">Mock evidence</span>}
     </div>
     {standalone && <div className="view-bar">
       <div className="workspace-views" role="group" aria-label="Dashboard views">
         {(['Overview', 'Evidence', 'Build tools'] as const).map(name =>
           <button key={name} aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>)}
       </div>
-      <span className="workspace-mode" data-mock={isMock}>{isMock ? 'Mock evidence' : connection}</span>
+      <span className="workspace-mode">{connection}</span>
     </div>}
     {selectedGenerationId && <p className="notice">Pinned generation {selectedGenerationId} {standalone && view !== 'Overview' && <button onClick={() => selectGeneration(null)}>Follow latest</button>}</p>}
     <div hidden={standalone && view !== 'Overview'}>
