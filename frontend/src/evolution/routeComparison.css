@@ -1,7 +1,8 @@
 .route-comparison, .monitor-world-events { grid-column: 1 / -1; }
 .monitor-step.route-comparison { container-type: inline-size; padding: 0; overflow: hidden; --route-sage: #b6dfaa; --route-gold: #f2cb78; background: #17221c; }
-.route-comparison-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; border-bottom: 1px solid #3b5043; flex-wrap: wrap; }
-.route-comparison-header h3 { font-size: 20px; margin: 0; }
+.route-comparison-header { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 16px 24px 8px; border-bottom: 1px solid #3b5043; flex-wrap: wrap; }
+.route-comparison .route-comparison-header h3 { margin: 0; }
+.route-comparison-header h3 { font-size: 20px; }
 .route-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; }
 .route-legend span { display: flex; align-items: center; gap: 8px; }
 .route-legend i { display: inline-block; width: 25px; border-top: 3px solid var(--route-sage); }
@@ -56,7 +57,7 @@
   .route-evidence { border-top: 0; border-left: 1px solid #3b5043; max-height: 760px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4d634f #141e19; }
 }
 @container (max-width: 30rem) {
-  .route-comparison-header { padding: 16px; }
+  .route-comparison-header { padding: 12px 16px 8px; }
   .route-comparison-header h3 { font-size: 17px; }
   .route-map-column { padding: 16px 12px; }
   .route-map-region { font-size: 22px; letter-spacing: 0; }
