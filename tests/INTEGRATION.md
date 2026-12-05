@@ -1,5 +1,15 @@
 # Integration evidence
 
+## Main delivery merge — 5 December 2026
+
+Integrated the routed team with incoming main `e9b061d`, retaining removal of mock previews and ordered input dispatch. Contribution cards use the new `scriptedDirector` runtime field; skipped/coalesced input receipts and heartbeat backpressure are both preserved. Final frontend verification: **136 tests**, both builds, canonical contract checks, Agent Island/team-card browser regression and controlled scene regression passed. Backend/contracts are unchanged from the earlier **354-test** verified tree. No paid provider or hosted database trial was repeated.
+
+## Routed team merged with latest main — 5 December 2026
+
+Merged `origin/main` at `fa27b66` into `codex/routed-agent-team`. Retained Agent Island, route timelines, keyboard/viewport changes and portable PostgreSQL tooling. The actual routed-team contribution cards are available under **Activity View → Overview**. Existing keyboard input backpressure is preserved. Controlled API fixtures explicitly return null for legacy agent traces.
+
+Verification: **354 backend tests**, **134 frontend tests**, both production builds and schema/OpenAPI checks passed. Agent Island browser regression passed with an added four-role contribution-card check and narrow layout assertion. Controlled scene regression passed for awaiting, failed, active and superseded records, retrieval errors, recovery and branch isolation; zero mutations, audio, page errors or overflow. Existing bundle-size warnings remain. No hosted database or paid model trial was repeated for this merge; the earlier deadline failures are unresolved.
+
 ## Agent Island and remote dashboard reconciliation — 5 December 2026
 
 Merged upstream `709d7d2` with the local Agent Island implementation, retaining the remote route timelines, game keyboard/viewport fixes and copy cleanup. Resolved the dashboard heading conflict as **Activity View** inside the shared presentation shell. PostgreSQL setup commits are retained in the reconciled history.
@@ -29,6 +39,30 @@ Follow-up integration includes upstream `8d7a85d` (dashboard views/tree, route c
 - Both Vite apps now load `DARWIN_BACKEND_URL` from the same frontend environment directory. A temporary loopback HTTP probe verified both proxies preserve `/api/v1/health` and reach the selected backend. This check is transport configuration evidence, not a live-engine rehearsal.
 - All **114 frontend tests** and both production builds passed. Controlled v3 browser scene and judge regressions passed, including unchanged-cursor recovery, persisted failures, wrong-branch rejection, no monitor mutations/audio and narrow layout. The narration harness now selects its explicit fixture session instead of depending on the operator's default data mode; playback/captions, cancellation, branch reset and mute passed. Stale Vite dependency caches were refreshed and the monitor rendered again.
 - **Full real model/browser rehearsals: 0/5. Successful live backup recording: pending.** The shared backend's HTTP origin is needed to attach both apps without launching a competing writer. Real proposal quality, graphical continuation, timings, FPS and recording are not proven by these controlled checks.
+
+## Real generated bridge completion after proposal repair
+
+Updated the Director instructions to explain movable-player predicates, minimal simultaneous success conditions, automatic bridge activation, authored references and completed interactions. Semantic failures involving references, reachability or scene fit now get one repair even when the other alternative is eligible; a final safe alternative can still be selected. State-ineligible alternatives remain visible. Added two engine regressions covering successful repair and a still-ineligible alternative after the bounded repair.
+
+Hosted trial session `s_a229a49a263d4c769779`, real OpenRouter model `openai/gpt-4.1-mini`, hosted Supabase, real FastAPI and Three.js:
+
+- Gate opening and seal pickup completed. Both next proposals validated; normal ranking selected the cheaper authored bell objective. Completing that bell objective triggered real generation `gen_66f942ad329746e4b8aa` on the final repair code.
+- The selected bridge recipe `scene_f16055a886834fa294d1` prepared in the actual renderer, submitted readiness and activated authoritatively. No candidate override, fake Director or database state edits were used.
+- Actual keyboard controls reached the terrace; canvas clicks crossed the bridge to `[18.49890696961922, 2, 12.497076822339068]` in `far_landing`. Objective `o_cross_bridge_to_escape` and its generation completed. Reload preserved the active bridge and player location. The pinned monitor recovered the scene record with zero POSTs; zero page errors.
+- Held-key heartbeats initially overloaded the hosted command path. The frontend now skips heartbeats while an input is outstanding, while still sending direction changes/stops immediately. The final traversal passed with that fix. Hosted latency remains noticeable; some requests timed out/retried, and snapshot/SSE aborts also occurred on reload. This is functional evidence, not a latency/FPS acceptance claim.
+- Verification: **317 backend tests**, **114 frontend tests**, both frontend builds and diff checks passed. No credentials were changed or committed. Screenshot: `/private/tmp/darwin-hosted-browser.png`; final browser log: `/private/tmp/darwin-real-traversal.log`.
+- Harness adjustments: explicit-session lookup, server-acknowledged keyboard stops, coarse keyboard waypoint tolerance, unobstructed ground clicks and pinning the completed generation in the monitor. Interrupted exploratory runs were not counted as passing rehearsals. This establishes one completed real-provider continuation, not five repeatability trials.
+
+## Hosted Supabase and real OpenRouter browser trial — 5 December 2026
+
+Tested main `26a9bbf` with the configured hosted Supabase project and `DARWIN_DIRECTOR=openai` (`openai/gpt-4.1-mini` through OpenRouter). No scripted Director, API stubs, database state edits or candidate-selection overrides were used. Session: `s_5123dc6bc41f4440b0fa`.
+
+- FastAPI health returned 200, contract v3, renderer threejs, Director configured. Actual browser gate opening and seal pickup committed to hosted Postgres; `retrieve_seal` completed at event 16.
+- Real proposals were persisted. The bridge candidate in `gen_ca7a884b84724e3c895d` failed OBJECTIVE_REACHABLE because its objective required the static bridge entity to move to cell [18,12]. The eligible alternative reused the authored bell and had no scene recipe.
+- The browser rang the bell and clicked back to the requested terrace location. That model-created objective completed at event 47, triggering `gen_308324fa2db8401896d0`.
+- The next generation was rejected after two attempts (event 51), including invented interaction `toggle_bridge_1`, unknown barrier `bridge_activated`, invalid dialogue speaker and inconsistent mechanics. The validator retained the existing world.
+- **Generated-scene readiness, activation and traversal were not reached. This real-provider trial does not pass the full generated-playability gate.** The earlier successful scripted/local trial is distinct evidence.
+- The first continuation harness used sessionStorage for a URL-attached session and requested `/sessions/null`; this harness error was corrected to read the URL session before the successful bell-objective check. No product code was changed.
 
 ## Push reconciliation — latest main 666e90d
 
@@ -196,3 +230,16 @@ The old v2 MOCK process on port 8000 was stopped and replaced with the actual v3
 All 294 backend tests and both canonical schema/OpenAPI drift checks passed after the pull. No canonical contracts were modified by these follow-up monitor changes. Full completion still requires live controls and trusted Three.js rendering/readiness, Supabase integration, five real model/browser trials with timing evidence, and the labelled recording backup. No complete rehearsal is claimed here.
 
 Final frontend verification for this handoff: 107 tests and both production builds passed. The scene-state browser regression also passed after the generation-failure display change. The existing game bundle-size warning remains; no new build failure or schema drift was introduced.
+
+
+## Routed team, real OpenRouter + Supabase (5 December 2026)
+
+See [verified results and screenshots](../docs/scenarios/evidence/agent-team/verification.md). The repeatable gate is `tests/browser/agent-team-live.mjs`. Start the backend with `DARWIN_AGENT_TEAM_ENABLED=true`, real ignored credentials and the schema-version-2 migration; start game/monitor Vite servers on 5173/5174. The runner creates an explicit live session, uses actual keyboard/pointer controls and verifies readiness, crossing, objective completion, narrative delivery, persistence and read-only contribution cards.
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs \
+DARWIN_EVIDENCE_PATH=/private/tmp/darwin-agent-team.json \
+node tests/browser/agent-team-live.mjs
+```
+
+Use an already installed Playwright package and local Chrome (`CHROME_PATH` can override its path). Each invocation creates a real session and can incur model charges. Run only against an authorized test backend. `DARWIN_RUN_LABEL=baseline` allows absent team evidence for the legacy single-Director comparison; mock health is always rejected. Unknown costs remain unknown. The test observes event/readiness timing and does not force gameplay selection or write database state.

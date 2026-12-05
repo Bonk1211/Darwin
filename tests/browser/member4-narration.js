@@ -38,6 +38,7 @@
     });
     await p.route('**/api/v1/**', async route => {
       const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/agents')) return route.fulfill({ json: null });
       const record = records.find(item => path.endsWith('/' + item.generation_id));
       await route.fulfill({ json: path.endsWith('/health')
         ? { status: 'ok', contract_version: initial.contract_version, renderer: 'threejs', demo_tools_enabled: false, director_status: 'not_configured' }

@@ -136,4 +136,3 @@ export function newHandoffs(previous: IslandState | null, current: IslandState) 
   const seen = new Set(previous.handoffs.map(h => h.eventId));
   return current.handoffs.filter(h => !seen.has(h.eventId) && h.eventId > Math.max(previous.cursor, ...seen));
 }
-

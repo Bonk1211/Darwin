@@ -172,3 +172,18 @@ export interface FixtureBundle {
   label: 'MOCK'; snapshot: WorldSnapshot; generations: GenerationRecord[]; scenes: SceneRecord[];
   events: EngineEvent[]; phases: FixturePhase[];
 }
+
+export interface AgentTaskRecord {
+  task_id: string; parent_task_id: string | null;
+  role: 'router' | 'director' | 'builder' | 'narrative'; attempt: number;
+  status: 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
+  requested_model: string; actual_model: string | null;
+  started_at: string | null; ended_at: string | null; duration_ms: number | null;
+  input_tokens: number | null; output_tokens: number | null; cost_usd: number | null;
+  input_artifact: Record<string, unknown>; output_artifact: Record<string, unknown>;
+  validation_errors: string[];
+}
+export interface AgentRunRecord {
+  schema_version: 1; generation_id: string; branch_id: string; source_revision: number;
+  mode: 'team'; status: 'running' | 'completed' | 'failed' | 'cancelled'; tasks: AgentTaskRecord[];
+}

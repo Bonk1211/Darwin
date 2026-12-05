@@ -1,0 +1,191 @@
+"""Bounded game-agent jobs. The Engine owns each job and its durable effects."""
+import asyncio
+import json
+import os
+import uuid
+from datetime import datetime, timezone
+
+from pydantic import ValidationError
+from app.agents import BriefBatch, BuildBatch, NarrativeBatch, ROLE_PROMPTS, assemble
+from app.contracts import AgentTaskRecord
+from app.director import DirectorError, _redact, _secret_values, _predicate_reasons
+from app.model_client import ModelClient
+from app.model_router import ModelPool, ModelRouter
+
+
+def artifact(value):
+    if hasattr(value,'model_dump'): value=value.model_dump(mode='json')
+    value=_redact(value,_secret_values())
+    encoded=json.dumps(value,default=str)
+    return value if len(encoded.encode())<=2500 else {'truncated':True,'preview':encoded[:1800]}
+
+
+class AgentTeam:
+    def __init__(self,client,pool,router_model='openai/gpt-6-luna-decisions'):
+        self.client,self.pool=client,pool
+        self.router=ModelRouter(client,pool,router_model)
+
+    @classmethod
+    def from_env(cls):
+        enabled=os.environ.get('DARWIN_AGENT_TEAM_ENABLED','false').lower()
+        if enabled not in ('true','false'): raise ValueError('DARWIN_AGENT_TEAM_ENABLED must be true or false')
+        if enabled=='false': return None
+        key=os.environ.get('OPENROUTER_API_KEY','').strip()
+        if not key: raise ValueError('OPENROUTER_API_KEY is required for the agent team')
+        return cls(ModelClient(key),ModelPool(os.environ.get('DARWIN_FAST_MODEL','openai/gpt-6-luna'),
+            os.environ.get('DARWIN_REASONING_MODEL','openai/gpt-6-astra')),
+            os.environ.get('DARWIN_ROUTER_MODEL','openai/gpt-6-luna-decisions'))
+
+    def start(self,ctx,*,validate,report):
+        return TeamJob(self,ctx,validate,report)
+
+    async def close(self): await self.client.close()
+
+
+class TeamJob:
+    def __init__(self,team,ctx,validate,report):
+        self.team,self.ctx,self.validate,self.report=team,ctx,validate,report
+        self.deadline=asyncio.get_running_loop().time()+30
+        self.attempt=1
+        self.choices={}
+        self.tasks=set()
+        self.narrative_task=None
+        self.briefs=None
+        self.cancelled=False
+        self.parent=None
+        self.repair_used=False
+        self.rejected_reasons=[]
+        self.records={}
+
+    def spawn(self,coro):
+        task=asyncio.create_task(coro); self.tasks.add(task)
+        return task
+
+    def signal_cancel(self):
+        self.cancelled=True
+        for task in self.tasks:
+            if not task.done(): task.cancel()
+
+    async def cancel(self):
+        self.signal_cancel()
+        await asyncio.gather(*self.tasks,return_exceptions=True)
+
+    async def _call(self,role,model,payload,operation):
+        if self.cancelled: raise asyncio.CancelledError()
+        record=AgentTaskRecord(task_id='agent_'+uuid.uuid4().hex[:20],parent_task_id=self.parent,
+            role=role,attempt=self.attempt,status='running',requested_model=model,
+            started_at=datetime.now(timezone.utc),input_artifact=artifact(payload))
+        start=asyncio.get_running_loop().time()
+        await self.report(record)
+        try:
+            async with asyncio.timeout_at(self.deadline): result=await operation()
+            if role=='router':
+                output={'choices':{k:{'tier':v.tier,'probabilities':v.probabilities} for k,v in result.choices.items()},'questions':result.questions}
+                usage=result.response.get('usage') or {}; actual=result.response.get('model')
+            else:
+                output=result.parsed.model_dump(mode='json'); usage=result.usage or {}; actual=result.actual_model
+            record=record.model_copy(update={'status':'succeeded','actual_model':actual,'output_artifact':artifact(output),
+                'input_tokens':usage.get('input_tokens'),'output_tokens':usage.get('output_tokens'),
+                'cost_usd':usage.get('cost')})
+            return result
+        except asyncio.CancelledError:
+            record=record.model_copy(update={'status':'cancelled'}); raise
+        except Exception as e:
+            message=e.message if isinstance(e,DirectorError) else 'Agent output failed validation.'
+            record=record.model_copy(update={'status':'failed','validation_errors':[message]})
+            if isinstance(e,TimeoutError): raise DirectorError('DIRECTOR_TIMEOUT','Agent team exceeded 30 seconds.') from None
+            raise
+        finally:
+            record=record.model_copy(update={'ended_at':datetime.now(timezone.utc),
+                'duration_ms':(asyncio.get_running_loop().time()-start)*1000})
+            self.records[role]=record
+            await self.report(record)
+            if role=='director': self.parent=record.task_id
+
+    async def _route(self,roles,feedback):
+        decision=await self._call('router',self.team.router.model,{'roles':list(roles),'feedback':feedback},
+            lambda:self.team.router.route(self.ctx,roles=roles,feedback=feedback,deadline=self.deadline))
+        self.choices.update(decision.choices)
+
+    async def _generate(self,role,output_type,briefs=None,feedback=()):
+        model=self.team.pool.model(self.choices[role].tier)
+        payload={'context':self.ctx.model_dump(mode='json'),'repair_feedback':list(feedback)}
+        if briefs is not None:
+            field = 'geometry' if role == 'builder' else 'narrative'
+            payload['briefs'] = {'candidates':[b.model_dump(mode='json') for b in briefs.candidates if getattr(b,field) is not None]}
+        result=await self._call(role,model,payload,lambda:self.team.client.generate(model,ROLE_PROMPTS[role],payload,output_type,deadline=self.deadline))
+        return result.parsed
+
+    async def _skip(self,role):
+        await self.report(AgentTaskRecord(task_id='agent_'+uuid.uuid4().hex[:20],parent_task_id=self.parent,
+            role=role,attempt=self.attempt,status='skipped',requested_model=self.team.pool.model(self.choices[role].tier),
+            output_artifact={'reason':'Director did not request this specialist.'}))
+
+    async def _narrate(self,briefs,feedback=()):
+        if not any(b.narrative for b in briefs.candidates):
+            await self._skip('narrative'); return NarrativeBatch(items=[])
+        batch = await self._generate('narrative',NarrativeBatch,briefs,feedback)
+        expected={b.key:b.narrative for b in briefs.candidates if b.narrative}
+        entities={e.entity_id for e in self.ctx.entities}
+        interactions={i.interaction_id for e in self.ctx.entities for i in e.interactions}
+        bad = len(batch.items)!=len(expected) or {i.key for i in batch.items}!=set(expected)
+        for item in batch.items:
+            brief=expected.get(item.key)
+            for line in item.lines:
+                bad = bad or brief is None or line.speaker_id != brief.speaker_id or line.speaker_id not in entities
+                bad = bad or bool(_predicate_reasons('narrative',line.requires,entities|{self.ctx.player.entity_id},interactions))
+        if bad:
+            error=f'Narrative expected keys {sorted(expected)}, received {[i.key for i in batch.items]}. Return only requested keys, no empty placeholders; preserve requested speakers and existing predicate references.'
+            await self.report(self.records['narrative'].model_copy(update={'status':'failed','validation_errors':[error]}))
+            raise DirectorError('DIRECTOR_MALFORMED',error)
+        return batch
+
+    async def proposals(self):
+        await self._route(('director','builder','narrative'),[])
+        feedback=[]; redo_director=True
+        for attempt in (1,2):
+            self.attempt=attempt
+            failed_role='director'
+            try:
+                if redo_director:
+                    self.briefs=await self._generate('director',BriefBatch,feedback=feedback)
+                    if self.narrative_task:
+                        self.narrative_task.cancel()
+                        await asyncio.gather(self.narrative_task,return_exceptions=True)
+                    self.narrative_task=self.spawn(self._narrate(self.briefs))
+                failed_role='builder'
+                if any(c.geometry for c in self.briefs.candidates):
+                    built=await self._generate('builder',BuildBatch,self.briefs,feedback)
+                else:
+                    await self._skip('builder'); built=BuildBatch(items=[])
+                draft=assemble(self.briefs,built)
+                feedback=self.validate(draft)
+                if not feedback: return draft
+                # Geometry errors are owned by Builder; ambiguous/shared errors require a new Director brief.
+                failed_role='builder' if feedback and all('SCENE_SPEC_FIT' in f or 'scene_spec' in f or 'navigation_patch' in f or 'dimensions_m' in f for f in feedback) else 'director'
+            except (ValidationError,ValueError) as error:
+                feedback=[str(error)[:1000]]
+            except DirectorError as error:
+                if error.code!='DIRECTOR_MALFORMED': raise
+                feedback=[error.message]
+            prior=self.records.get(failed_role)
+            if prior is not None:
+                await self.report(prior.model_copy(update={'status':'failed','validation_errors':feedback}))
+            self.rejected_reasons+=feedback
+            if attempt==2: raise DirectorError('TEAM_REJECTED','; '.join(feedback)[:1000])
+            self.repair_used=True
+            redo_director=failed_role=='director'
+            self.attempt=2
+            await self._route(('director','builder','narrative') if redo_director else ('builder',),feedback)
+        raise AssertionError('unreachable')
+
+    async def narrative(self):
+        if self.narrative_task is None: return NarrativeBatch(items=[])
+        try:
+            return await self.narrative_task
+        except DirectorError as error:
+            if error.code!='DIRECTOR_MALFORMED' or self.repair_used: raise
+            self.repair_used=True; self.attempt=2
+            await self._route(('narrative',),[error.message])
+            self.narrative_task=self.spawn(self._narrate(self.briefs,[error.message]))
+            return await self.narrative_task

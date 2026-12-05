@@ -961,3 +961,32 @@ class FixtureBundle(Contract):
     scenes: Annotated[list[SceneRecord], Field(max_length=MAX_SNAPSHOT_SCENES)]
     events: list[EngineEvent]
     phases: Annotated[list[FixturePhase], Field(min_length=1, max_length=16)]
+
+
+class AgentTaskRecord(Contract):
+    task_id: Id
+    parent_task_id: Id | None = None
+    role: Literal['router','director','builder','narrative']
+    attempt: Annotated[int, Field(ge=1, le=2)]
+    status: Literal['pending','running','succeeded','failed','skipped','cancelled']
+    requested_model: str
+    actual_model: str | None = None
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    duration_ms: Annotated[float, Field(ge=0,allow_inf_nan=False)] | None = None
+    input_tokens: Count | None = None
+    output_tokens: Count | None = None
+    cost_usd: Annotated[float, Field(ge=0,allow_inf_nan=False)] | None = None
+    input_artifact: dict = Field(default_factory=dict)
+    output_artifact: dict = Field(default_factory=dict)
+    validation_errors: list[str] = Field(default_factory=list)
+
+
+class AgentRunRecord(Contract):
+    schema_version: Literal[1] = 1
+    generation_id: Id
+    branch_id: Id
+    source_revision: Count
+    mode: Literal['team'] = 'team'
+    status: Literal['running','completed','failed','cancelled'] = 'running'
+    tasks: Annotated[list[AgentTaskRecord], Field(max_length=16)] = Field(default_factory=list)

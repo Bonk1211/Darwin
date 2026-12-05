@@ -1,0 +1,310 @@
+{
+  "date": "2026-12-05",
+  "method": "Planned five alternating baseline/team sessions; stopped early by user, same browser inputs. Baseline model openai/gpt-6-luna; team Luna Decisions chooses Luna/Astra. Activation statistics condition on observed activation, not all attempts. Task durations include initial trace persistence. DB spans include lock, network and full transaction; not isolated commit latency. Baseline has no role usage instrumentation; unknown cost remains null. No p95 estimate for n=5.",
+  "summary": {
+    "baseline": {
+      "trials": 3,
+      "passed": 3,
+      "start_to_activation_s": {
+        "n": 3,
+        "median": 21.251008987426758,
+        "max": 33.89658188819885
+      }
+    },
+    "team": {
+      "trials": 2,
+      "passed": 0,
+      "start_to_activation_s": {
+        "n": 0,
+        "median": null,
+        "max": null
+      }
+    }
+  },
+  "trials": [
+    {
+      "trial": "1-baseline",
+      "mode": "baseline",
+      "status": "passed",
+      "error": null,
+      "session": "s_69e16377cafb48368ab8",
+      "generation": "gen_e7ae2727dc1f4c08af6a",
+      "scene": "scene_1a7ff7ebc5f84e859e15",
+      "start_to_activation_s": 33.89658188819885,
+      "start_to_prepared_s": 30.09758996963501,
+      "prepared_to_activation_s": 3.7989919185638428,
+      "database_transaction_ms": {
+        "n": 221,
+        "median": 326.01,
+        "max": 2311.343
+      },
+      "tasks": [],
+      "reported_cost_usd": null,
+      "final_region": "far_landing"
+    },
+    {
+      "trial": "1-team",
+      "mode": "team",
+      "status": "failed",
+      "error": "Generation failed",
+      "session": "s_b8d0aa301a3c46ffb660",
+      "generation": "gen_796bd01d34394a14bd52",
+      "scene": null,
+      "start_to_activation_s": null,
+      "start_to_prepared_s": null,
+      "prepared_to_activation_s": null,
+      "database_transaction_ms": {
+        "n": 156,
+        "median": 311.98350000000005,
+        "max": 1986.433
+      },
+      "tasks": [
+        {
+          "role": "router",
+          "attempt": 1,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna-decisions",
+          "actual_model": "openai/gpt-6-luna-decisions-20261006",
+          "duration_ms": 1943.4737500268966,
+          "input_tokens": 2547,
+          "output_tokens": 0,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "director",
+          "attempt": 1,
+          "status": "failed",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": null,
+          "duration_ms": 13563.718834077008,
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost_usd": null,
+          "validation_errors": [
+            "Agent output did not match its schema."
+          ]
+        },
+        {
+          "role": "router",
+          "attempt": 2,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna-decisions",
+          "actual_model": "openai/gpt-6-luna-decisions-20261006",
+          "duration_ms": 1472.4482919555157,
+          "input_tokens": 2555,
+          "output_tokens": 0,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "director",
+          "attempt": 2,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 9739.722250029445,
+          "input_tokens": 5009,
+          "output_tokens": 1343,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "builder",
+          "attempt": 2,
+          "status": "failed",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": null,
+          "duration_ms": 707.5638340320438,
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost_usd": null,
+          "validation_errors": [
+            "Agent output failed validation."
+          ]
+        },
+        {
+          "role": "narrative",
+          "attempt": 2,
+          "status": "failed",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": null,
+          "duration_ms": 1050.986250047572,
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost_usd": null,
+          "validation_errors": [
+            "Agent output failed validation."
+          ]
+        }
+      ],
+      "reported_cost_usd": null,
+      "final_region": "courtyard"
+    },
+    {
+      "trial": "2-baseline",
+      "mode": "baseline",
+      "status": "passed",
+      "error": null,
+      "session": "s_ed99dc9e8b1c4f5c9c57",
+      "generation": "gen_a8695d219557435fab3a",
+      "scene": "scene_3ea0949a879c4da1a6c3",
+      "start_to_activation_s": 16.261057138442993,
+      "start_to_prepared_s": 13.44028615951538,
+      "prepared_to_activation_s": 2.8207709789276123,
+      "database_transaction_ms": {
+        "n": 206,
+        "median": 318.4035,
+        "max": 1961.171
+      },
+      "tasks": [],
+      "reported_cost_usd": null,
+      "final_region": "far_landing"
+    },
+    {
+      "trial": "2-team",
+      "mode": "team",
+      "status": "failed",
+      "error": "Generation failed",
+      "session": "s_6b9d7b0161884f9795d0",
+      "generation": "gen_079e9881cd0946f5a5d8",
+      "scene": null,
+      "start_to_activation_s": null,
+      "start_to_prepared_s": null,
+      "prepared_to_activation_s": null,
+      "database_transaction_ms": {
+        "n": 149,
+        "median": 317.829,
+        "max": 2323.123
+      },
+      "tasks": [
+        {
+          "role": "router",
+          "attempt": 1,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna-decisions",
+          "actual_model": "openai/gpt-6-luna-decisions-20261006",
+          "duration_ms": 1274.0120410453528,
+          "input_tokens": 2545,
+          "output_tokens": 0,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "director",
+          "attempt": 1,
+          "status": "failed",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 6275.093208067119,
+          "input_tokens": 4998,
+          "output_tokens": 1012,
+          "cost_usd": 0,
+          "validation_errors": [
+            "candidate[1]: sound_distraction requires a ring interaction."
+          ]
+        },
+        {
+          "role": "builder",
+          "attempt": 1,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 2729.1185409994796,
+          "input_tokens": 4216,
+          "output_tokens": 236,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "narrative",
+          "attempt": 1,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 4351.885457988828,
+          "input_tokens": 4258,
+          "output_tokens": 431,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "router",
+          "attempt": 2,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna-decisions",
+          "actual_model": "openai/gpt-6-luna-decisions-20261006",
+          "duration_ms": 1353.0375000555068,
+          "input_tokens": 2557,
+          "output_tokens": 0,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "director",
+          "attempt": 2,
+          "status": "succeeded",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": "openai/gpt-6-luna",
+          "duration_ms": 13003.659333102405,
+          "input_tokens": 5011,
+          "output_tokens": 2079,
+          "cost_usd": 0,
+          "validation_errors": []
+        },
+        {
+          "role": "builder",
+          "attempt": 2,
+          "status": "failed",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": null,
+          "duration_ms": 2465.3707079123706,
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost_usd": null,
+          "validation_errors": [
+            "Agent output failed validation."
+          ]
+        },
+        {
+          "role": "narrative",
+          "attempt": 2,
+          "status": "failed",
+          "requested_model": "openai/gpt-6-luna",
+          "actual_model": null,
+          "duration_ms": 2464.2250410979614,
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost_usd": null,
+          "validation_errors": [
+            "Agent output failed validation."
+          ]
+        }
+      ],
+      "reported_cost_usd": null,
+      "final_region": "courtyard"
+    },
+    {
+      "trial": "3-baseline",
+      "mode": "baseline",
+      "status": "passed",
+      "error": null,
+      "session": "s_271769fa70b8478cb6bf",
+      "generation": "gen_ead9ef3fdd31475d899b",
+      "scene": "scene_57d7a8a1d8fc4cc1b206",
+      "start_to_activation_s": 21.251008987426758,
+      "start_to_prepared_s": 18.118715047836304,
+      "prepared_to_activation_s": 3.132293939590454,
+      "database_transaction_ms": {
+        "n": 214,
+        "median": 301.538,
+        "max": 1875.706
+      },
+      "tasks": [],
+      "reported_cost_usd": null,
+      "final_region": "far_landing"
+    }
+  ],
+  "stopped_by_user": true,
+  "incomplete_trial": "3-team interrupted; trials 4 and 5 not run"
+}

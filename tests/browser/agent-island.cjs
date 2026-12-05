@@ -10,8 +10,9 @@ const sessionUrl = `${origin}/?session=${encodeURIComponent(fixture.snapshot.ses
 const artifacts = path.resolve(__dirname, '../../runtime/agent-island');
 fs.mkdirSync(artifacts, { recursive: true });
 
-function fixtureResponse(data, pathname) {
+function fixtureResponse(data, pathname, trace = null) {
   if (pathname.endsWith('/health')) return { status: 'ok', contract_version: 3, renderer: 'threejs', demo_tools_enabled: false, director_status: 'configured' };
+  if (pathname.endsWith('/agents')) return trace;
   if (pathname.includes('/generations/')) return data.generations.find(g => pathname.endsWith('/' + g.generation_id));
   if (pathname.includes('/scenes/')) return data.scenes.find(s => pathname.endsWith('/' + s.recipe.scene_id));
   return data.snapshot;
@@ -95,6 +96,7 @@ async function run() {
     p.on('pageerror', error => errors.push(error.message));
     const requests = [];
     let data = structuredClone(fixture);
+    let trace = null;
     const latest = data.generations.at(-1);
     latest.status = 'planning'; latest.selection = null; latest.candidates = []; latest.validation = []; latest.scene_id = null;
     data.snapshot.generation_summaries.at(-1).status = 'planning';
@@ -117,11 +119,12 @@ async function run() {
     });
     await live.route('**/api/v1/**', async route => {
       const request = route.request(); requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
-      await route.fulfill({ json: fixtureResponse(data, new URL(request.url()).pathname) });
+      await route.fulfill({ json: fixtureResponse(data, new URL(request.url()).pathname, trace) });
     });
     await p.goto(sessionUrl);
     await p.locator('.island-role-buttons button').first().filter({ hasText: 'Working' }).waitFor();
     await p.locator('.island-map-label').first().waitFor();
+    await p.getByText('No agent trace recorded. This generation may use the single Director.').waitFor({ state: 'attached' });
     const before = requests.length;
     for (let i = 0; i < 3; i++) {
       await p.getByRole('button', { name: 'Activity View', exact: true }).click();
@@ -176,6 +179,27 @@ async function run() {
     });
     await p.getByRole('button', { name: 'Open Activity View', exact: true }).click();
     assert.equal(await p.getByRole('button', { name: 'Activity View', exact: true }).getAttribute('aria-pressed'), 'true');
+    // Controlled team evidence must survive the new presentation shell and remain read-only.
+    const generation = data.generations.at(-1);
+    trace = { schema_version: 1, mode: 'team', session_id: data.snapshot.session_id,
+      generation_id: generation.generation_id, branch_id: generation.branch_id,
+      source_revision: generation.source_revision, status: 'completed',
+      tasks: ['router', 'director', 'builder', 'narrative'].map(role => ({
+        task_id: `fixture_${role}`, parent_task_id: null, role, attempt: 1, status: 'succeeded',
+        requested_model: 'controlled-fixture', actual_model: 'controlled-fixture',
+        started_at: null, ended_at: null, duration_ms: 10, input_tokens: null, output_tokens: null,
+        cost_usd: null, input_artifact: {}, output_artifact: { reason: `Controlled ${role} contribution` }, validation_errors: [],
+      })) };
+    await p.reload();
+    await p.getByRole('button', { name: 'Activity View', exact: true }).click();
+    await p.getByRole('button', { name: 'Overview', exact: true }).click();
+    for (const role of ['router', 'director', 'builder', 'narrative']) {
+      await p.locator(`[data-agent-role="${role}"]`).getByText(`Controlled ${role} contribution`, { exact: true }).waitFor();
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.ok(requests.every(r => r.startsWith('GET ')), 'Team evidence must remain read-only');
+    await p.screenshot({ path: path.join(artifacts, 'team-merged-narrow.png'), fullPage: true });
     await live.close();
     assert.deepEqual(errors, []);
     const unsupported = await browser.newContext();
@@ -209,7 +233,7 @@ async function run() {
       assert.equal(await game.locator('.island-surface canvas').count(), 0);
       await local.close();
     }
-    console.log(JSON.stringify({ result: 'passed', checks: ['figure picking', 'keyboard', 'session preference', 'generation selection', 'dashboard disclosures', 'desktop and narrow layouts', 'no duplicate requests or mutations', 'live stage updates', 'late-generation events', 'reduced motion', 'hidden tab', 'disconnection', 'WebGL context loss'], artifacts }, null, 2));
+    console.log(JSON.stringify({ result: 'passed', checks: ['figure picking', 'keyboard', 'session preference', 'generation selection', 'dashboard disclosures', 'desktop and narrow layouts', 'no duplicate requests or mutations', 'live stage updates', 'team contribution cards', 'late-generation events', 'reduced motion', 'hidden tab', 'disconnection', 'WebGL context loss'], artifacts }, null, 2));
   } finally { await browser.close(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

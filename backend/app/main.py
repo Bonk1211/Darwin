@@ -28,7 +28,7 @@ from app.contracts import (
     CreateSessionRequest,
     ErrorResponse,
     Evidence,
-    GenerationRecord,
+    AgentRunRecord, GenerationRecord,
     HealthResponse,
     InterventionRequest,
     SceneRecord,
@@ -457,6 +457,8 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     director = director or director_from_env()
     runtime = EngineRuntime(settings=settings, clock=clock, id_factory=id_factory)
     engine = Engine(runtime, director=director, settings=settings, autorun=autorun)
+    from app.agent_team import AgentTeam
+    engine.team = AgentTeam.from_env() if owns_director and director.name != 'fake' else None
     runtime.commit_listeners.append(engine.on_commit)
 
     @asynccontextmanager
@@ -470,6 +472,7 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
             yield
         finally:
             await engine.stop()
+            if engine.team is not None: await engine.team.close()
             await runtime.stop()
             await store.close()
             if owns_director and hasattr(director, 'close'):
@@ -563,6 +566,13 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
         if record is None:
             api_error(404, 'GENERATION_NOT_FOUND', 'Unknown generation ID.')
         return record
+
+    @app.get('/api/v1/sessions/{session_id}/generations/{generation_id}/agents', response_model=AgentRunRecord | None)
+    async def agent_run(session_id: str, generation_id: str):
+        await runtime.require_session(session_id)
+        record = await runtime.store.get_generation(session_id, generation_id)
+        if record is None: api_error(404, 'GENERATION_NOT_FOUND', 'Unknown generation ID.')
+        return await runtime.store.get_kv(session_id, f'agent_run:{generation_id}')
 
     @app.get('/api/v1/sessions/{session_id}/scenes/{scene_id}', response_model=SceneRecord)
     async def scene(session_id: str, scene_id: str):

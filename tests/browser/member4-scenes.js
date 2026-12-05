@@ -48,6 +48,7 @@ async (page) => {
       if (path.includes('/scenes/')) return failRequest
         ? route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Scene storage unavailable.', retryable: true } } })
         : route.fulfill({ json: scene });
+      if (path.endsWith('/agents')) return route.fulfill({ json: null });
       if (path.includes('/generations/')) return route.fulfill({ json: path.endsWith('/' + base.generation_id)
         ? generation : fixture.generations.find(record => path.endsWith('/' + record.generation_id)) });
       return route.fulfill({ json: snapshot });

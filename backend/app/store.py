@@ -1,9 +1,12 @@
 """Atomic, validated Postgres persistence. Schema is installed only by reviewed migrations."""
 from __future__ import annotations
 
+from psycopg import sql
 import asyncio
 import hashlib
 import json
+import logging
+import time
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -22,7 +25,7 @@ from app.contracts import (CONTRACT_VERSION, MAX_RECIPE_BYTES, MAX_SNAPSHOT_SCEN
                            GenerationSummary, GenerationTrigger, SceneClientResult, SceneRecord, SceneSummary)
 from app.state import WorldState
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 EVENT_ADAPTER: TypeAdapter = TypeAdapter(EngineEvent)
 T = TypeVar('T')
 # Inherited only within one SQL callback; callbacks must not spawn tasks or perform external I/O.
@@ -262,6 +265,7 @@ class Store:
 
     async def transact(self, session_id: str, fn: Callable[[AsyncConnection], Awaitable[T]]) -> T:
         """Lock the session and run one SQL-only callback; all nested Store calls share its transaction."""
+        started = time.perf_counter()
         result = None
         finished = False
         markers = []
@@ -270,6 +274,7 @@ class Store:
                 markers = _ACTIVE.get()[3]
                 result = await fn(db)
                 finished = True
+            logging.getLogger(__name__).info('database.transaction session=%s duration_ms=%.3f', session_id, (time.perf_counter()-started)*1000)
             return result
         except StoreUnavailable:
             # A lost COMMIT response is resolved by persisted identities, never by replaying the callback.
@@ -598,6 +603,8 @@ class Store:
             session=await self._session_row(db,sid)
             await db.execute('INSERT INTO darwin.preselection_snapshots(session_id,generation_id,state,revision,last_event_id) VALUES(%s,%s,%s,%s,%s)',
                              (sid,generation_id,_json(state),state.revision,session['last_event_id']))
+        elif prefix in ('agent_run','agent_narrative'):
+            await db.execute(sql.SQL('UPDATE darwin.generations SET {}=%s WHERE session_id=%s AND generation_id=%s').format(sql.Identifier(prefix)), (_json(value),sid,generation_id))
         elif prefix=='dialogue':
             await db.execute('UPDATE darwin.generations SET dialogue_status=%s WHERE session_id=%s AND generation_id=%s',(_json(value),sid,generation_id))
         else:
@@ -612,6 +619,8 @@ class Store:
         async with self._connection() as db:
             if prefix=='presel':
                 row=await (await db.execute('SELECT state AS value FROM darwin.preselection_snapshots WHERE session_id=%s AND generation_id=%s',(session_id,generation_id))).fetchone()
+            elif prefix in ('agent_run','agent_narrative'):
+                row=await (await db.execute(sql.SQL('SELECT {} AS value FROM darwin.generations WHERE session_id=%s AND generation_id=%s').format(sql.Identifier(prefix)),(session_id,generation_id))).fetchone()
             elif prefix=='dialogue':
                 row=await (await db.execute('SELECT dialogue_status AS value FROM darwin.generations WHERE session_id=%s AND generation_id=%s',(session_id,generation_id))).fetchone()
             else:

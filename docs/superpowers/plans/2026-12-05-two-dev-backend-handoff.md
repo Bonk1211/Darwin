@@ -10,6 +10,10 @@
 
 **Spec:** [Supabase and Three.js design](../specs/2026-12-05-supabase-backend-design.md). Read the [shared handoff](2026-12-05-two-dev-backend-handoff.md) with either developer plan. Revised 5 December 2026 for the user's Three.js-only direction.
 
+## Proposed next increment — routed agent team
+
+The [routed agent team plan](2026-12-05-routed-agent-team.md) and [design](../specs/2026-12-05-routed-agent-team.md) refine this handoff with Luna Decisions routing through OpenRouter, separate Director/Builder/Narrative contributions, and dashboard evidence. These are proposed changes awaiting plan review, not implemented features. Dev B owns model routing and specialist outputs; Dev A owns Engine integration, Supabase evidence and the dashboard. Existing playable scene checks and the single-Director baseline remain in scope.
+
 ## Implementation status — 5 December 2026
 
 The current implementation branch provides contract v3, Supabase-compatible Postgres persistence, explicit OpenRouter routing to `openai/` models, live Three.js input and procedural scene readiness/activation. See [verification evidence](../../../tests/INTEGRATION.md). The task checklists below preserve the original planned work; they are not a claim that hosted rollout and performance acceptance have passed. Fill `backend/.env` and apply the reviewed migration before hosted testing. Replay of checkpoints already containing generated entities is explicitly unavailable; initial authored checkpoints remain supported.
@@ -142,3 +146,16 @@ B exports `prepare_scene(candidate: CandidatePlan, *, generation_id: str, scene_
 A1 covers all v3 consumers; A2/A3 preserve tested gameplay; A4–A6 cover atomicity/live transport/recovery; B1/B2 adapt existing AI modules; B3–B5 cover durable recipes and safe rendering/activation; B6 proves the full chain. Frontend integration has explicit owners. The plan requires no extra autonomous agent: Director proposes, deterministic Darwin validates/selects, trusted Three.js templates render.
 
 These documents authorize no implementation automatically. Review them before selecting native or subagent-driven execution; the two human developers can follow their assigned tracks from the agreed base.
+
+
+## Implemented routed team — 5 December 2026
+
+Native implementation lives on `codex/routed-agent-team`. Follow the [team plan](2026-12-05-routed-agent-team.md) and [spec](../specs/2026-12-05-routed-agent-team.md).
+
+- Developer A owns `model_client.py`, `model_router.py`, `agent_team.py`, Engine lifecycle and Supabase evidence persistence. Luna Decisions chooses each worker model through OpenRouter. Director runs first; Builder and Narrative then overlap under a shared 30-second deadline and one repair cycle.
+- Developer B owns role output contracts/prompts in `agents.py`, trusted Three.js recipes and dashboard evidence. Builder generates bounded scene data; Three.js renders it and FastAPI activates it only after browser readiness. Narrative cannot mutate gameplay.
+- Shared boundary: v3 gameplay APIs remain compatible; the new read-only `/generations/{id}/agents` endpoint exposes actual task outputs, selected models, attempts, usage and timing. No Blender service or generated executable JavaScript.
+- Apply `20261205090000_agent_evidence.sql` before starting this backend. The runtime now requires schema version 2. Existing schema-1 binaries need updating; the migration preserves gameplay records.
+- Set `DARWIN_AGENT_TEAM_ENABLED=true` for the demo. Keep credentials in ignored `backend/.env`; use Supabase direct or **session-mode** pooler with verified TLS, never the transaction pooler.
+
+Live acceptance crossed the generated bridge, completed its objective, retained state after reload, delivered the selected character line after activation and displayed all four real contributions. See [verification evidence](../../scenarios/evidence/agent-team/verification.md) for repeat trials and limitations.

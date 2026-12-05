@@ -14,9 +14,9 @@ from app import darwin, rules
 from app import scenes
 from app.contracts import (
     SceneLimits, SceneRecord, SceneClientResult, CandidatePlan,
-    CommandReceipt, CommandRejection, Evidence, GenerationRecord, GenerationTrigger, InterventionRequest, ReplayRequest,
+    AgentRunRecord, AgentTaskRecord, Dialogue, CommandReceipt, CommandRejection, Evidence, GenerationRecord, GenerationTrigger, InterventionRequest, ReplayRequest,
 )
-from app.director import DirectorError, SupersededSummary, build_context, propose_candidates
+from app.director import DirectorError, SupersededSummary, build_context, propose_candidates, _check_draft, ProposalOutcome, _predicate_reasons
 from app.navigation import cell_of
 from app.scenario import SCENARIO, SEAL_ID
 from app.state import WorldState
@@ -145,6 +145,8 @@ class Engine:
         self._scheduled: set[str] = set()
         self._running: set[str] = set()
         self._model_lock = asyncio.Lock()
+        self.team = None
+        self._team_jobs = {}
 
     # ------------------------------------------------------------------ plumbing
 
@@ -198,15 +200,25 @@ class Engine:
             await self._kick(session_id)
 
     async def stop(self) -> None:
+        for job in self._team_jobs.values():
+            job.signal_cancel()
         tasks = list(self._tasks)
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.gather(*(job.cancel() for job in self._team_jobs.values()), return_exceptions=True)
+        self._team_jobs.clear()
         self._work.clear()
 
     async def _recover(self, sid: str, state: WorldState, now: datetime):
         infos = []
         for record in await self.store.list_generations(sid):
+            trace = await self.store.get_kv(sid, f'agent_run:{record.generation_id}')
+            if trace and trace['status'] == 'running':
+                trace['status'] = 'cancelled'
+                for task in trace['tasks']:
+                    if task['status'] in ('running', 'pending'): task['status'] = 'cancelled'
+                infos.append(await self._commit(sid, state, None, [], now, reason='recovery', kv=[(f'agent_run:{record.generation_id}', trace)]))
             if record.status not in ('planning', 'selecting'):
                 continue
             drafts = [ev_gen('system.error', record.generation_id, code='INTERRUPTED',
@@ -219,9 +231,13 @@ class Engine:
     # ------------------------------------------------------------------ commit listener
 
     async def on_commit(self, info) -> None:
-        if info.reason == 'recovery':
+        if info.reason in ('recovery', 'agent_trace'):
             return
         sid = info.session_id
+        for event in info.events:
+            if event.type == 'generation.superseded':
+                job = self._team_jobs.get((sid, event.generation_id))
+                if job is not None: job.signal_cancel()
         if any(event.type == 'world.changed' for event in info.events):
             await self._locked(sid, lambda state, now: self._reconcile(sid, info, state, now))
         await self._kick(sid)
@@ -290,6 +306,9 @@ class Engine:
                 completion = await self._generate(sid)
             if completion is not None:
                 await self._persist_generation(sid, *completion)
+                job = self._team_jobs.get((sid, completion[0]))
+                if job is not None:
+                    self._spawn(lambda: self._finish_team(sid, completion[0], job))
         finally:
             self._running.discard(sid)
         await self._kick(sid)  # a superseded result, or triggers that arrived meanwhile, get one fresh generation
@@ -300,16 +319,36 @@ class Engine:
             return
         gen_id, source_state, ctx, sel_ctx = begun
 
+        validation_attempt = 0
+
         def validate(cands: list[CandidatePlan]) -> list[str]:
-            # Repair only when no candidate is eligible; one ineligible alternative is kept with its
-            # failed checks (visible in the record) rather than discarding a valid plan.
-            if any(v.eligible for v in darwin.validate_all(cands, source_state, sel_ctx)):
+            nonlocal validation_attempt
+            validation_attempt += 1
+            checks = darwin.validate_all(cands, source_state, sel_ctx)
+            # State-ineligible alternatives remain evidence; malformed geometry/references get one repair.
+            repairable = {'OBJECTIVE_REACHABLE', 'REFERENCES_EXIST', 'SCENE_SPEC_FIT'}
+            broken = any(not check.passed and check.code in repairable for v in checks for check in v.checks)
+            if any(v.eligible for v in checks) and (not broken or validation_attempt > 1):
                 return []
             return darwin.semantic_reasons(cands, source_state, sel_ctx)
 
         try:
-            outcome = await propose_candidates(self.director, ctx, source_revision=source_state.revision,
-                                               branch_id=source_state.branch_id, id_factory=self.rt.ids, validate=validate)
+            if self.team is None:
+                outcome = await propose_candidates(self.director, ctx, source_revision=source_state.revision,
+                                                   branch_id=source_state.branch_id, id_factory=self.rt.ids, validate=validate)
+            else:
+                checked = []
+                def validate_draft(draft):
+                    nonlocal checked
+                    checked, errors = _check_draft(draft, ctx, source_revision=source_state.revision,
+                                                  branch_id=source_state.branch_id, id_factory=self.rt.ids)
+                    return errors or validate(checked)
+                job = self.team.start(ctx, validate=validate_draft,
+                    report=lambda task: self._record_agent_task(sid, gen_id, task))
+                self._team_jobs[(sid, gen_id)] = job
+                draft = await job.spawn(job.proposals())
+                outcome = ProposalOutcome(checked, job.attempt, job.rejected_reasons,
+                                          [draft.model_dump(mode='json')], 'openrouter-team')
         except DirectorError as error:
             return gen_id, partial(self._fail, sid, gen_id, error.code, error.message)
         except Exception:  # noqa: BLE001
@@ -454,16 +493,98 @@ class Engine:
         return [scene for scene in await self.store.list_scenes(sid, OPEN_SCENE_STATUSES)
                 if scene.recipe.generation_id == generation_id]
 
+    async def _record_agent_task(self, sid, gen_id, task):
+        from app.agent_team import artifact
+        async def save(state, now):
+            record = await self.store.get_generation(sid, gen_id)
+            if record is None: return None, []
+            prior = await self.store.get_kv(sid, f'agent_run:{gen_id}')
+            trace = AgentRunRecord.model_validate(prior) if prior else AgentRunRecord(
+                generation_id=gen_id, branch_id=record.branch_id, source_revision=record.source_revision)
+            safe_task = task.model_copy(update={'input_artifact': artifact(task.input_artifact), 'output_artifact': artifact(task.output_artifact)})
+            by_id = {t.task_id: t for t in trace.tasks}; by_id[task.task_id] = safe_task
+            trace.tasks = list(by_id.values())
+            if record.status == 'superseded': trace.status = 'cancelled'
+            trace = AgentRunRecord.model_validate(trace.model_dump())
+            return None, [await self._commit(sid, state, None, [], now, reason='agent_trace',
+                                            kv=[(f'agent_run:{gen_id}', trace.model_dump(mode='json'))])]
+        await self._locked(sid, save, catch_up=False)
+
+    async def _team_status(self, sid, gen_id, status):
+        async def save(state, now):
+            value = await self.store.get_kv(sid, f'agent_run:{gen_id}')
+            if value is None: return None, []
+            record = await self.store.get_generation(sid, gen_id)
+            value['status'] = 'cancelled' if record.status == 'superseded' else status
+            return None, [await self._commit(sid, state, None, [], now, reason='agent_trace', kv=[(f'agent_run:{gen_id}', value)])]
+        await self._locked(sid, save, catch_up=False)
+
+    async def _finish_team(self, sid, gen_id, job):
+        try:
+            record = await self.store.get_generation(sid, gen_id)
+            if record.status in ('failed', 'rejected', 'superseded'):
+                await job.cancel()
+                await self._team_status(sid, gen_id, 'failed')
+                return
+            batch = await job.narrative()
+            await self._accept_agent_narrative(sid, gen_id, batch)
+            await self._team_status(sid, gen_id, 'completed')
+        except asyncio.CancelledError:
+            await self._team_status(sid, gen_id, 'cancelled')
+        except (DirectorError, ValueError):
+            await self._team_status(sid, gen_id, 'failed')
+        finally:
+            await job.cancel()
+            self._team_jobs.pop((sid, gen_id), None)
+
+    async def _accept_agent_narrative(self, sid, gen_id, batch):
+        async def accept(state, now):
+            record = await self.store.get_generation(sid, gen_id)
+            if record is None or record.branch_id != state.branch_id or record.status in ('superseded','failed','rejected','completed'):
+                return None, []
+            plan = selected(record)
+            if plan is not None and plan.objective.objective_id in state.completed_objective_ids:
+                return None, []
+            if record.status == 'active' and (state.active_objective is None or state.active_objective.objective_id != plan.objective.objective_id):
+                return None, []
+            if len({item.key for item in batch.items}) != len(batch.items):
+                raise ValueError('Duplicate narrative candidate keys.')
+            saved = {}
+            for item in batch.items:
+                index = ('a','b').index(item.key)
+                if index >= len(record.candidates): raise ValueError('Unknown narrative candidate.')
+                candidate = record.candidates[index]
+                entities = {e.entity_id for e in state.entities}
+                predicate_entities = entities | {state.player_id}
+                interactions = {i.interaction_id for e in state.entities for i in e.interactions}
+                for line in item.lines:
+                    if line.speaker_id not in entities or line.speaker_id == state.player_id: raise ValueError('Invalid narrative speaker.')
+                    if _predicate_reasons('narrative', line.requires, predicate_entities, interactions): raise ValueError('Invalid narrative references.')
+                saved[candidate.candidate_id] = [line.model_dump(mode='json') for line in item.lines]
+            existing = await self.store.get_kv(sid, f'agent_narrative:{gen_id}')
+            if existing is not None: return None, []
+            infos = [await self._commit(sid, state, None, [], now, reason='agent_trace', kv=[(f'agent_narrative:{gen_id}',saved)])]
+            if record.status == 'active':
+                status = await self._dialogue_status(sid, record)
+                drafts = await self._ready_lines(record, selected(record), state, status)
+                infos.append(await self._commit(sid, state, None, drafts, now, kv=[(f'dialogue:{gen_id}',status)]))
+            return None, infos
+        await self._locked(sid, accept)
+
     # ------------------------------------------------------------------ dialogue
 
     async def _dialogue_status(self, sid: str, record: GenerationRecord) -> dict[str, str]:
         return dict(await self.store.get_kv(sid, f'dialogue:{record.generation_id}') or {})
 
-    def _ready_lines(self, record: GenerationRecord, plan: CandidatePlan, state: WorldState, status: dict[str, str]) -> list[EventDraft]:
+    async def _ready_lines(self, record: GenerationRecord, plan: CandidatePlan, state: WorldState, status: dict[str, str]) -> list[EventDraft]:
         """dialogue.ready for undelivered lines whose `requires` hold now (mutates `status`)."""
         drafts = []
-        for index, line in enumerate(plan.dialogue):
-            line_id = dialogue_id(plan.candidate_id, index)
+        supplemental = await self.store.get_kv(state.session_id, f'agent_narrative:{record.generation_id}') or {}
+        lines = [(dialogue_id(plan.candidate_id, i), line) for i, line in enumerate(plan.dialogue)]
+        if plan.objective.objective_id not in state.completed_objective_ids:
+            lines += [(f'agent_narrative_{plan.candidate_id}_{i}', Dialogue.model_validate(line))
+                      for i, line in enumerate(supplemental.get(plan.candidate_id, []))]
+        for line_id, line in lines:
             if status.get(line_id) in ('ready', 'cancelled'):
                 continue
             if all(holds(p, state) for p in line.requires):
@@ -493,6 +614,8 @@ class Engine:
         """Mark a generation superseded with a concrete reason, retire its pending scenes and cancel its
         undelivered dialogue. Event-only: committed world content is never touched."""
         reason = clip(reason)
+        job = self._team_jobs.get((sid, record.generation_id))
+        if job is not None: job.signal_cancel()
         status = await self._dialogue_status(sid, record)
         drafts = [*lead, ev_gen('generation.superseded', record.generation_id, record.scene_id, generation_id=record.generation_id, reason=reason)]
         scenes = [scene_copy(scene, status='superseded') for scene in await self._open_scenes(sid, record.generation_id)]
@@ -533,7 +656,7 @@ class Engine:
         drafts.append(ev_gen('scene.activated', gen_id, scene_id, generation_id=gen_id, scene_id=scene_id))
         drafts = rule_event_drafts(result, None, drafts, generation_id=gen_id, scene_id=scene_id)
         status = await self._dialogue_status(sid, record)
-        drafts += self._ready_lines(record, plan, new_state, status)
+        drafts += await self._ready_lines(record, plan, new_state, status)
         generations.append(rec(record, status='active'))
         generations = [gen_write(item, drafts) for item in generations]
         info = await self._commit(sid, state, new_state, drafts, now, scenes=scenes, generations=generations,
@@ -559,7 +682,7 @@ class Engine:
             if plan is None:
                 continue
             status = await self._dialogue_status(sid, record)
-            drafts = self._ready_lines(record, plan, state, status)
+            drafts = await self._ready_lines(record, plan, state, status)
             objective_id = plan.objective.objective_id
             update: dict[str, Any] = {}
             extra = ()

@@ -1,3 +1,4 @@
+import { AgentTeam } from './AgentTeam';
 import { EvolutionTree } from './EvolutionTree';
 import { useState, useEffect, useSyncExternalStore } from 'react';
 import type { LocalRuntime } from '../shared/localRuntime';
@@ -55,7 +56,7 @@ export function EvolutionMonitor({ standalone = false }: { standalone?: boolean 
 
 function ActivityView({ standalone }: { standalone: boolean }) {
   const [view, setView] = useState<'Overview' | 'Evidence' | 'Build tools'>('Overview');
-  const { snapshot, generation: currentGeneration, events, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
+  const { snapshot, generation: currentGeneration, events, scriptedDirector, selectedGenerationId, selectGeneration, connection, dataMode, local } = useRuntime();
   const root = useDisclosurePreferences(snapshot?.session_id);
   const [target, setTarget] = useState<{ generation: string; candidate: string; session: string; branch: string } | null>(null);
   useEffect(() => {
@@ -112,6 +113,7 @@ function ActivityView({ standalone }: { standalone: boolean }) {
       setTarget({ generation: id, candidate, session: snapshot.session_id, branch: snapshot.branch_id });
     }} />
     {standalone && storyline}
+    {!scriptedDirector && generation && snapshot && <AgentTeam sessionId={snapshot.session_id} generation={generation} />}
     </div>
     <div hidden={standalone && view !== 'Evidence'}>
     <div className="monitor-flow">
