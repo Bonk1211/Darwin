@@ -1380,26 +1380,28 @@
       ]
     }
   ],
-  "scene": {
-    "recipe": {
-      "scene_id": "scene_bridge_1",
-      "generation_id": "gen_continuation",
-      "candidate_id": "cand_far_bridge",
-      "branch_id": "branch_mock",
-      "source_revision": 5,
-      "entity_id": "bridge_1",
-      "spec": {
-        "template": "bridge",
-        "template_version": 1,
-        "dimensions_m": [
-          3,
-          0.4,
-          3
-        ],
-        "detail": "railings"
-      }
-    },
-    "status": "awaiting_client",
-    "error_code": null
-  }
+  "scenes": [
+    {
+      "recipe": {
+        "scene_id": "scene_bridge_1",
+        "generation_id": "gen_continuation",
+        "candidate_id": "cand_far_bridge",
+        "branch_id": "branch_mock",
+        "source_revision": 5,
+        "entity_id": "bridge_1",
+        "spec": {
+          "template": "bridge",
+          "template_version": 1,
+          "dimensions_m": [
+            3,
+            0.4,
+            3
+          ],
+          "detail": "railings"
+        }
+      },
+      "status": "awaiting_client",
+      "error_code": null
+    }
+  ]
 }

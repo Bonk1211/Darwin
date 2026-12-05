@@ -3,11 +3,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app import darwin
 from app.contracts import CandidatePlan, FixtureBundle
 from app.darwin import (
-    SCENE_SOCKET_FIT, PREPARATION_UNITS, CANDIDATE_CHECK_CODES, DISTINCT_MECHANISM, INTENT_CLAIMS_VERIFIED, MECHANICS_CONSISTENT,
+    SCENE_SPEC_FIT, PREPARATION_UNITS, CANDIDATE_CHECK_CODES, DISTINCT_MECHANISM, INTENT_CLAIMS_VERIFIED, MECHANICS_CONSISTENT,
     MECHANICS_SUPPORTED, OBJECTIVE_NEW_PLAYABLE, OBJECTIVE_NOT_COMPLETED, OBJECTIVE_REACHABLE, PATCH_ALLOWED,
     PRECONDITIONS_HOLD, REFERENCES_EXIST, SUPPORTED_MECHANICS, SelectionContext, StatedIntent, check_still_valid,
     make_context, rank, select, semantic_reasons, supersession_reason, validate_all, validate_candidate,
@@ -219,8 +220,8 @@ def test_far_landing_is_reachable_only_with_the_bridge_patch():
     assert 'cell [18,12] is not reachable from player_1' in check(bad, OBJECTIVE_REACHABLE).detail
     half = bridge_plan(source_revision=5, navigation_patch={'activate_region_ids': ['bridge_deck'], 'barrier_updates': []})
     half_validation = validate_candidate(half, state, ctx(state))
-    assert {OBJECTIVE_REACHABLE, SCENE_SOCKET_FIT} <= failed(half_validation)
-    assert 'missing far_landing' in check(half_validation, SCENE_SOCKET_FIT).detail
+    assert {OBJECTIVE_REACHABLE, SCENE_SPEC_FIT} <= failed(half_validation)
+    assert 'missing far_landing' in check(half_validation, SCENE_SPEC_FIT).detail
 
 
 def test_patch_rules():
@@ -255,8 +256,8 @@ def test_patch_rules():
 def test_bridge_socket_fit_rejections(change, expected):
     state = base_state()
     validation = validate_candidate(bridge_plan(**change), state, ctx(state))
-    assert not check(validation, SCENE_SOCKET_FIT).passed
-    assert expected in check(validation, SCENE_SOCKET_FIT).detail
+    assert not check(validation, SCENE_SPEC_FIT).passed
+    assert expected in check(validation, SCENE_SPEC_FIT).detail
 
 
 def new_bell(position, dims=(1.0, 1.5, 1.0)) -> CandidatePlan:
@@ -273,9 +274,9 @@ def test_bell_placement():
     assert good.eligible, [(c.code, c.detail) for c in good.checks if not c.passed]
     for position, expected in [((7.5, 0.0, 4.5), 'overlaps solid footprint bell_base'), ((4.5, 0.0, 2.5), 'overlaps player_1'),
                                ((14.5, 2.0, 12.5), 'not on active authored ground'), ((2.5, 1.0, 1.5), 'does not sit on the surface')]:
-        detail = check(validate_candidate(new_bell(position), state, ctx(state)), SCENE_SOCKET_FIT).detail
+        detail = check(validate_candidate(new_bell(position), state, ctx(state)), SCENE_SPEC_FIT).detail
         assert expected in detail
-    assert 'exceed' in check(validate_candidate(new_bell((2.5, 0.0, 1.5), dims=(3.0, 1.0, 1.0)), state, ctx(state)), SCENE_SOCKET_FIT).detail
+    assert 'exceed' in check(validate_candidate(new_bell((2.5, 0.0, 1.5), dims=(3.0, 1.0, 1.0)), state, ctx(state)), SCENE_SPEC_FIT).detail
 
 
 # --- references, mechanics, playability, intents ------------------------------------------------------
@@ -469,6 +470,43 @@ def test_darwin_module_is_pure():
 
 
 def test_second_new_entity_is_rejected_at_contract_boundary():
-    from pydantic import ValidationError
     with pytest.raises(ValidationError):
         bridge_plan(entities=[BRIDGE_ENTITY, {**BRIDGE_ENTITY, 'entity_id': 'bridge_2'}])
+
+
+def test_scene_spec_limits():
+    """Unknown template/version, invalid dimensions and unsafe socket reject; valid bridge/bell accepted."""
+    state = seal_owned()
+    bridge = bridge_plan(source_revision=5, preconditions=[{'fact_key': 'bridge.active', 'op': 'eq', 'value': False}])
+    assert validate_candidate(bridge, state, ctx(state)).eligible
+    assert check(validate_candidate(bridge, state, ctx(state)), SCENE_SPEC_FIT).detail.startswith('3 m bridge bridge_1 (template v1)')
+    bell_state = base_state()
+    assert validate_candidate(new_bell((2.5, 0.0, 1.5)), bell_state, ctx(bell_state)).eligible
+    for bad in ({**BRIDGE_SPEC, 'template_version': 2}, {**BRIDGE_SPEC, 'template': 'castle'},
+                {**BRIDGE_SPEC, 'dimensions_m': (3.0, float('nan'), 3.0)}, {**BRIDGE_SPEC, 'dimensions_m': (0.05, 0.4, 3.0)},
+                {**BRIDGE_SPEC, 'dimensions_m': (13.0, 0.4, 3.0)}, {**BRIDGE_SPEC, 'color_hex': '#8B643E'},
+                {**BRIDGE_SPEC, 'url': '/assets/x.glb'}, {'kind': 'bridge', 'dimensions_m': (3.0, 0.4, 3.0), 'detail': 'none'},
+                {'template': 'bell', 'template_version': 1, 'dimensions_m': (1.0, 1.0, 1.0), 'detail': 'railings'}):
+        with pytest.raises(ValidationError):
+            bridge_plan(scene_spec=bad)
+    # A template version the contract cannot express (defence in depth if a record bypassed validation).
+    future = bridge.model_copy(update={'scene_spec': bridge.scene_spec.model_copy(update={'template_version': 2})})
+    assert 'version 2 is not supported' in check(validate_candidate(future, state, ctx(state)), SCENE_SPEC_FIT).detail
+    unsafe = bridge_plan(source_revision=5, entities=[{**BRIDGE_ENTITY, 'position': (14.5, 3.0, 12.5)}])
+    assert 'is not the socket position' in check(validate_candidate(unsafe, state, ctx(state)), SCENE_SPEC_FIT).detail
+    no_spec = bridge_plan(source_revision=5, scene_spec=None)
+    assert 'requires a scene_spec' in check(validate_candidate(no_spec, state, ctx(state)), SCENE_SPEC_FIT).detail
+
+
+def test_selection_order_stable_with_preparation_units():
+    """Equal scores keep proposal order; preparation_units prepared=0/bell=1/bridge=2, no measured-time claim."""
+    state = base_state()
+    context = ctx(state, objective=False)
+    a, b = bell_plan('cand_a'), gate_plan('cand_b')
+    result = select([a, b], validate_all([a, b], state, context), context)
+    assert [r.candidate_id for r in result.ranking] == ['cand_a', 'cand_b'] and result.ranking[0].preparation_units == 0
+    result = select([b, a], validate_all([b, a], state, context), context)
+    assert [r.candidate_id for r in result.ranking] == ['cand_b', 'cand_a']
+    assert 'not measured time' in result.reason and 'build' not in result.reason.lower()
+    bell = new_bell((2.5, 0.0, 1.5))
+    assert select([bell], validate_all([bell], state, context), context).ranking[0].preparation_units == 1

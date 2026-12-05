@@ -6,6 +6,7 @@ import { GoalInput } from './evolution/GoalInput';
 import { PlayableWorld } from './game/PlayableWorld';
 import { LivePlayableWorld } from './game/LivePlayableWorld';
 import { JudgeControls } from './evolution/JudgeControls';
+import { ReplayNotice } from './evolution/MonitorTools';
 import { WorldPreview } from './game/WorldPreview';
 import { useRuntime } from './shared/runtime';
 import { viewModes } from './shared/state';
@@ -20,7 +21,11 @@ export function App() {
   const isLocal = dataMode === 'local';
   const monitorBase = import.meta.env.VITE_MONITOR_URL || (import.meta.env.DEV ? 'http://127.0.0.1:5174/' : '');
   const monitorUrl = !isLocal && monitorBase ? new URL(monitorBase, window.location.href) : null;
-  if (monitorUrl && snapshot && connection !== 'mock') monitorUrl.searchParams.set('session', snapshot.session_id);
+  if (monitorUrl && snapshot && connection !== 'mock') {
+    monitorUrl.searchParams.set('session', snapshot.session_id);
+    const original = new URLSearchParams(window.location.search).get('original');
+    if (original) monitorUrl.searchParams.set('original', original);
+  }
   return <main className={isLocal || dataMode === 'live' ? "local-app" : undefined}>
     <header className="app-header">
       <div>{!isLocal && <span className="eyebrow">Server-authoritative world</span>}<h1>Darwin Engine<span className="accent">.</span></h1></div>
@@ -32,6 +37,7 @@ export function App() {
     </header>
     {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line"><span>{snapshot?.session_id ?? 'Connecting to session…'}</span>
       <span>Revision {snapshot?.revision ?? '—'} · contract v3</span></div>}
+    {dataMode === 'live' && <ReplayNotice />}
     {error && <p role="alert" className="error">{error}</p>}
     {isLocal && viewMode === 'inspect' && <p className="notice">The local world continues while this tab is visible. Inspect releases movement keys and cancels pending object use.</p>}
     {isLocal ? <div className={`workspace mode-${viewMode}`}>

@@ -6,7 +6,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from app.contracts import (
-    SceneSpec, SceneRecipe, SceneClientResult, Command, CommandReceipt, EngineEvent,
+    HealthResponse, CandidatePlan, SceneSpec, SceneRecipe, SceneClientResult, Command, CommandReceipt, EngineEvent,
     FixtureBundle, GenerationRecord, InterventionRequest, Movement, Navigation, Player, Precondition, WorldSnapshot,
 )
 from app.export_contracts import contract_schema
@@ -33,7 +33,8 @@ def test_contract_version_is_three_everywhere(bundle):
     assert all(event.contract_version == 3 for event in bundle.events)
     assert all(generation.contract_version == 3 for generation in bundle.generations)
     assert 'contract_version: 3' in (ROOT / 'contracts/types.ts').read_text()
-    assert 'data.contract_version !== 3' in (ROOT / 'frontend/src/shared/api.ts').read_text()
+    assert 'CONTRACT_VERSION = 3' in (ROOT / 'contracts/types.ts').read_text()
+    assert 'contract_version !== CONTRACT_VERSION' in (ROOT / 'frontend/src/shared/api.ts').read_text()
 
 
 def test_fixture_events_are_contiguous_and_phased(bundle):
@@ -113,11 +114,11 @@ def test_fixture_supersession_and_lineage(bundle):
 def test_fixture_selection_scene_and_socket_are_consistent(bundle):
     snapshot, fresh = bundle.snapshot, bundle.generations[-1]
     selected = next(c for c in fresh.candidates if c.candidate_id == fresh.selection.selected_candidate_id)
-    recipe = bundle.scene.recipe
+    recipe = bundle.scenes[0].recipe
     assert selected.candidate_id == recipe.candidate_id
     assert fresh.generation_id == recipe.generation_id
     assert fresh.scene_id == recipe.scene_id == snapshot.scene_summaries[0].scene_id
-    assert bundle.scene.status == 'awaiting_client'
+    assert bundle.scenes[0].status == 'awaiting_client'
     assert recipe.spec == selected.scene_spec and recipe.source_revision == fresh.source_revision
     ready = [e for e in bundle.events if e.type == 'scene.prepared']
     assert ready[-1].payload.scene_id == recipe.scene_id
@@ -252,7 +253,7 @@ def test_movement_and_receipts_are_strict():
     ('detail', 'exec_code'), ('template_version', 2), ('template', 'script'), ('url', 'https://example.com/a.glb'),
 ])
 def test_scene_spec_rejects_unsafe_values(field, value):
-    spec = {**FIXTURE['scene']['recipe']['spec'], field: value}
+    spec = {**FIXTURE['scenes'][0]['recipe']['spec'], field: value}
     with pytest.raises(ValidationError):
         SceneSpec.model_validate(spec)
 
@@ -261,7 +262,7 @@ def test_scene_recipe_has_no_executable_content_or_conflicting_transform():
     for updates in ({'url': 'https://example.com/bridge.glb'}, {'script': 'alert(1)'}, {'transform': {'scale': 2}},
                     {'source_revision': -1}, {'scene_id': '../escape'}):
         with pytest.raises(ValidationError):
-            SceneRecipe.model_validate({**FIXTURE['scene']['recipe'], **updates})
+            SceneRecipe.model_validate({**FIXTURE['scenes'][0]['recipe'], **updates})
 
 
 def test_new_events_validate_and_are_discriminated():
@@ -280,7 +281,8 @@ def test_new_events_validate_and_are_discriminated():
 
 def test_generation_record_lineage_rules():
     first, fresh = FIXTURE['generations']
-    for bad in ({**first, 'superseded_reason': None}, {**fresh, 'superseded_reason': 'Not superseded.'},
+    for bad in ({**fresh, 'scene_id': None, 'status': 'awaiting_client'}, {**fresh, 'selection': None},
+                {**first, 'superseded_reason': None}, {**fresh, 'superseded_reason': 'Not superseded.'},
                 {**fresh, 'pre_selection_revision': None}, {**fresh, 'pre_selection_revision': 4},
                 {**fresh, 'trigger': {'kind': 'milestone', 'milestone_ids': [], 'source_event_ids': []}},
                 {**fresh, 'selection': {**fresh['selection'], 'selected_candidate_id': 'unknown_candidate'}},
@@ -319,3 +321,54 @@ def test_typescript_mirrors_public_names_and_enums():
         assert f"type: '{command}'" in ts
     for event in ('outcome.committed', 'milestone.recorded'):
         assert f"type: '{event}'" in ts and f"'{event}'" in (ROOT / 'frontend/src/shared/api.ts').read_text()
+
+
+def test_v2_payloads_are_rejected_not_reinterpreted():
+    snapshot = copy.deepcopy(FIXTURE['snapshot'])
+    v2_snapshot = {**{k: v for k, v in snapshot.items() if k != 'scene_summaries'}, 'contract_version': 2, 'jobs': []}
+    with pytest.raises(ValidationError):
+        WorldSnapshot.model_validate(v2_snapshot)
+    with pytest.raises(ValidationError):
+        WorldSnapshot.model_validate({**snapshot, 'contract_version': 2})
+    with pytest.raises(ValidationError):  # v2 entity shape
+        WorldSnapshot.model_validate({**snapshot, 'entities': [{**snapshot['entities'][0], 'asset_id': None}]})
+    candidate = copy.deepcopy(FIXTURE['generations'][1]['candidates'][0])
+    spec = candidate.pop('scene_spec')
+    legacy = {**candidate, 'asset_spec': {'kind': 'bridge', 'dimensions_m': spec['dimensions_m'], 'color_hex': '#8B643E',
+                                          'style': 'low_poly', 'detail': 'railings'}}
+    with pytest.raises(ValidationError):
+        CandidatePlan.model_validate(legacy)
+    generation = copy.deepcopy(FIXTURE['generations'][1])
+    with pytest.raises(ValidationError):
+        GenerationRecord.model_validate({**generation, 'contract_version': 2})
+    ranking = generation['selection']['ranking'][0]
+    generation['selection']['ranking'][0] = {k: v for k, v in ranking.items() if k != 'preparation_units'} | {'build_units': 2}
+    with pytest.raises(ValidationError):
+        GenerationRecord.model_validate(generation)
+    for status in ('building',):
+        with pytest.raises(ValidationError):
+            GenerationRecord.model_validate({**FIXTURE['generations'][1], 'status': status})
+    with pytest.raises(ValidationError):
+        HealthResponse.model_validate({'status': 'ok', 'contract_version': 2, 'builder_status': 'idle', 'demo_tools_enabled': False,
+                                       'director_status': 'configured'})
+    HealthResponse.model_validate({'status': 'ok', 'contract_version': 3, 'renderer': 'threejs', 'demo_tools_enabled': False,
+                                   'director_status': 'configured'})
+    event = FIXTURE['events'][0]
+    with pytest.raises(ValidationError):  # v2 envelope carries job_id
+        EVENT.validate_python({**{k: v for k, v in event.items() if k != 'scene_id'}, 'job_id': None})
+    with pytest.raises(ValidationError):
+        CommandReceipt.model_validate({'command_id': 'c', 'status': 'accepted', 'job_id': None, 'revision': 0, 'movement_seq': 0,
+                                         'movement': None, 'rejection': None})
+
+
+def test_scene_events_validate():
+    prepared = next(e for e in FIXTURE['events'] if e['type'] == 'scene.prepared')
+    EVENT.validate_python(prepared)
+    base = {k: v for k, v in prepared.items() if k not in ('type', 'payload')}
+    EVENT.validate_python({**base, 'type': 'scene.failed', 'payload': {**prepared['payload'], 'code': 'RENDER_FAILED'}})
+    EVENT.validate_python({**base, 'type': 'scene.activated', 'payload': {'generation_id': prepared['generation_id'], 'scene_id': None}})
+    for bad in ({**base, 'type': 'scene.prepared', 'payload': {'generation_id': prepared['generation_id']}},
+                {**base, 'type': 'scene.failed', 'payload': prepared['payload']},
+                {**base, 'type': 'scene.activated', 'payload': {'generation_id': prepared['generation_id'], 'asset_id': None}}):
+        with pytest.raises(ValidationError):
+            EVENT.validate_python(bad)

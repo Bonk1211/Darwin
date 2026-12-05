@@ -36,7 +36,7 @@ Check codes (stable):
   every location target is reachable by path and every interaction target is within reach.
 * ``PATCH_ALLOWED``: only reserved regions (with their socket's bridge) are activated, only gate
   barriers change, and nothing removes support under, closes a barrier on, or cuts off the player.
-* ``SCENE_SOCKET_FIT``: at most one new generated scene (bridge/bell), pending until activation;
+* ``SCENE_SPEC_FIT``: at most one new generated scene (bridge/bell), pending until activation;
   bridges fit the reserved socket (span, width, anchors, regions); bells stand on free ground.
 * ``INTENT_CLAIMS_VERIFIED``: each claimed intent tag holds for the plan's actual content.
 * ``DISTINCT_MECHANISM`` (validate_all only): a later candidate repeating an earlier candidate's
@@ -66,6 +66,7 @@ SUPPORTED_MECHANICS: frozenset[str] = frozenset(get_args(MechanicTag))
 GOAL_INTENTS: frozenset[str] = frozenset({'retrieve_seal', 'escape'})
 PREFERENCE_INTENTS: frozenset[str] = frozenset({'no_harm'})
 GENERATED_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
+SUPPORTED_TEMPLATE_VERSIONS = {'bridge': (1,), 'bell': (1,)}
 MAX_NEW_ENTITIES = 1
 MAX_CANDIDATES = 2
 # Placement tolerances and template bounds are proposed defaults, not measured limits.
@@ -83,20 +84,20 @@ OBJECTIVE_NOT_COMPLETED = 'OBJECTIVE_NOT_COMPLETED'
 OBJECTIVE_NEW_PLAYABLE = 'OBJECTIVE_NEW_PLAYABLE'
 OBJECTIVE_REACHABLE = 'OBJECTIVE_REACHABLE'
 PATCH_ALLOWED = 'PATCH_ALLOWED'
-SCENE_SOCKET_FIT = 'SCENE_SOCKET_FIT'
+SCENE_SPEC_FIT = 'SCENE_SPEC_FIT'
 INTENT_CLAIMS_VERIFIED = 'INTENT_CLAIMS_VERIFIED'
 DISTINCT_MECHANISM = 'DISTINCT_MECHANISM'
 
 CANDIDATE_CHECK_CODES: tuple[str, ...] = (
     BRANCH_MATCH, SOURCE_REVISION, PRECONDITIONS_HOLD, REFERENCES_EXIST, MECHANICS_SUPPORTED, MECHANICS_CONSISTENT,
-    OBJECTIVE_NOT_COMPLETED, OBJECTIVE_NEW_PLAYABLE, OBJECTIVE_REACHABLE, PATCH_ALLOWED, SCENE_SOCKET_FIT,
+    OBJECTIVE_NOT_COMPLETED, OBJECTIVE_NEW_PLAYABLE, OBJECTIVE_REACHABLE, PATCH_ALLOWED, SCENE_SPEC_FIT,
     INTENT_CLAIMS_VERIFIED,
 )
 # Activation-time revalidation: everything that depends on the live world. Ordered so that the most
 # explanatory failure (a completed objective) comes first in supersession reasons.
 REVALIDATION_CODES: tuple[str, ...] = (
     OBJECTIVE_NOT_COMPLETED, BRANCH_MATCH, SOURCE_REVISION, PRECONDITIONS_HOLD, MECHANICS_CONSISTENT,
-    REFERENCES_EXIST, PATCH_ALLOWED, SCENE_SOCKET_FIT, OBJECTIVE_REACHABLE,
+    REFERENCES_EXIST, PATCH_ALLOWED, SCENE_SPEC_FIT, OBJECTIVE_REACHABLE,
 )
 MAX_TEXT = 1000
 
@@ -764,7 +765,7 @@ def _rect_overlaps(ax: tuple[float, float], az: tuple[float, float], bx: Sequenc
     return ax[0] < bx[1] and bx[0] < ax[1] and az[0] < bz[1] and bz[0] < az[1]
 
 
-def _bridge_fit(entity: Entity, c: CandidatePlan) -> list[str]:
+def bridge_fit_problems(entity: Entity, c: CandidatePlan) -> list[str]:
     spec = c.scene_spec
     problems: list[str] = []
     socket = _socket_for_entity(entity.entity_id)
@@ -794,13 +795,19 @@ def _bridge_fit(entity: Entity, c: CandidatePlan) -> list[str]:
     return problems
 
 
+def bell_dimension_problems(dimensions_m: Sequence[float]) -> list[str]:
+    if any(v > m for v, m in zip(dimensions_m, BELL_MAX_DIMENSIONS_M)):
+        return [f'bell dimensions {_pt(dimensions_m)} exceed {_pt(BELL_MAX_DIMENSIONS_M)} m']
+    return []
+
+
 def _bell_fit(entity: Entity, c: CandidatePlan, state: WorldState) -> list[str]:
     spec = c.scene_spec
     nav = state.navigation
-    problems: list[str] = []
     w, h, d = spec.dimensions_m
-    if any(v > m for v, m in zip((w, h, d), BELL_MAX_DIMENSIONS_M)):
-        problems.append(f'bell dimensions {_pt(spec.dimensions_m)} exceed {_pt(BELL_MAX_DIMENSIONS_M)} m')
+    problems = bell_dimension_problems(spec.dimensions_m)
+    if _socket_for_entity(entity.entity_id) is not None:
+        problems.append(f'{entity.entity_id} is a reserved bridge socket')
     x, y, z = entity.position
     region = nav_lib.region_at(x, z, nav)
     if region is None or region.requires_bridge:
@@ -832,30 +839,32 @@ def _check_scene(a: _Analysis, ctx: SelectionContext) -> ValidationCheck:
     generated = [e for e in c.entities if e.template in GENERATED_TEMPLATES]
     for entity in c.entities:
         if entity.template not in GENERATED_TEMPLATES:
-            problems.append(f'new entity {entity.entity_id} uses template {entity.template}; only {"/".join(GENERATED_TEMPLATES)} can be generated')
+            problems.append(f'new entity {entity.entity_id} uses template {entity.template}; only {"/".join(GENERATED_TEMPLATES)} scenes can be prepared')
         if entity.status != 'pending':
             problems.append(f'new entity {entity.entity_id} must stay pending until activation (status {entity.status})')
-    if len(generated) > MAX_NEW_ENTITIES:
-        problems.append(f'plan adds {len(generated)} generated entities; at most {MAX_NEW_ENTITIES} is allowed')
+    if len(c.entities) > MAX_NEW_ENTITIES:
+        problems.append(f'plan adds {len(c.entities)} new entities; at most {MAX_NEW_ENTITIES} is allowed')
     spec = c.scene_spec
-    limits = ' Trusted templates use fixed mesh budgets; recipe dimensions are bounded.'
     if spec is None:
         if generated:
-            problems.append(f'new {generated[0].template} {generated[0].entity_id} requires an scene_spec')
-        return _fail_or_pass(SCENE_SOCKET_FIT, problems, 'No new scene: the plan reuses prepared world content.')
+            problems.append(f'new {generated[0].template} {generated[0].entity_id} requires a scene_spec')
+        return _fail_or_pass(SCENE_SPEC_FIT, problems, 'No new scene: the plan reuses prepared world content.')
+    if spec.template_version not in SUPPORTED_TEMPLATE_VERSIONS.get(spec.template, ()):
+        problems.append(f'scene template {spec.template} version {spec.template_version} is not supported')
     matching = [e for e in generated if e.template == spec.template]
     if not matching:
         problems.append(f'scene_spec template {spec.template} has no matching new {spec.template} entity')
     else:
         entity = matching[0]
-        problems += _bridge_fit(entity, c) if spec.template == 'bridge' else _bell_fit(entity, c, state)
+        problems += bridge_fit_problems(entity, c) if spec.template == 'bridge' else _bell_fit(entity, c, state)
     if spec.template == 'bridge' and matching:
         socket = _socket_for_entity(matching[0].entity_id)
-        ok = (f'{_num(spec.dimensions_m[0])} m bridge {matching[0].entity_id} fits socket {socket.socket_id} '
-              f'(entry {_pt(socket.entry)}, exit {_pt(socket.exit)}).') if socket else ''
+        ok = (f'{_num(spec.dimensions_m[0])} m bridge {matching[0].entity_id} (template v{spec.template_version}) fits socket '
+              f'{socket.socket_id} (entry {_pt(socket.entry)}, exit {_pt(socket.exit)}).') if socket else ''
     else:
-        ok = f'{spec.template} {matching[0].entity_id if matching else ""} stands on free authored ground within bounds.'
-    return _fail_or_pass(SCENE_SOCKET_FIT, problems, ok + limits)
+        ok = (f'{spec.template} {matching[0].entity_id if matching else ""} (template v{spec.template_version}) stands on free '
+              'authored ground within template bounds.')
+    return _fail_or_pass(SCENE_SPEC_FIT, problems, ok)
 
 
 def _intent_holds(tag: str, a: _Analysis) -> tuple[bool, str]:
@@ -908,7 +917,7 @@ _CHECKS = {
     OBJECTIVE_NEW_PLAYABLE: lambda a, ctx: _check_new_playable(a),
     OBJECTIVE_REACHABLE: lambda a, ctx: _check_reachable(a),
     PATCH_ALLOWED: lambda a, ctx: _check_patch(a),
-    SCENE_SOCKET_FIT: _check_scene,
+    SCENE_SPEC_FIT: _check_scene,
     INTENT_CLAIMS_VERIFIED: lambda a, ctx: _check_intents(a),
 }
 

@@ -18,7 +18,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import BaseModel, TypeAdapter
 
-from app.contracts import (CONTRACT_VERSION, CommandReceipt, EngineEvent, GenerationRecord,
+from app.contracts import (CONTRACT_VERSION, MAX_RECIPE_BYTES, MAX_SNAPSHOT_SCENES, CommandReceipt, EngineEvent, GenerationRecord,
                            GenerationSummary, GenerationTrigger, SceneClientResult, SceneRecord, SceneSummary)
 from app.state import WorldState
 
@@ -370,10 +370,15 @@ class Store:
     async def snapshot_with_cursor(self, session_id: str) -> SnapshotRead:
         async with self._connection(snapshot=True) as db:
             row = await self._session_row(db,session_id)
-            scenes = await self.list_scenes(session_id)
+            # Prefer scenes needed to rebuild the world, then retain the newest terminal history.
+            rows = await (await db.execute(
+                "SELECT scene_id, generation_id, status FROM ("
+                " SELECT scene_id, generation_id, status, created_at FROM darwin.scenes WHERE session_id=%s"
+                " ORDER BY (status IN ('active', 'awaiting_client')) DESC, created_at DESC, scene_id DESC LIMIT %s"
+                ") visible ORDER BY created_at, scene_id", (session_id, MAX_SNAPSHOT_SCENES))).fetchall()
             generations = await self.list_generation_summaries(session_id)
             return SnapshotRead(WorldState.model_validate(row['state']),row['last_event_id'],
-                                [SceneSummary(scene_id=s.recipe.scene_id,generation_id=s.recipe.generation_id,status=s.status) for s in scenes],generations)
+                                [SceneSummary.model_validate(r) for r in rows],generations)
 
     async def commit(self, session_id: str, expected_prev_revision: int, new_state, event_drafts: list[EventDraft], *,
                      timestamp: datetime, command: tuple[str,str,CommandReceipt] | None = None,
@@ -538,7 +543,7 @@ class Store:
     async def _save_scene(self,db,sid,record: SceneRecord) -> None:
         record=SceneRecord.model_validate(record.model_dump())
         recipe=record.recipe
-        if len(recipe.model_dump_json().encode())>65536:
+        if len(recipe.model_dump_json().encode())>MAX_RECIPE_BYTES:
             raise StoreError('Scene recipe exceeds 64 KiB.')
         session=await self._session_row(db,sid)
         generation=await self.get_generation(sid,recipe.generation_id)

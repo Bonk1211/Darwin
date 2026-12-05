@@ -20,6 +20,7 @@ from app import rules
 from app.clock import Clock, SystemClock
 from app.config import Settings
 from app.contracts import (
+    CONTRACT_VERSION,
     SceneClientResult,
     Command,
     CommandReceipt,
@@ -501,7 +502,7 @@ def create_app(*, clock: Clock | None = None, settings: Settings | None = None, 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _exc: RequestValidationError):
         # Do not echo raw request bodies, which may contain private player input.
-        return JSONResponse({'error': {'code': 'INVALID_REQUEST', 'message': 'Request does not match contract v3.', 'retryable': False}}, status_code=422)
+        return JSONResponse({'error': {'code': 'INVALID_REQUEST', 'message': f'Request does not match contract v{CONTRACT_VERSION}.', 'retryable': False}}, status_code=422)
 
     @app.exception_handler(SessionNotFound)
     async def missing_session(_request: Request, _exc: SessionNotFound):

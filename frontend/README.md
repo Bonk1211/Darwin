@@ -21,7 +21,7 @@ Local mode retains Play/Inspect/Demo layouts and an in-page facts monitor fed on
 
 The standalone Evolution Monitor is for backend sessions: an explicit session ID forces HTTP mode even if `VITE_DATA_MODE=local`; without a session it shows the labelled MOCK preview. Local run IDs are not backend session IDs. Live/fixture game mode retains main's separate monitor link and does not render a second embedded dashboard.
 
-Both builds use contract v2 for backend data. Local scenario schema 1 remains internal. A live backend failure never falls back to local success. Keep credentials out of all `VITE_*` values.
+Both builds use contract v3 for backend data. Local scenario schema 1 remains internal. A live backend failure never falls back to local success. Keep credentials out of all `VITE_*` values.
 
 ## Shared handoff
 
@@ -34,25 +34,26 @@ Import `useRuntime()` from `src/shared/runtime.tsx`:
 | `connection`, `error`, `isMock`, `health` | Honest connection state and backend feature flags. |
 | `sendCommand(command)` | Submit an exact shared command; an accepted receipt is not a successful action. |
 
-`src/shared/api.ts` supplies all HTTP wrappers, including client load reports, interventions and replays. Import shared API types from `../contracts/types.ts`; don't create competing copies. `api.clientResult` must be called only after a real off-scene asset parse succeeds, never from the current preview.
+`src/shared/api.ts` supplies all HTTP wrappers, including scene readiness reports, interventions and replays. Import shared API types from `../contracts/types.ts`. The live game validates scene recipes, builds Three.js geometry and checks shader linking before reporting ready. Preparation errors report a bounded failure code. Only the server activates the scene.
 
 `RuntimeProvider` owns one event connection per frontend. The game creates a session using a persisted command ID so refresh can deduplicate it; the monitor attaches to that session by ID. Initial snapshot cursor and EventSource replay agree; reconnection refreshes the snapshot, then replays from the last accepted event cursor. Ahead-of-server cursors reset explicitly. Snapshot updates reject older revisions and older progress cursors. Event lists are limited to the newest 100 entries. The SSE parser checks envelopes; backend Pydantic models own payload validation.
 
-## Next slices
+## Current integration
 
-- **Member 1:** authoritative movement/interaction, GLB preload and acknowledgment, then activation/disposal. Replace prepared preview primitives only with committed world assets.
-- **Member 4:** dashboard selection and job detail, judge controls gated by `health.demo_tools_enabled`, one shared captions/audio queue. Goal input lives in the game.
-- **Members 1 + 2:** replace fixture transport with real state and prove retry/reconnect semantics. The current backend deliberately rejects unimplemented mutations.
-- **Members 1 + 3:** test an asymmetric GLB in the browser; no real Blender round trip is claimed by this scaffold.
+The live game sends sequenced movement and interaction commands to FastAPI, displays committed world state and prepares versioned bridge and bell scenes. The backend owns persistence and generation. See the [project README](../README.md) for backend configuration.
 
-## Member 4 monitor controls
+## Generation history and judge controls
 
-The monitor can follow latest or pin a generation; its selection is stored per session. It shows retired generations, actual job records, source/outcome references, and unavailable-history notices using the published contract v2. Judge tools require a live connected backend with `demo_tools_enabled`; the supplied MOCK backend intentionally cannot execute them. Completed/historical encounters use a separate replay link.
+The read-only monitor can follow the latest generation or pin one per session. It shows recorded route decisions, proposals, scene status, outcome references and gaps in retained event history.
+
+The live game's **Judge controls** require a connected backend with `demo_tools_enabled`. A judge can select a generation. Selected pending work allows direct intervention. Active, completed and historical encounters can open a separate replay backed by the pre-selection snapshot. On conflict, the runtime refreshes the world and reloads the inspected and latest generation records as the event cursor advances.
 
 The game owns Start Demo Audio, mute and narration. The monitor shows silent caption history. Audio is optional; failures preserve captions. The server-side adapter in `backend/app/narration.py` needs Member 2's approved text, provider and registry callbacks before live use. No credentials belong in frontend environment variables.
 
-Narration browser regression: `tests/browser/member4-narration.js` is a Playwright Page scenario (run with the browser tool's filename option). It requires the MOCK API on 8000 and a separate game server started with `VITE_DATA_MODE=live` on 5175. If the preview server is already running, Vite needs `--bypass-lock` for this test instance. All synthesis/audio and event delivery are controlled by the test; this is not a live generation demo. It verifies historical-audio suppression, caption alignment, serialization, cancellation, branch reset and mute, and closes its test page afterward.
+Narration browser regression: `tests/browser/member4-narration.js` is a Playwright Page scenario (run with the browser tool's filename option). It requires the monitor dev server on 5174 and a separate game server started with `VITE_DATA_MODE=live` on 5175. If the preview server is already running, Vite needs `--bypass-lock` for this test instance. The test loads the canonical MOCK fixture through Vite; it does not need the removed `session_mock` backend route. All API, synthesis/audio and event delivery are controlled by the test. It verifies historical-audio suppression, caption alignment, serialization, cancellation, branch reset and mute, then closes its isolated browser context. This is not a live generation demo.
 
-Live deterministic monitor regression: open the monitor origin, then run `tests/browser/member4-live-monitor.js` with the Playwright browser tool's filename option. The origin's `/api` proxy must target Member 2's real command/persistence backend; main's read-only MOCK cannot pass this test. The scenario creates fresh sessions and uses native SSE in a clean browser context. It submits the side-route and distraction commands without a goal, checks committed seal ownership, retries a command, refreshes the monitor, and verifies one stream per load, no monitor mutations and readability at 500px. It also disconnects the monitor while a real gate-close command commits, then verifies retained achievements and replay on reconnect. It closes its browser context but deliberately preserves the test sessions. API-driven actions do not establish graphical gameplay, generation, GLB activation, FPS or a full rehearsal.
+Judge browser regression: `tests/browser/member4-judge.js` uses the monitor dev server on 5174 and a live-mode game dev server on 5175. It loads the same canonical fixture and stubs API/SSE responses. It verifies active-encounter replay, reuse of the command ID after a lost response, disabled planning/backend-gated controls, and recovery from activation racing with an intervention. It reports controlled UI evidence, not a live model/replay rehearsal.
+
+Live deterministic monitor regression: open the monitor origin, then run `tests/browser/member4-live-monitor.js` with the Playwright browser tool's filename option. The origin's `/api` proxy must target a real command/persistence backend with generation scheduling disabled so these checks isolate deterministic transport. The scenario creates fresh sessions and uses native SSE in a clean browser context. It submits the side-route and distraction commands without a goal, checks committed seal ownership, retries a command, refreshes the monitor, and verifies one stream per load, no monitor mutations and readability at 500px. It also disconnects the monitor while a real gate-close command commits, then verifies retained achievements and replay on reconnect. It closes its browser context but deliberately preserves the test sessions. API-driven actions do not establish graphical gameplay, generation, scene activation, FPS or a full rehearsal.
 
 The shared runtime responds to the browser's offline event even when an existing SSE socket has not failed yet. It keeps the last snapshot and event cursor, marks the view stale, and resumes snapshot/event recovery when connectivity returns.

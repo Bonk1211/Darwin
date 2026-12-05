@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.director import DirectorError, FakeDirector, rehearsal_drafts
+from app import scenes as scene_mod
 from app.engine import INTERVENTION_FACTS
 from app.scenario import GATE_ID, PICKUP_SEAL, SEAL_ID, TOGGLE_GATE
 from app.store import StoreUnavailable
@@ -246,6 +247,7 @@ def test_seal_via_side_route_supersedes_pending_scene_and_late_ready_never_activ
     assert len(gens(api)) == 2 and len(api.director.calls) == 2
     late = load(api, old_scene)
     assert late.status_code == 202 and late.json()['status'] == 'rejected'
+    assert first.superseded_reason in late.json()['rejection']['message']
     assert all(e['payload']['generation_id'] != first.generation_id for e in of_type(api, 'scene.activated'))
     assert api.snapshot()['facts']['bridge.active'] is False
 
@@ -370,6 +372,7 @@ def test_client_failure_keeps_scene_and_wrong_asset_is_refused(make):
     assert snap['facts']['bridge.active'] is False and of_type(api, 'scene.activated')[-1]['payload']['scene_id'] is None
     late = load(api, ready, command_id='cmd_late_load')
     assert late.status_code == 202 and late.json()['status'] == 'rejected' and late.json()['rejection']['code'] == 'UNAVAILABLE'
+    assert 'RENDER_FAILED' in late.json()['rejection']['message']
     assert api.snapshot()['facts']['bridge.active'] is False
 
 
@@ -489,6 +492,13 @@ def test_intervention_never_undoes_an_active_encounter(make):
     assert response.status_code == 409 and response.json()['error']['code'] == 'ENCOUNTER_ALREADY_ACTIVE'
     assert 'replays' in response.json()['error']['message']
     assert api.snapshot()['revision'] == before['revision'] and api.snapshot()['facts']['dragon.can_hear'] is True
+    [active] = gens(api)
+    assert active.status == 'active'
+    replay_body = {'command_id': 'cmd_active_replay', 'generation_id': active.generation_id,
+                   'fact_key': 'dragon.can_hear', 'value': False}
+    replay = api.client.post(f'{api.base}/replays', json=replay_body)
+    assert replay.status_code == 201 and replay.json()['session_id'] != api.sid
+    assert api.snapshot() == before
     assert INTERVENTION_FACTS == ('dragon.can_hear',)
 
 
@@ -589,17 +599,25 @@ def test_restart_marks_inflight_generations_interrupted(settings, clock):
         assert client.get('/api/v1/health').json()['renderer'] == 'threejs'
 
 
-def test_restart_keeps_awaiting_client_assets_and_can_still_activate(make, settings, clock):
+def test_restart_keeps_awaiting_and_active_recipes_retrievable_and_can_still_activate(make, settings, clock):
     api = make()
-    ready = awaiting(api)
-    sid = api.sid
+    prepared = awaiting(api)
+    sid, scene_id = api.sid, prepared.recipe.scene_id
     api.client.__exit__(None, None, None)
-    with TestClient(build_app(settings, clock, director=FakeDirector.rehearsal())) as client:
+    director = FakeDirector.rehearsal()
+    with TestClient(build_app(settings, clock, director=director)) as client:
         api = Api(client=client, clock=clock, sid=sid)
-        assert gens(api)[-1].status == 'awaiting_client' and scene(api, ready.recipe.scene_id).status == 'awaiting_client'
-        assert client.get(f'{api.base}/scenes/{ready.recipe.scene_id}').json()['recipe'] == ready.recipe.model_dump(mode='json')
-        assert load(api, scene(api, ready.recipe.scene_id)).json()['status'] == 'accepted'
+        assert gens(api)[-1].status == 'awaiting_client' and scene(api, scene_id).status == 'awaiting_client'
+        assert client.get(f'{api.base}/scenes/{scene_id}').json() == prepared.model_dump(mode='json')
+        assert load(api, prepared).json()['status'] == 'accepted'
         assert gens(api)[-1].status == 'active' and api.snapshot()['facts']['bridge.active'] is True
+    with TestClient(build_app(settings, clock, director=director)) as client:  # second restart: active recipe still served
+        api = Api(client=client, clock=clock, sid=sid)
+        api.drain()
+        active = client.get(f'{api.base}/scenes/{scene_id}').json()
+        assert active['status'] == 'active' and active['recipe'] == prepared.recipe.model_dump(mode='json')
+        assert api.snapshot()['scene_summaries'][0]['status'] == 'active'
+        assert director.calls == []  # restarts never call the Director for prepared or active scenes
 
 
 def test_autorun_mode_runs_engine_work_as_background_tasks(settings, clock):
@@ -659,3 +677,34 @@ def test_replay_initialization_is_atomic_with_creation_receipt(make):
     replay_sid = response.json()['session_id']
     assert len(api.run(api.store.list_generations, replay_sid)) == 1
     assert api.client.post(f'{api.base}/replays', json=body).json()['session_id'] == replay_sid
+
+
+def test_unrenderable_selection_fails_the_generation_without_a_scene(make, monkeypatch):
+    """prepare_scene is the last gate before the browser: a refusal is a safe system.error, the failure persists without introducing geometry."""
+    def refuse(candidate, generation_id, scene_id):
+        raise scene_mod.SceneRejected('SCENE_SOCKET_MISMATCH', 'bridge_1 does not fit its socket (test).')
+    monkeypatch.setattr(scene_mod, 'prepare_scene', refuse)
+    api = make([rehearsal_drafts])
+    api.create()
+    api.drain()
+    side_route_seal(api)
+    api.drain()
+    record = gens(api)[-1]
+    assert record.status == 'failed' and record.scene_id is None and scenes(api) == []
+    [error] = of_type(api, 'system.error')
+    assert error['payload'] == {'code': 'SCENE_SOCKET_MISMATCH', 'message': 'bridge_1 does not fit its socket (test).'}
+    assert error['generation_id'] == record.generation_id and of_type(api, 'scene.prepared') == []
+    assert api.snapshot()['facts']['bridge.active'] is False and api.snapshot()['scene_summaries'] == []
+
+
+def test_refresh_keeps_the_awaiting_recipe_retrievable_without_new_director_calls(make):
+    api = make()
+    prepared = awaiting(api)
+    calls = len(api.director.calls)
+    url = f'{api.base}/scenes/{prepared.recipe.scene_id}'
+    first, second = api.client.get(url), api.client.get(url)
+    assert first.status_code == 200 and first.json() == second.json() == prepared.model_dump(mode='json')
+    assert api.client.get(f'{api.base}/scenes/scene_missing').json()['error']['code'] == 'SCENE_NOT_FOUND'
+    api.snapshot()
+    api.drain()
+    assert len(api.director.calls) == calls and scenes(api) == [prepared]

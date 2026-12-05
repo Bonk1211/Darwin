@@ -1,4 +1,6 @@
-/** Contract v3. Keep aligned with backend/app/contracts.py; JSON Schema is exported from Python. */
+/** Contract v3: trusted Three.js scene recipes replace build jobs and GLB assets. Keep aligned with backend/app/contracts.py;
+ * JSON Schema is exported from Python. Contract v2 payloads (jobs, manifests, build ranking) are rejected, never reinterpreted. */
+export const CONTRACT_VERSION = 3;
 export type Id = string;
 export type Cell = [number, number];
 export type Vec3 = [number, number, number];
@@ -20,7 +22,11 @@ export type MechanicTag = 'sound_distraction' | 'bridge_crossing' | 'switch_door
 export type IntentTag = 'retrieve_seal' | 'no_harm' | 'escape';
 export type GenerationStatus = 'planning' | 'selecting' | 'awaiting_client' | 'active' | 'completed' | 'rejected' | 'failed' | 'superseded';
 export type SceneStatus = 'awaiting_client' | 'active' | 'failed' | 'superseded';
-export type SceneErrorCode = 'UNSUPPORTED_TEMPLATE' | 'UNSUPPORTED_VERSION' | 'BUDGET_EXCEEDED' | 'INVALID_RECIPE' | 'WEBGL_UNAVAILABLE' | 'WEBGL_CONTEXT_LOST' | 'RENDER_FAILED';
+export type SceneTemplate = 'bridge' | 'bell';
+/** Bounded, allowlisted reasons a browser may report for a failed scene preparation. */
+export type SceneErrorCode =
+  | 'UNSUPPORTED_TEMPLATE' | 'UNSUPPORTED_VERSION' | 'UNSUPPORTED_TEMPLATE_VERSION' | 'INVALID_RECIPE' | 'BUDGET_EXCEEDED'
+  | 'WEBGL_UNAVAILABLE' | 'WEBGL_CONTEXT_LOST' | 'RENDER_FAILED';
 export type OutcomeKind =
   | 'gate_opened' | 'gate_closed' | 'dragon_distracted' | 'dragon_alerted' | 'dragon_calmed'
   | 'seal_collected' | 'route_side_entered' | 'region_entered' | 'objective_completed'
@@ -70,10 +76,9 @@ export interface DirectionMovement {
   started_at: string; expires_at: string;
 }
 export type Movement = RouteMovement | DirectionMovement;
-export interface SceneSpec { template: 'bridge' | 'bell'; template_version: 1; dimensions_m: Vec3; detail: 'none' | 'railings' }
-export interface SceneRecipe { scene_id: Id; generation_id: Id; candidate_id: Id; branch_id: Id; source_revision: number; entity_id: Id; spec: SceneSpec }
-export interface SceneRecord { recipe: SceneRecipe; status: SceneStatus; error_code: SceneErrorCode | null }
-export interface SceneSummary { scene_id: Id; generation_id: Id; status: SceneStatus }
+/** Bounded template input (metres, Y-up, bridge span along X, unit scale). Dimensions are finite, 0.1–12 m; railings only for bridge.
+ * Position/yaw/entity come from the candidate's entity; materials from the authored palette. No URLs, colours or code. */
+export interface SceneSpec { template: SceneTemplate; template_version: 1; dimensions_m: Vec3; detail: 'none' | 'railings' }
 export interface Dialogue { speaker_id: Id; text: string; requires: Predicate[] }
 export interface CandidatePlan {
   candidate_id: Id; title: string; source_revision: number; branch_id: Id; objective: Objective;
@@ -82,6 +87,7 @@ export interface CandidatePlan {
 }
 export interface ValidationCheck { code: Id; passed: boolean; detail: string }
 export interface CandidateValidation { candidate_id: Id; eligible: boolean; checks: ValidationCheck[] }
+/** preparation_units: deterministic complexity estimate (prepared 0, bell 1, bridge 2), not measured time. */
 export interface SelectionRanking { candidate_id: Id; goal_match: number; preference_match: number; preparation_units: number }
 export interface SelectionResult { selected_candidate_id: Id; ranking: SelectionRanking[]; reason: string }
 export interface Milestone { milestone_id: Id; kind: MilestoneKind; source_event_ids: number[] }
@@ -90,8 +96,15 @@ export interface GenerationRecord {
   contract_version: 3; generation_id: Id; parent_generation_id: Id | null; branch_id: Id; trigger: GenerationTrigger;
   source_revision: number; pre_selection_revision: number | null; source_event_ids: number[]; inherited_facts: Facts;
   evidence_ids: Id[]; candidates: CandidatePlan[]; validation: CandidateValidation[]; selection: SelectionResult | null;
-  status: GenerationStatus; scene_id: Id | null; superseded_reason: string | null; outcome_event_ids: number[];
+  status: GenerationStatus; superseded_reason: string | null; outcome_event_ids: number[]; scene_id: Id | null;
 }
+/** Immutable server-generated recipe (serialized JSON ≤ 65536 bytes). Renderer dispatch accepts template_version 1 only. */
+export interface SceneRecipe {
+  scene_id: Id; generation_id: Id; candidate_id: Id; branch_id: Id; source_revision: number; entity_id: Id; spec: SceneSpec;
+}
+/** Recipe identity/content never change; status and error_code (failed only) do. */
+export interface SceneRecord { recipe: SceneRecipe; status: SceneStatus; error_code: SceneErrorCode | null }
+export interface SceneSummary { scene_id: Id; generation_id: Id; status: SceneStatus }
 export interface GenerationSummary { generation_id: Id; parent_generation_id: Id | null; status: GenerationStatus; selected_candidate_id: Id | null }
 export interface WorldSnapshot {
   contract_version: 3; session_id: Id; branch_id: Id; scenario_id: Id; revision: number; movement_seq: number;
@@ -122,6 +135,7 @@ export interface CommandReceipt {
   command_id: Id; status: 'accepted' | 'duplicate' | 'rejected'; scene_id: Id | null;
   revision: number; movement_seq: number; movement: Movement | null; rejection: CommandRejection | null;
 }
+/** Browser readiness for a prepared scene: ready requires error_code null; failed requires an allowlisted code. Idempotent by command_id. */
 export interface SceneClientResult { command_id: Id; client_id: Id; generation_id: Id; status: 'ready' | 'failed'; error_code: SceneErrorCode | null }
 export interface InterventionRequest { command_id: Id; expected_revision: number; fact_key: FactKey; value: FactValue }
 export interface ReplayRequest { command_id: Id; generation_id: Id; fact_key: FactKey; value: FactValue }
@@ -140,9 +154,10 @@ export type EngineEvent = EventBase & (
   | { type: 'candidates.proposed'; payload: { generation_id: Id } }
   | { type: 'selection.completed'; payload: { selected_candidate_id: Id } }
   | { type: 'generation.rejected'; payload: { generation_id: Id; reason: string } }
-  | { type: 'scene.prepared'; payload: { scene_id: Id; generation_id: Id } }
-  | { type: 'scene.failed'; payload: { scene_id: Id; generation_id: Id; code: SceneErrorCode } }
-  | { type: 'scene.activated'; payload: { scene_id: Id | null; generation_id: Id } }
+  | { type: 'scene.prepared'; payload: { generation_id: Id; scene_id: Id } }
+  | { type: 'scene.failed'; payload: { generation_id: Id; scene_id: Id; code: SceneErrorCode } }
+  /** scene_id null: prepared reuse (no new geometry, no browser readiness). */
+  | { type: 'scene.activated'; payload: { generation_id: Id; scene_id: Id | null } }
   | { type: 'objective.completed'; payload: { objective_id: Id } }
   | { type: 'generation.superseded'; payload: { generation_id: Id; reason: string } }
   | { type: 'dialogue.ready'; payload: { dialogue_id: Id; speaker_id: Id; text: string; audio_url: string | null; requires_revision: number; branch_id: Id } }
@@ -154,5 +169,6 @@ export type EngineEvent = EventBase & (
 );
 export interface FixturePhase { phase_id: Id; title: string; event_ids: number[] }
 export interface FixtureBundle {
-  label: 'MOCK'; snapshot: WorldSnapshot; generations: GenerationRecord[]; scene: SceneRecord; events: EngineEvent[]; phases: FixturePhase[];
+  label: 'MOCK'; snapshot: WorldSnapshot; generations: GenerationRecord[]; scenes: SceneRecord[];
+  events: EngineEvent[]; phases: FixturePhase[];
 }

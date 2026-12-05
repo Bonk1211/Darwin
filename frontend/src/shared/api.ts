@@ -1,8 +1,10 @@
 import type {
-  SceneClientResult, Command, CommandReceipt, CreateSessionRequest, EngineEvent,
-  GenerationRecord, HealthResponse, InterventionRequest, SceneRecord, ReplayRequest,
-  ReplayResponse, WorldSnapshot,
+  Command, CommandReceipt, CreateSessionRequest, EngineEvent,
+  GenerationRecord, HealthResponse, InterventionRequest, ReplayRequest,
+  ReplayResponse, SceneClientResult, SceneRecord, WorldSnapshot,
 } from '../../../contracts/types';
+
+export const CONTRACT_VERSION = 3 satisfies WorldSnapshot['contract_version'];
 
 export class ApiError extends Error {
   readonly code: string;
@@ -30,7 +32,7 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
       const data = await response.json();
       if (!response.ok) throw new ApiError(response.status, data.error?.code ?? 'HTTP_ERROR', data.error?.message ?? `Request failed (${response.status}).`);
       if (!data || typeof data !== 'object') throw new ApiError(502, 'INVALID_RESPONSE', 'The backend returned an invalid response.');
-      if ('contract_version' in data && data.contract_version !== 3) throw new ApiError(422, 'CONTRACT_VERSION', 'Unsupported API contract version; expected v3.');
+      if ('contract_version' in data && data.contract_version !== CONTRACT_VERSION) throw new ApiError(422, 'CONTRACT_VERSION', 'Unsupported API contract version; expected v3.');
       return data as T;
     } catch (error) {
       // Retrying the exact command body preserves backend idempotency after an uncertain response.
@@ -61,12 +63,13 @@ const eventTypes = new Set([
 
 export function parseEngineEvent(data: string, session: string): EngineEvent {
   const event = JSON.parse(data);
-  if (!event || event.contract_version !== 3 || event.session_id !== session ||
+  if (!event || event.contract_version !== CONTRACT_VERSION || event.session_id !== session ||
       !Number.isSafeInteger(event.event_id) || event.event_id < 1 ||
       !Number.isSafeInteger(event.revision) || event.revision < 0 ||
       typeof event.branch_id !== 'string' || typeof event.timestamp !== 'string' ||
       !eventTypes.has(event.type) || !event.payload || typeof event.payload !== 'object' || Array.isArray(event.payload) ||
       (event.generation_id !== null && typeof event.generation_id !== 'string') ||
+      (event.scene_id !== null && typeof event.scene_id !== 'string') ||
       (['system.error', 'command.rejected'].includes(event.type) && typeof event.payload.message !== 'string')) {
     throw new Error('The server sent an invalid event envelope.');
   }

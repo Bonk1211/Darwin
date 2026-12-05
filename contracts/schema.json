@@ -1628,8 +1628,13 @@
           "title": "Generations",
           "type": "array"
         },
-        "scene": {
-          "$ref": "#/$defs/SceneRecord"
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/SceneRecord"
+          },
+          "maxItems": 64,
+          "title": "Scenes",
+          "type": "array"
         },
         "events": {
           "items": {
@@ -1726,7 +1731,7 @@
         "label",
         "snapshot",
         "generations",
-        "scene",
+        "scenes",
         "events",
         "phases"
       ],
@@ -4242,6 +4247,7 @@
               "enum": [
                 "UNSUPPORTED_TEMPLATE",
                 "UNSUPPORTED_VERSION",
+                "UNSUPPORTED_TEMPLATE_VERSION",
                 "BUDGET_EXCEEDED",
                 "INVALID_RECIPE",
                 "WEBGL_UNAVAILABLE",
@@ -4394,6 +4400,7 @@
           "enum": [
             "UNSUPPORTED_TEMPLATE",
             "UNSUPPORTED_VERSION",
+            "UNSUPPORTED_TEMPLATE_VERSION",
             "BUDGET_EXCEEDED",
             "INVALID_RECIPE",
             "WEBGL_UNAVAILABLE",
@@ -4653,6 +4660,7 @@
               "enum": [
                 "UNSUPPORTED_TEMPLATE",
                 "UNSUPPORTED_VERSION",
+                "UNSUPPORTED_TEMPLATE_VERSION",
                 "BUDGET_EXCEEDED",
                 "INVALID_RECIPE",
                 "WEBGL_UNAVAILABLE",
@@ -5592,6 +5600,7 @@
           "items": {
             "$ref": "#/$defs/SceneSummary"
           },
+          "maxItems": 64,
           "title": "Scene Summaries",
           "type": "array"
         },

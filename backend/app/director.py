@@ -79,6 +79,7 @@ SUPPORTED_INTERACTION_TYPES: tuple[str, ...] = ('inspect', 'pickup', 'toggle', '
 SUPPORTED_PREDICATE_TYPES: tuple[str, ...] = ('at_cell', 'owns_item', 'interaction_activated')
 SUPPORTED_INTENT_TAGS: tuple[str, ...] = ('retrieve_seal', 'no_harm', 'escape')
 SUPPORTED_SCENE_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
+SUPPORTED_TEMPLATE_VERSION = 1
 NEW_ENTITY_TEMPLATES: tuple[str, ...] = ('bridge', 'bell')
 
 
@@ -173,12 +174,15 @@ class SocketView(ContextModel):
 
 
 class SceneLimits(ContextModel):
-    kinds: list[str]
+    """Trusted Three.js templates the server can prepare. The model supplies only bounded template
+    inputs; geometry, materials and code ship with the frontend."""
+    templates: list[str]
+    template_version: int
     new_entity_templates: list[str]
-    max_new_scenes_per_candidate: int
+    max_new_entities_per_candidate: int
     min_dimension_m: float
     max_dimension_m: float
-    details_by_kind: dict[str, list[str]]
+    details_by_template: dict[str, list[str]]
 
 
 class SupportedGrammar(ContextModel):
@@ -237,9 +241,10 @@ def _mechanics() -> list[MechanicSpec]:
 
 
 def _scene_limits() -> SceneLimits:
-    return SceneLimits(kinds=list(SUPPORTED_SCENE_TEMPLATES), new_entity_templates=list(NEW_ENTITY_TEMPLATES),
-                       max_new_scenes_per_candidate=1, min_dimension_m=0.1, max_dimension_m=12.0,
-                       details_by_kind={'bridge': ['none', 'railings'], 'bell': ['none']})
+    return SceneLimits(templates=list(SUPPORTED_SCENE_TEMPLATES), template_version=SUPPORTED_TEMPLATE_VERSION,
+                       new_entity_templates=list(NEW_ENTITY_TEMPLATES), max_new_entities_per_candidate=1,
+                       min_dimension_m=0.1, max_dimension_m=12.0,
+                       details_by_template={'bridge': ['none', 'railings'], 'bell': ['none']})
 
 
 def _supported() -> SupportedGrammar:
@@ -498,7 +503,7 @@ Hard rules:
 3. Never reissue a completed objective (context.completed_objective_ids) or a goal the current facts already satisfy. Example: if facts["seal.owner"] is the player, do not propose retrieving the seal.
 4. Keep serving the unfinished context.active_objective and explicit stated intents within their scope. Observed actions are facts, not preferences: never infer a permanent personality or play style from one action, and never invent a preference.
 5. Reference only entity, interaction, region and barrier IDs present in context, or a new entity declared in the same candidate. An interaction on an existing entity must copy an authored interaction exactly (same interaction_id, entity_id, type and parameters).
-6. A new bridge goes only at the reserved socket in context.sockets: use its entity_id and position, activate exactly its activates_region_ids in navigation_patch, and give scene_spec template "bridge". At most one new entity per candidate, and it must match the candidate's single scene_spec; a candidate without a new entity has scene_spec null.
+6. A new bridge goes only at the reserved socket in context.sockets: use its entity_id and position, activate exactly its activates_region_ids in navigation_patch, and give scene_spec template "bridge". Use dimensions_m [span_m, thickness <= 1, deck_width_m]. At most one new entity per candidate, and it must match the candidate's single scene_spec; a candidate without a new entity has scene_spec null.
 7. The two candidates must use different mechanisms (different mechanic_tags sets). Two variants of one mechanism are not variation. Every tag must be backed by the plan (ring for sound_distraction, toggle for switch_door, pickup or an owns_item goal for item_retrieval, a bridge scene or an active bridge for bridge_crossing).
 8. Preconditions are equality checks (op "eq") on allowlisted facts with correctly typed values: booleans for boolean facts, IDs for seal.owner and player.region. Objectives use 1-10 predicates: at_cell, owns_item, interaction_activated. Use a new objective_id for a new beat.
 9. Dialogue: at most 2 short lines (200 characters or fewer) per candidate, spoken by an existing entity. A line that depends on something not yet true lists it in requires; never promise a bridge or outcome as already done.
@@ -787,11 +792,13 @@ def candidate_problems(plan: CandidatePlan, draft: CandidateDraft, ctx: Director
         if entity.template not in ctx.scene_limits.new_entity_templates:
             reasons.append(f'{prefix}: new entity template {entity.template!r} is not supported.')
     scene = plan.scene_spec
-    if len(plan.entities) > ctx.scene_limits.max_new_scenes_per_candidate:
-        reasons.append(f'{prefix}: at most {ctx.scene_limits.max_new_scenes_per_candidate} new entity per candidate.')
+    if len(plan.entities) > ctx.scene_limits.max_new_entities_per_candidate:
+        reasons.append(f'{prefix}: at most {ctx.scene_limits.max_new_entities_per_candidate} new entity per candidate.')
     if scene is not None:
-        if scene.template not in ctx.scene_limits.kinds:
+        if scene.template not in ctx.scene_limits.templates:
             reasons.append(f'{prefix}: unsupported scene template {scene.template!r}.')
+        if scene.template_version != ctx.scene_limits.template_version:
+            reasons.append(f'{prefix}: unsupported scene template_version {scene.template_version!r}.')
         if not any(entity.template == scene.template for entity in plan.entities):
             reasons.append(f'{prefix}: scene_spec template {scene.template!r} needs a declared new {scene.template} entity.')
     elif plan.entities:

@@ -11,7 +11,7 @@ from functools import partial
 from typing import Any
 
 from app import darwin, rules
-from app.scenes import prepare_scene
+from app import scenes
 from app.contracts import (
     SceneLimits, SceneRecord, SceneClientResult, CandidatePlan,
     CommandReceipt, CommandRejection, Evidence, GenerationRecord, GenerationTrigger, InterventionRequest, ReplayRequest,
@@ -438,7 +438,12 @@ class Engine:
     # ------------------------------------------------------------------ immutable scene preparation
 
     async def _create_scene(self, sid, state, now, record, plan, *, scene_id=None, lead=(), extra_scenes=(), **kw):
-        recipe = prepare_scene(plan, record.generation_id, scene_id or self.rt.ids('scene'))
+        try:
+            recipe = scenes.prepare_scene(plan, record.generation_id, scene_id or self.rt.ids('scene'))
+        except scenes.SceneRejected as error:
+            drafts = [*lead, ev_gen('system.error', record.generation_id, code=error.code, message=clip(error.message))]
+            return await self._commit(sid, state, None, drafts, now, scenes=list(extra_scenes),
+                                      generations=[gen_write(rec(record, status='failed', scene_id=None), drafts)], **kw)
         scene = SceneRecord(recipe=recipe, status='awaiting_client', error_code=None)
         drafts = [*lead, ev_gen('scene.prepared', record.generation_id, recipe.scene_id,
                                scene_id=recipe.scene_id, generation_id=record.generation_id)]
@@ -489,7 +494,7 @@ class Engine:
         undelivered dialogue. Event-only: committed world content is never touched."""
         reason = clip(reason)
         status = await self._dialogue_status(sid, record)
-        drafts = [*lead, ev_gen('generation.superseded', record.generation_id, generation_id=record.generation_id, reason=reason)]
+        drafts = [*lead, ev_gen('generation.superseded', record.generation_id, record.scene_id, generation_id=record.generation_id, reason=reason)]
         scenes = [scene_copy(scene, status='superseded') for scene in await self._open_scenes(sid, record.generation_id)]
         drafts += self._cancel_lines(record, selected(record), status)
         logger.info('generation.superseded session=%s generation=%s', sid, record.generation_id)
@@ -519,7 +524,7 @@ class Engine:
         for other in await self.store.list_generations(sid):
             if other.status == 'active' and other.generation_id != gen_id:
                 reason = clip(f'Replaced by {gen_id}, activated at revision {new_state.revision}.')
-                other_drafts = [ev_gen('generation.superseded', other.generation_id, generation_id=other.generation_id, reason=reason)]
+                other_drafts = [ev_gen('generation.superseded', other.generation_id, other.scene_id, generation_id=other.generation_id, reason=reason)]
                 drafts += other_drafts
                 generations.append(rec(other, status='superseded', superseded_reason=reason))
         scene_id = scene.recipe.scene_id if scene is not None else None
@@ -567,7 +572,7 @@ class Engine:
                     reason = clip(f'{state.player_id} completed objective {objective_id} without using {", ".join(unused)} from this plan '
                                   f'({", ".join(plan.mechanic_tags)}), so the plan was bypassed. '
                                   + self._explain(record, state, darwin_reason))
-                    drafts.append(ev_gen('generation.superseded', record.generation_id, generation_id=record.generation_id, reason=reason))
+                    drafts.append(ev_gen('generation.superseded', record.generation_id, record.scene_id, generation_id=record.generation_id, reason=reason))
                     drafts += self._cancel_lines(record, plan, status)
                     update = {'status': 'superseded', 'superseded_reason': reason}
                 else:
@@ -601,15 +606,20 @@ class Engine:
                 ack = receipt(body.command_id, 'duplicate', state, scene_id=scene_id)
                 return ack, [await self._commit(sid, state, None, [], now, receipt=ack, **record_cmd)]
             if scene.status in ('failed', 'superseded'):
-                rejection = CommandRejection(code='UNAVAILABLE', message=f'Scene {scene_id} is {scene.status}; it cannot activate.')
+                reason = (record.superseded_reason if record else None) or scene.error_code or ''
+                rejection = CommandRejection(code='UNAVAILABLE', message=clip(f'Scene {scene_id} is {scene.status}; it cannot activate. {reason}'))
                 ack = receipt(body.command_id, 'rejected', state, scene_id=scene_id, rejection=rejection)
                 return ack, [await self._commit(sid, state, None, [rejected(body.command_id, rejection)], now, receipt=ack, **record_cmd)]
             plan = selected(record) if record is not None else None
             identity_ok = (record is not None and record.status == 'awaiting_client' and record.scene_id == scene_id
                            and plan is not None and plan.candidate_id == recipe.candidate_id
                            and record.branch_id == recipe.branch_id == state.branch_id
-                           and record.source_revision == recipe.source_revision
-                           and prepare_scene(plan, record.generation_id, scene_id) == recipe)
+                           and record.source_revision == recipe.source_revision)
+            if identity_ok:
+                try:
+                    identity_ok = scenes.prepare_scene(plan, record.generation_id, scene_id) == recipe
+                except scenes.SceneRejected:
+                    identity_ok = False
             if not identity_ok:
                 stale = 'Scene and pending generation identities no longer match.'
             elif body.status == 'failed':
@@ -628,7 +638,7 @@ class Engine:
             rejection = CommandRejection(code='UNAVAILABLE', message=clip(f'Stale scene not activated: {stale}'))
             ack = receipt(body.command_id, 'rejected', state, scene_id=scene_id, rejection=rejection)
             lead = [rejected(body.command_id, rejection)]
-            if record is not None and record.status in PENDING_STATUSES:
+            if record is not None and record.status in PENDING_STATUSES and record.scene_id == scene_id:
                 return ack, [await self._supersede(sid, state, now, record, stale, lead=lead, receipt=ack, **record_cmd)]
             return ack, [await self._commit(sid, state, None, lead, now,
                          scenes=[scene_copy(scene, status='superseded')], receipt=ack, **record_cmd)]

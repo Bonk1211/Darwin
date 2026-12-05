@@ -6,6 +6,8 @@ from typing import Annotated, Literal, Union
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator, model_validator
 
 CONTRACT_VERSION = 3
+MAX_RECIPE_BYTES = 65536
+MAX_SNAPSHOT_SCENES = 64
 MAX_SAFE_INT = 2**53 - 1  # JavaScript Number.MAX_SAFE_INTEGER
 ID_PATTERN = r"^[A-Za-z0-9_-]+$"
 Id = Annotated[str, Field(min_length=1, max_length=100, pattern=ID_PATTERN)]
@@ -39,7 +41,7 @@ MechanicTag = Literal['sound_distraction', 'bridge_crossing', 'switch_door', 'it
 IntentTag = Literal['retrieve_seal', 'no_harm', 'escape']
 GenerationStatus = Literal['planning', 'selecting', 'awaiting_client', 'active', 'completed', 'rejected', 'failed', 'superseded']
 SceneStatus = Literal['awaiting_client', 'active', 'failed', 'superseded']
-SceneErrorCode = Literal['UNSUPPORTED_TEMPLATE', 'UNSUPPORTED_VERSION', 'BUDGET_EXCEEDED', 'INVALID_RECIPE', 'WEBGL_UNAVAILABLE', 'WEBGL_CONTEXT_LOST', 'RENDER_FAILED']
+SceneErrorCode = Literal['UNSUPPORTED_TEMPLATE', 'UNSUPPORTED_VERSION', 'UNSUPPORTED_TEMPLATE_VERSION', 'BUDGET_EXCEEDED', 'INVALID_RECIPE', 'WEBGL_UNAVAILABLE', 'WEBGL_CONTEXT_LOST', 'RENDER_FAILED']
 OutcomeKind = Literal[
     'gate_opened', 'gate_closed', 'dragon_distracted', 'dragon_alerted', 'dragon_calmed',
     'seal_collected', 'route_side_entered', 'region_entered', 'objective_completed',
@@ -516,13 +518,17 @@ class GenerationRecord(Contract):
             raise ValueError('pre_selection_revision cannot precede source_revision.')
         if self.selection and self.pre_selection_revision is None:
             raise ValueError('A selected generation must record pre_selection_revision.')
+        if self.scene_id is not None and self.selection is None:
+            raise ValueError('A scene requires a selected candidate.')
+        if self.status == 'awaiting_client' and self.scene_id is None:
+            raise ValueError('awaiting_client requires a prepared scene_id.')
         return self
 
 
 class SceneLimits(Contract):
     max_objects: Annotated[int, Field(strict=True, ge=1, le=30)] = 30
     max_triangles: Annotated[int, Field(strict=True, ge=1, le=20000)] = 20000
-    max_bytes: Annotated[int, Field(strict=True, ge=1, le=65536)] = 65536
+    max_bytes: Annotated[int, Field(strict=True, ge=1, le=MAX_RECIPE_BYTES)] = MAX_RECIPE_BYTES
 
 
 class SceneRecipe(Contract):
@@ -536,7 +542,7 @@ class SceneRecipe(Contract):
 
     @model_validator(mode='after')
     def bounded_json(self):
-        if len(self.model_dump_json().encode('utf-8')) > 65536:
+        if len(self.model_dump_json().encode('utf-8')) > MAX_RECIPE_BYTES:
             raise ValueError('Scene recipe exceeds 65536 bytes.')
         return self
 
@@ -590,7 +596,7 @@ class WorldSnapshot(Contract):
     facts: Facts
     evidence: list[Evidence]
     active_objective: Objective | None
-    scene_summaries: list[SceneSummary]
+    scene_summaries: Annotated[list[SceneSummary], Field(max_length=MAX_SNAPSHOT_SCENES)]
     generation_summaries: list[GenerationSummary]
     navigation: Navigation
     movement: Movement | None
@@ -952,6 +958,6 @@ class FixtureBundle(Contract):
     label: Literal['MOCK']
     snapshot: WorldSnapshot
     generations: Annotated[list[GenerationRecord], Field(min_length=1, max_length=16)]
-    scene: SceneRecord
+    scenes: Annotated[list[SceneRecord], Field(max_length=MAX_SNAPSHOT_SCENES)]
     events: list[EngineEvent]
     phases: Annotated[list[FixturePhase], Field(min_length=1, max_length=16)]

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import httpx2
 import openai
 import pytest
+from pydantic import ValidationError
 from openai.lib._parsing._responses import type_to_text_format_param
 
 from app import director as d
@@ -166,7 +167,7 @@ def test_interaction_on_existing_entity_must_match_authored():
     assert out.candidates == [] and any('copy an authored interaction' in r for r in out.rejected_reasons)
 
 
-def test_asset_and_reserved_region_rules():
+def test_scene_and_reserved_region_rules():
     ctx = seal_owned_ctx()
     bad = draft_dict(ctx)
     bad['candidates'][0]['scene_spec'] = None  # new bridge entity without an asset
@@ -511,3 +512,39 @@ def test_openrouter_sdk_wire_request_and_structured_response():
         assert body['text']['format']['strict'] is True
         assert SECRET not in requests[0].content.decode()
     run(check())
+
+
+def test_scene_draft_mapping():
+    """Structured scene_spec becomes the canonical candidate's SceneSpec with server IDs/branch/revision."""
+    out = run(propose_candidates(FakeDirector.rehearsal(), seal_owned_ctx(), source_revision=5, branch_id='branch_1', id_factory=ids()))
+    bridge, bell = out.candidates
+    assert bridge.scene_spec.model_dump() == {'template': 'bridge', 'template_version': 1, 'dimensions_m': (3.0, 0.4, 3.0),
+                                              'detail': 'railings'}
+    assert bell.scene_spec is None and bridge.candidate_id == 'candidate_1' and bridge.branch_id == 'branch_1'
+    ctx = seal_owned_ctx()
+    base = draft_dict(ctx)
+    spec = base['candidates'][0]['scene_spec']
+    for bad in ({**spec, 'url': 'https://example.com/bridge.glb'}, {**spec, 'code': 'new THREE.Mesh()'},
+                {**spec, 'color_hex': '#FFFFFF'}, {**spec, 'template_version': 2}, {**spec, 'template': 'castle'}):
+        data = json.loads(json.dumps(base))
+        data['candidates'][0]['scene_spec'] = bad
+        with pytest.raises(ValidationError):
+            DirectorDraft.model_validate(data)
+    legacy = json.loads(json.dumps(base))  # a v2 draft (asset_spec) is rejected, never reinterpreted
+    legacy['candidates'][0]['asset_spec'] = legacy['candidates'][0].pop('scene_spec')
+    with pytest.raises(ValidationError):
+        DirectorDraft.model_validate(legacy)
+    schema = json.dumps(DirectorDraft.model_json_schema())
+    assert 'scene_spec' in schema and 'asset_spec' not in schema and 'color_hex' not in schema and 'url' not in schema
+    assert ctx.scene_limits.templates == ['bridge', 'bell'] and ctx.scene_limits.template_version == 1
+    assert 'asset' not in d.SYSTEM_PROMPT.lower() and 'scene_spec' in d.SYSTEM_PROMPT
+
+
+def test_scene_spec_out_of_range_dimensions_become_repair_reasons():
+    ctx = seal_owned_ctx()
+    bad = draft_dict(ctx)
+    bad['candidates'][0]['scene_spec']['dimensions_m'] = [13.0, float('inf'), 3.0]
+    provider = FakeDirector([draft(bad), rehearsal_drafts])
+    out = run(propose_candidates(provider, ctx, source_revision=5, branch_id='branch_1', id_factory=ids()))
+    assert out.accepted and out.attempts == 2
+    assert any('scene_spec.dimensions_m' in r for r in provider.calls[1][1].reasons)

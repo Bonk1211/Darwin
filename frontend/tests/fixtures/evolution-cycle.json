@@ -9,7 +9,7 @@
       "revision": 5,
       "movement_seq": 4,
       "last_input_seq": 4,
-      "last_event_id": 30,
+      "last_event_id": 27,
       "simulated_at": "2026-12-05T10:00:40Z",
       "active_generation_id": null,
       "player": {
@@ -876,7 +876,7 @@
         "superseded_reason": null,
         "outcome_event_ids": [
           26,
-          30
+          27
         ],
         "scene_id": "scene_bridge_1"
       }
@@ -1313,7 +1313,7 @@
       },
       {
         "contract_version": 3,
-        "event_id": 30,
+        "event_id": 27,
         "session_id": "session_mock",
         "branch_id": "branch_mock",
         "revision": 5,
@@ -1372,37 +1372,39 @@
       },
       {
         "phase_id": "fresh_continuation",
-        "title": "Fresh continuation from committed consequences: far-landing bridge selected, built (MOCK) and awaiting the client.",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), awaiting browser readiness.",
         "event_ids": [
           24,
           25,
           26,
-          30
+          27
         ]
       }
     ],
-    "scene": {
-      "recipe": {
-        "scene_id": "scene_bridge_1",
-        "generation_id": "gen_continuation",
-        "candidate_id": "cand_far_bridge",
-        "branch_id": "branch_mock",
-        "source_revision": 5,
-        "entity_id": "bridge_1",
-        "spec": {
-          "template": "bridge",
-          "template_version": 1,
-          "dimensions_m": [
-            3,
-            0.4,
-            3
-          ],
-          "detail": "railings"
-        }
-      },
-      "status": "awaiting_client",
-      "error_code": null
-    }
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "awaiting_client",
+        "error_code": null
+      }
+    ]
   },
   {
     "label": "MOCK",
@@ -1414,7 +1416,7 @@
       "revision": 5,
       "movement_seq": 4,
       "last_input_seq": 4,
-      "last_event_id": 30,
+      "last_event_id": 28,
       "simulated_at": "2026-12-05T10:00:40Z",
       "active_generation_id": null,
       "player": {
@@ -2281,7 +2283,8 @@
         "superseded_reason": null,
         "outcome_event_ids": [
           26,
-          30
+          27,
+          28
         ],
         "scene_id": "scene_bridge_1"
       }
@@ -2718,7 +2721,7 @@
       },
       {
         "contract_version": 3,
-        "event_id": 30,
+        "event_id": 27,
         "session_id": "session_mock",
         "branch_id": "branch_mock",
         "revision": 5,
@@ -2730,6 +2733,23 @@
         "payload": {
           "scene_id": "scene_bridge_1",
           "generation_id": "gen_continuation"
+        }
+      },
+      {
+        "contract_version": 3,
+        "event_id": 28,
+        "session_id": "session_mock",
+        "branch_id": "branch_mock",
+        "revision": 5,
+        "type": "scene.failed",
+        "timestamp": "2026-12-05T10:00:40Z",
+        "command_id": null,
+        "generation_id": "gen_continuation",
+        "scene_id": "scene_bridge_1",
+        "payload": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "code": "RENDER_FAILED"
         }
       }
     ],
@@ -2777,37 +2797,40 @@
       },
       {
         "phase_id": "fresh_continuation",
-        "title": "Fresh continuation from committed consequences: far-landing bridge selected, built (MOCK) and awaiting the client.",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), browser preparation failed.",
         "event_ids": [
           24,
           25,
           26,
-          30
+          27,
+          28
         ]
       }
     ],
-    "scene": {
-      "recipe": {
-        "scene_id": "scene_bridge_1",
-        "generation_id": "gen_continuation",
-        "candidate_id": "cand_far_bridge",
-        "branch_id": "branch_mock",
-        "source_revision": 5,
-        "entity_id": "bridge_1",
-        "spec": {
-          "template": "bridge",
-          "template_version": 1,
-          "dimensions_m": [
-            3,
-            0.4,
-            3
-          ],
-          "detail": "railings"
-        }
-      },
-      "status": "failed",
-      "error_code": "RENDER_FAILED"
-    }
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "failed",
+        "error_code": "RENDER_FAILED"
+      }
+    ]
   },
   {
     "label": "MOCK",
@@ -2819,7 +2842,7 @@
       "revision": 6,
       "movement_seq": 4,
       "last_input_seq": 4,
-      "last_event_id": 31,
+      "last_event_id": 28,
       "simulated_at": "2026-12-05T10:00:40Z",
       "active_generation_id": "gen_continuation",
       "player": {
@@ -3713,7 +3736,8 @@
         "superseded_reason": null,
         "outcome_event_ids": [
           26,
-          30
+          27,
+          28
         ],
         "scene_id": "scene_bridge_1"
       }
@@ -4150,7 +4174,7 @@
       },
       {
         "contract_version": 3,
-        "event_id": 30,
+        "event_id": 27,
         "session_id": "session_mock",
         "branch_id": "branch_mock",
         "revision": 5,
@@ -4166,7 +4190,7 @@
       },
       {
         "contract_version": 3,
-        "event_id": 31,
+        "event_id": 28,
         "session_id": "session_mock",
         "branch_id": "branch_mock",
         "revision": 6,
@@ -4225,37 +4249,39 @@
       },
       {
         "phase_id": "fresh_continuation",
-        "title": "Fresh continuation from committed consequences: far-landing bridge selected, built (MOCK) and awaiting the client.",
+        "title": "Bridge continuation selected and scene recipe prepared (MOCK), activated after browser readiness.",
         "event_ids": [
           24,
           25,
           26,
-          30,
-          31
+          27,
+          28
         ]
       }
     ],
-    "scene": {
-      "recipe": {
-        "scene_id": "scene_bridge_1",
-        "generation_id": "gen_continuation",
-        "candidate_id": "cand_far_bridge",
-        "branch_id": "branch_mock",
-        "source_revision": 5,
-        "entity_id": "bridge_1",
-        "spec": {
-          "template": "bridge",
-          "template_version": 1,
-          "dimensions_m": [
-            3,
-            0.4,
-            3
-          ],
-          "detail": "railings"
-        }
-      },
-      "status": "active",
-      "error_code": null
-    }
+    "scenes": [
+      {
+        "recipe": {
+          "scene_id": "scene_bridge_1",
+          "generation_id": "gen_continuation",
+          "candidate_id": "cand_far_bridge",
+          "branch_id": "branch_mock",
+          "source_revision": 5,
+          "entity_id": "bridge_1",
+          "spec": {
+            "template": "bridge",
+            "template_version": 1,
+            "dimensions_m": [
+              3,
+              0.4,
+              3
+            ],
+            "detail": "railings"
+          }
+        },
+        "status": "active",
+        "error_code": null
+      }
+    ]
   }
 ]

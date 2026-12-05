@@ -598,7 +598,12 @@ def test_invalid_demo_tools_setting_refuses_to_start(monkeypatch):
 def test_unknown_scene_result_is_not_faked(api):
     api.create()
     callback = {'command_id': 'cmd_ready', 'client_id': 'client_1', 'generation_id': 'gen_1', 'status': 'ready', 'error_code': None}
-    assert api.client.post(f'{api.base}/scenes/scene_x/client-result', json=callback).status_code == 404
+    url = f'{api.base}/scenes/scene_x/client-result'
+    assert api.client.post(url, json=callback).status_code == 404
+    for change in ({'status': 'loaded'}, {'asset_id': 'asset_1'}, {'error_code': 'RENDER_FAILED'},
+                   {'status': 'failed'}, {'status': 'failed', 'error_code': 'MADE_UP'}):
+        response = api.client.post(url, json={**callback, **change})
+        assert response.status_code == 422 and response.json()['error']['code'] == 'INVALID_REQUEST'
     assert api.client.get('/assets/asset_bridge_1.glb').status_code == 404
     assert api.client.get(f'{api.base}/jobs/job_x').status_code == 404
 
@@ -607,6 +612,10 @@ def test_openapi_exports_all_handoffs(api):
     schema = api.client.get('/openapi.json').json()
     assert '/api/v1/sessions/{session_id}/commands' in schema['paths']
     assert '/api/v1/sessions/{session_id}/scenes/{scene_id}/client-result' in schema['paths']
+    assert '/api/v1/sessions/{session_id}/scenes/{scene_id}' in schema['paths']
+    assert not [p for p in schema['paths'] if '/jobs' in p or p.startswith('/assets')]
+    assert {'SceneRecord', 'SceneClientResult', 'SceneRecipe'} <= set(schema['components']['schemas'])
+    assert 'JobRecord' not in schema['components']['schemas'] and 'ClientAssetResult' not in schema['components']['schemas']
     assert 'WorldSnapshot' in schema['components']['schemas']
     assert 'director_status' in schema['components']['schemas']['HealthResponse']['properties']
     for path in schema['paths'].values():

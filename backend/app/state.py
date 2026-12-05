@@ -19,8 +19,8 @@ import math
 from typing import Literal
 
 from app.contracts import (
-    CONTRACT_VERSION, Contract, Count, Entity, Evidence, Facts, GenerationSummary, Id, SceneSummary, Movement,
-    Navigation, Objective, Player, UtcDatetime, Vec3, WorldSnapshot,
+    CONTRACT_VERSION, Contract, Count, Entity, Evidence, Facts, GenerationSummary, Id, Movement,
+    Navigation, Objective, Player, SceneSummary, UtcDatetime, Vec3, WorldSnapshot,
 )
 from app.navigation import region_at
 
@@ -52,7 +52,8 @@ class WorldState(Contract):
     recorded_milestone_ids: list[Id]  # one-shot milestones already recorded (dedupe key)
 
 
-def to_snapshot(state: WorldState, *, last_event_id: int, scene_summaries: list[SceneSummary], generation_summaries: list[GenerationSummary]) -> WorldSnapshot:
+def to_snapshot(state: WorldState, *, last_event_id: int, scene_summaries: list[SceneSummary],
+                generation_summaries: list[GenerationSummary]) -> WorldSnapshot:
     """Public view of the state. `last_event_id` must be read in the same transaction as the state."""
     x, y, z = state.player_position
     region = region_at(x, z, state.navigation)

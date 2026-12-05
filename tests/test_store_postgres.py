@@ -10,9 +10,13 @@ import pytest
 import pytest_asyncio
 from pydantic import ValidationError
 
-from app.contracts import CommandReceipt, GenerationRecord, GenerationTrigger, SceneClientResult, SceneRecipe, SceneRecord, SceneSpec
+from app.contracts import CommandReceipt, GenerationRecord, GenerationTrigger, SceneClientResult, SceneRecord
+from app.director import draft_to_plan
+from app.scenes import prepare_scene
 from app.scenario import initial_state
 from app.store import CommandIdReused, EventDraft, RevisionConflict, Store, StoreError, StoreUnavailable, committed, validate_db_url
+
+import drafts as d
 
 NOW = datetime(2026,12,5,tzinfo=timezone.utc)
 
@@ -37,11 +41,11 @@ def receipt(command_id='cmd_one', revision=0):
                           movement_seq=0,movement=None,rejection=None)
 
 
-def generation(s,gen='gen_one',scene_id=None,milestones=(),event_ids=()):
+def generation(s,gen='gen_one',milestones=(),event_ids=()):
     return GenerationRecord(contract_version=3,generation_id=gen,parent_generation_id=None,branch_id=s.branch_id,
         trigger=GenerationTrigger(kind='milestone' if milestones else 'session_start',milestone_ids=list(milestones),source_event_ids=list(event_ids)),
         source_revision=s.revision,pre_selection_revision=None,source_event_ids=[],inherited_facts=s.facts,evidence_ids=[],
-        candidates=[],validation=[],selection=None,status='planning',superseded_reason=None,outcome_event_ids=[],scene_id=scene_id)
+        candidates=[],validation=[],selection=None,status='planning',superseded_reason=None,outcome_event_ids=[],scene_id=None)
 
 
 @pytest.mark.asyncio
@@ -112,14 +116,17 @@ async def test_snapshot_is_coherent_across_concurrent_commits(store):
 
 
 @pytest.mark.asyncio
-async def test_scene_immutable_ready_and_status_are_atomic(store,test_database):
+async def test_scene_immutable_ready_and_status_are_atomic(store,test_database,monkeypatch):
     s=state()
     await store.create_session('cmd_create','hash',s)
-    record=generation(s,scene_id='scene_one')
-    scene=SceneRecord(recipe=SceneRecipe(scene_id='scene_one',generation_id=record.generation_id,candidate_id='cand_one',
-        branch_id=s.branch_id,source_revision=0,entity_id='bridge_1',
-        spec=SceneSpec(template='bridge',template_version=1,dimensions_m=(3,1,2),detail='none')),
-        status='awaiting_client',error_code=None)
+    plans = [draft_to_plan(draft, candidate_id=f'cand_{i}', branch_id=s.branch_id, source_revision=s.revision)
+             for i, draft in enumerate(d.draft(d.bridge_far(), d.prepared_bell()).candidates)]
+    record = GenerationRecord.model_validate({
+        **generation(s).model_dump(), 'candidates': plans, 'status': 'awaiting_client', 'scene_id': 'scene_one',
+        'pre_selection_revision': 0, 'selection': {'selected_candidate_id': plans[0].candidate_id, 'reason': 'Test.',
+            'ranking': [{'candidate_id': plans[0].candidate_id, 'goal_match': 0, 'preference_match': 0, 'preparation_units': 2}]}})
+    scene = SceneRecord(recipe=prepare_scene(plans[0], record.generation_id, 'scene_one'),
+                        status='awaiting_client', error_code=None)
     await store.commit('s_one',0,None,[],timestamp=NOW,generations=[record],scenes=[scene])
     with pytest.raises(StoreError,match='immutable'):
         await store.save_scene('s_one',scene.model_copy(update={'recipe':scene.recipe.model_copy(update={'entity_id':'other'})}))
@@ -135,6 +142,16 @@ async def test_scene_immutable_ready_and_status_are_atomic(store,test_database):
     assert (await store.get_scene('s_one','scene_one')).status=='active'
     assert (await store.snapshot_with_cursor('s_one')).scene_summaries[0].status=='active'
     assert await store.get_scene('another_session','scene_one') is None
+
+    # A newer failed recipe must not displace an older live scene from a bounded snapshot.
+    later = record.model_copy(update={'generation_id': 'gen_two', 'scene_id': 'scene_two', 'status': 'failed'})
+    failed = SceneRecord(recipe=prepare_scene(plans[0], later.generation_id, later.scene_id),
+                         status='failed', error_code='UNSUPPORTED_TEMPLATE_VERSION')
+    await store.commit('s_one', 0, None, [], timestamp=NOW, generations=[later], scenes=[failed])
+    monkeypatch.setattr('app.store.MAX_SNAPSHOT_SCENES', 1)
+    [visible] = (await store.snapshot_with_cursor('s_one')).scene_summaries
+    assert visible.scene_id == 'scene_one' and visible.status == 'active'
+    assert await store.get_scene('s_one', 'scene_two') == failed
 
 
 @pytest.mark.asyncio

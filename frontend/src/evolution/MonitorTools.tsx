@@ -2,31 +2,47 @@ import { EntityInspector } from './EntityInspector';
 import { useRuntime } from '../shared/runtime';
 import { Captions } from './Narration';
 
-export function MonitorTools() {
-  const { snapshot, generation, events, connection, historyUnavailable, selectedGenerationId, selectGeneration } = useRuntime();
-  const scoped = events.filter(e => e.session_id === snapshot?.session_id && e.branch_id === snapshot.branch_id);
-  const original = new URLSearchParams(window.location.search).get('original');
-  const originalUrl = new URL(window.location.href);
-  originalUrl.searchParams.delete('original');
-  if (original) originalUrl.searchParams.set('session', original);
-  return <section className="monitor-tools" aria-label="Generation history and scene status">
-    <p role="status">Connection: {connection}. {connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : 'The world continues independently of this dashboard.'}</p>
-    {original && <p className="notice">Replay session · <a href={originalUrl.href}>Return to original session</a></p>}
+export function GenerationPicker() {
+  const { selectedGenerationId, selectGeneration, snapshot } = useRuntime();
+  return <>
     <label htmlFor="generation-select">Inspect generation</label>{' '}
     <select id="generation-select" value={selectedGenerationId ?? ''} onChange={e => selectGeneration(e.target.value || null)}>
       <option value="">Follow latest</option>
       {snapshot?.generation_summaries.map(g => <option key={g.generation_id} value={g.generation_id}>{g.generation_id} · {g.status}</option>)}
     </select>
+  </>;
+}
+
+export function ReplayNotice() {
+  const original = new URLSearchParams(window.location.search).get('original');
+  const originalUrl = new URL(window.location.href);
+  originalUrl.searchParams.delete('original');
+  if (original) originalUrl.searchParams.set('session', original);
+  return original && <p className="notice">Replay session · <a href={originalUrl.href}>Return to original session</a></p>;
+}
+
+export function MonitorTools() {
+  const { snapshot, generation, events, connection, historyUnavailable } = useRuntime();
+  const scoped = events.filter(e => e.session_id === snapshot?.session_id && e.branch_id === snapshot.branch_id);
+  const scenes = snapshot?.scene_summaries.filter(s => s.generation_id === generation?.generation_id) ?? [];
+  const sceneEvents = scoped.filter(e => e.type === 'scene.prepared' || e.type === 'scene.failed' || e.type === 'scene.activated');
+  return <section className="monitor-tools" aria-label="Generation history and scene status">
+    <p role="status">Connection: {connection}. {connection !== 'connected' && connection !== 'mock' ? 'Displayed records may be stale.' : 'The world continues independently of this dashboard.'}</p>
+    <ReplayNotice />
+    <GenerationPicker />
     <h3>Scene preparation and activation</h3>
     {generation && <p>{generation.parent_generation_id ?? 'Prepared world'} → {generation.generation_id} · {generation.status}</p>}
     <p>{generation && snapshot?.active_generation_id === generation.generation_id ? 'This generation is the active scene.' : 'The inspected generation is not the active scene.'}</p>
-    {!snapshot?.scene_summaries.some(scene => scene.generation_id === generation?.generation_id) && <p className="muted">This generation uses prepared world content or has no prepared scene.</p>}
-    {snapshot?.scene_summaries.filter(scene => scene.generation_id === generation?.generation_id).map(scene => <article className="candidate" key={scene.scene_id}>
-      <h4>{scene.status.replaceAll('_', ' ')}</h4><p>Scene {scene.scene_id}</p>
-      {scene.status === 'awaiting_client' && <p>Recipe prepared; waiting for the game renderer and backend activation. Not yet playable.</p>}
-      {scene.status === 'active' && <p>The backend activated this scene.</p>}
+    {!scenes.length && <p className="muted">{generation?.selection && generation.candidates.some(candidate => candidate.candidate_id === generation.selection?.selected_candidate_id && candidate.scene_spec === null)
+      ? 'No scene recipe: the selected continuation reuses the prepared world.' : 'No scene recipe recorded for this generation.'}</p>}
+    {scenes.map(scene => <article className="candidate" key={scene.scene_id}>
+      <h4>Scene {scene.scene_id} · {scene.status}</h4>
+      {scene.status === 'awaiting_client' && <p>Recipe prepared; awaiting browser readiness and backend activation. Not yet playable.</p>}
+      {scene.status === 'active' && <p>Activated by the backend after the browser reported ready.</p>}
       {scene.status === 'failed' && <p className="error">Scene preparation failed. The existing world is retained.</p>}
-      {scene.status === 'superseded' && <p>Obsolete content cannot activate.</p>}
+      {scene.status === 'superseded' && <p>Obsolete recipe; it can never activate.</p>}
+      {sceneEvents.filter(e => e.scene_id === scene.scene_id).map(e => <p key={e.event_id} className={e.type === 'scene.failed' ? 'error' : undefined}>
+        Event #{e.event_id}: {e.type}{e.type === 'scene.failed' ? ` (${e.payload.code}); the world was not changed.` : ''}</p>)}
     </article>)}
     <details><summary>Source and outcome references</summary>
       <p>Trigger: {generation?.trigger.kind ?? 'Not recorded'} · milestones: {generation?.trigger.milestone_ids.join(', ') || 'None'}</p>
