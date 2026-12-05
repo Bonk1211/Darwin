@@ -9,9 +9,10 @@ when every check passes. Among eligible plans the declared policy (PRD §1) rank
    stated *goal* tag (``retrieve_seal``, ``escape``) that the plan claims and that was verified;
 2. ``preference_match``: one per applicable stated *preference* tag (``no_harm``) that the plan
    claims and that was verified;
-3. lower ``preparation_units`` (``PREPARATION_UNITS``: prepared reuse 0, bell 1, bridge 2; a workload heuristic,
+3. for a replan triggered by collecting the seal via the undistracted bypass, a new playable scene;
+4. lower ``preparation_units`` (``PREPARATION_UNITS``: prepared reuse 0, bell 1, bridge 2; a workload heuristic,
    not measured time);
-4. original candidate order.
+5. original candidate order.
 
 "Applicable" stated intents are the non-superseded ones in the SelectionContext. With no unfinished
 objective and no stated intent those factors are neutral (0); intent is never invented. Intent
@@ -118,11 +119,12 @@ class SelectionContext:
     stated_intents: tuple[StatedIntent, ...]
     supported_mechanics: frozenset[MechanicTag]
     scene_limits: SceneLimits | None = None
+    seal_bypass: bool = False
 
 
 def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = (),
                  supported_mechanics: Iterable[str] = SUPPORTED_MECHANICS,
-                 scene_limits: SceneLimits | None = None) -> SelectionContext:
+                 scene_limits: SceneLimits | None = None, seal_bypass: bool = False) -> SelectionContext:
     """Convenience: derive the unfinished objective and completed IDs from the state."""
     completed = frozenset(state.completed_objective_ids)
     objective = state.active_objective
@@ -131,7 +133,7 @@ def make_context(state: WorldState, *, stated_intents: Sequence[StatedIntent] = 
     return SelectionContext(
         unfinished_objective=objective.model_copy(deep=True) if objective else None,
         completed_objective_ids=completed, stated_intents=tuple(stated_intents),
-        supported_mechanics=frozenset(supported_mechanics), scene_limits=scene_limits,
+        supported_mechanics=frozenset(supported_mechanics), scene_limits=scene_limits, seal_bypass=seal_bypass,
     )
 
 
@@ -987,11 +989,23 @@ def _score(c: CandidatePlan, ctx: SelectionContext) -> SelectionRanking:
     return SelectionRanking(candidate_id=c.candidate_id, goal_match=goal, preference_match=preference, preparation_units=units)
 
 
+def _objective_uses_scene(c: CandidatePlan) -> bool:
+    if c.scene_spec is None:
+        return False
+    if c.scene_spec.template == 'bridge':
+        # An eligible bridge's navigation patch opens access to an objective target.
+        return True
+    bell_ids = {entity.entity_id for entity in c.entities if entity.template == 'bell'}
+    new_rings = {i.interaction_id for i in _plan_interactions(c) if i.entity_id in bell_ids and i.type == 'ring'}
+    return any(p.type == 'interaction_activated' and p.parameters.interaction_id in new_rings for p in c.objective.all_of)
+
+
 def rank(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValidation], ctx: SelectionContext) -> list[SelectionRanking]:
-    """Rankings of eligible candidates, best first: goal desc, preference desc, preparation units asc, original order."""
+    """Rank eligible candidates by goal, preference, bypass scene, and cost. Ties retain proposal order."""
     eligible = {v.candidate_id for v in validations if v.eligible}
-    scored = [(index, _score(c, ctx)) for index, c in enumerate(cands) if c.candidate_id in eligible]
-    scored.sort(key=lambda item: (-item[1].goal_match, -item[1].preference_match, item[1].preparation_units, item[0]))
+    scored = [(c, _score(c, ctx)) for c in cands if c.candidate_id in eligible]
+    scored.sort(key=lambda item: (-item[1].goal_match, -item[1].preference_match,
+                                  ctx.seal_bypass and not _objective_uses_scene(item[0]), item[1].preparation_units))
     return [ranking for _, ranking in scored]
 
 
@@ -1013,11 +1027,15 @@ def _reason(cands: Sequence[CandidatePlan], validations: Sequence[CandidateValid
         parts.append(f'{win.candidate_id} is the only eligible candidate.')
     else:
         runner = ranking[1]
+        scene_ids = {c.candidate_id for c in cands if ctx.seal_bypass and _objective_uses_scene(c)}
         if win.goal_match != runner.goal_match:
             parts.append(f'It has the higher goal match ({win.goal_match} vs {runner.goal_match} for {runner.candidate_id}).')
         elif win.preference_match != runner.preference_match:
             parts.append(f'Goal match ties at {win.goal_match}; it has the higher preference match '
                          f'({win.preference_match} vs {runner.preference_match} for {runner.candidate_id}).')
+        elif ctx.seal_bypass and win.candidate_id in scene_ids and runner.candidate_id not in scene_ids:
+            parts.append('The player took the seal through the side passage while the dragon was undistracted. '
+                         'Goal and preference scores tie, so the bypass favors a new playable scene that the objective uses.')
         elif win.preparation_units != runner.preparation_units:
             parts.append(f'Goal ({win.goal_match}) and preference ({win.preference_match}) match tie; it needs fewer estimated '
                          f'preparation units ({win.preparation_units} vs {runner.preparation_units} for {runner.candidate_id}).')
