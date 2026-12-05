@@ -1,5 +1,29 @@
 # Integration evidence
 
+## Real generated bridge completion after proposal repair
+
+Updated the Director instructions to explain movable-player predicates, minimal simultaneous success conditions, automatic bridge activation, authored references and completed interactions. Semantic failures involving references, reachability or scene fit now get one repair even when the other alternative is eligible; a final safe alternative can still be selected. State-ineligible alternatives remain visible. Added two engine regressions covering successful repair and a still-ineligible alternative after the bounded repair.
+
+Hosted trial session `s_a229a49a263d4c769779`, real OpenRouter model `openai/gpt-4.1-mini`, hosted Supabase, real FastAPI and Three.js:
+
+- Gate opening and seal pickup completed. Both next proposals validated; normal ranking selected the cheaper authored bell objective. Completing that bell objective triggered real generation `gen_66f942ad329746e4b8aa` on the final repair code.
+- The selected bridge recipe `scene_f16055a886834fa294d1` prepared in the actual renderer, submitted readiness and activated authoritatively. No candidate override, fake Director or database state edits were used.
+- Actual keyboard controls reached the terrace; canvas clicks crossed the bridge to `[18.49890696961922, 2, 12.497076822339068]` in `far_landing`. Objective `o_cross_bridge_to_escape` and its generation completed. Reload preserved the active bridge and player location. The pinned monitor recovered the scene record with zero POSTs; zero page errors.
+- Held-key heartbeats initially overloaded the hosted command path. The frontend now skips heartbeats while an input is outstanding, while still sending direction changes/stops immediately. The final traversal passed with that fix. Hosted latency remains noticeable; some requests timed out/retried, and snapshot/SSE aborts also occurred on reload. This is functional evidence, not a latency/FPS acceptance claim.
+- Verification: **317 backend tests**, **114 frontend tests**, both frontend builds and diff checks passed. No credentials were changed or committed. Screenshot: `/private/tmp/darwin-hosted-browser.png`; final browser log: `/private/tmp/darwin-real-traversal.log`.
+- Harness adjustments: explicit-session lookup, server-acknowledged keyboard stops, coarse keyboard waypoint tolerance, unobstructed ground clicks and pinning the completed generation in the monitor. Interrupted exploratory runs were not counted as passing rehearsals. This establishes one completed real-provider continuation, not five repeatability trials.
+
+## Hosted Supabase and real OpenRouter browser trial — 5 December 2026
+
+Tested main `26a9bbf` with the configured hosted Supabase project and `DARWIN_DIRECTOR=openai` (`openai/gpt-4.1-mini` through OpenRouter). No scripted Director, API stubs, database state edits or candidate-selection overrides were used. Session: `s_5123dc6bc41f4440b0fa`.
+
+- FastAPI health returned 200, contract v3, renderer threejs, Director configured. Actual browser gate opening and seal pickup committed to hosted Postgres; `retrieve_seal` completed at event 16.
+- Real proposals were persisted. The bridge candidate in `gen_ca7a884b84724e3c895d` failed OBJECTIVE_REACHABLE because its objective required the static bridge entity to move to cell [18,12]. The eligible alternative reused the authored bell and had no scene recipe.
+- The browser rang the bell and clicked back to the requested terrace location. That model-created objective completed at event 47, triggering `gen_308324fa2db8401896d0`.
+- The next generation was rejected after two attempts (event 51), including invented interaction `toggle_bridge_1`, unknown barrier `bridge_activated`, invalid dialogue speaker and inconsistent mechanics. The validator retained the existing world.
+- **Generated-scene readiness, activation and traversal were not reached. This real-provider trial does not pass the full generated-playability gate.** The earlier successful scripted/local trial is distinct evidence.
+- The first continuation harness used sessionStorage for a URL-attached session and requested `/sessions/null`; this harness error was corrected to read the URL session before the successful bell-objective check. No product code was changed.
+
 ## Push reconciliation — latest main 666e90d
 
 Merged the newer monitor commits while preserving the Supabase/OpenRouter/live Three.js implementation and game-owned judge controls. The monitor now fetches persisted scene details and linked failure reasons. Failed scene reads recover on reconnect even when the event cursor is unchanged.

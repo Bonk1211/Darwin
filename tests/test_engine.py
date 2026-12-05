@@ -708,3 +708,23 @@ def test_refresh_keeps_the_awaiting_recipe_retrievable_without_new_director_call
     api.snapshot()
     api.drain()
     assert len(api.director.calls) == calls and scenes(api) == [prepared]
+
+@pytest.mark.parametrize('repair_succeeds', [True, False])
+def test_one_invalid_alternative_gets_one_semantic_repair(make, repair_succeeds):
+    def responder(ctx, repair):
+        draft = d.draft(d.prepared_bell(), d.bridge_far())
+        if repair is None or not repair_succeeds:
+            from app.director import ObjectiveDraft
+            draft.candidates[1].objective = ObjectiveDraft.model_validate({
+                'objective_id': 'unreachable_test', 'description': 'Reach an unavailable cell',
+                'all_of': [{'type': 'at_cell', 'parameters': {'entity_id': ctx.player.entity_id, 'cell': [999, 999]}}],
+            })
+        return draft
+    api = make(responder=responder)
+    api.create()
+    api.drain()
+    assert len(api.director.calls) == 2
+    assert any('OBJECTIVE_REACHABLE' in reason for reason in api.director.calls[1][1].reasons)
+    [record] = gens(api)
+    assert record.selection is not None
+    assert sum(v.eligible for v in record.validation) == (2 if repair_succeeds else 1)

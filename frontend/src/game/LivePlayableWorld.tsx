@@ -103,6 +103,7 @@ export function LivePlayableWorld() {
   const held = useRef(new Set<string>());
   const heartbeat = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const moving = useRef(false);
+  const pendingInputs = useRef(0);
   const mounted = useRef(true);
   const callbacks = useRef(new Map<string, { status: 'ready' | 'failed'; code: SceneErrorCode | null; timer?: ReturnType<typeof setTimeout>; done?: boolean }>());
   const [notice, setNotice] = useState('Explore the courtyard and upper ruins.');
@@ -113,10 +114,12 @@ export function LivePlayableWorld() {
   const clearKeys = useCallback(() => { held.current.clear(); clearInterval(heartbeat.current); heartbeat.current = undefined; }, []);
   const send = useCallback((intent: InputIntent) => {
     moving.current = intent.type === 'move_to' || intent.type === 'move_input' || intent.type === 'interact' && intent.payload.approach;
+    pendingInputs.current++;
     void latest.current.sendInput(intent).then(receipt => {
       if (receipt.status === 'rejected') setNotice(receipt.rejection?.message ?? 'The server rejected this action.');
       else if (intent.type === 'interact') setNotice('Approaching and using the selected object.');
-    }).catch(error => setNotice(error instanceof Error ? error.message : 'Command could not be confirmed.'));
+    }).catch(error => setNotice(error instanceof Error ? error.message : 'Command could not be confirmed.'))
+      .finally(() => { pendingInputs.current--; });
   }, []);
   const suspend = useCallback(() => {
     clearKeys();
@@ -196,7 +199,10 @@ export function LivePlayableWorld() {
     event.preventDefault();
     if (event.repeat || held.current.has(event.code)) return;
     held.current.add(event.code); sendDirection();
-    if (heartbeat.current === undefined) heartbeat.current = setInterval(sendDirection, 100);
+    if (heartbeat.current === undefined) heartbeat.current = setInterval(() => {
+      // Hosted commits can take longer than a heartbeat; keep stops and direction changes immediate.
+      if (pendingInputs.current === 0) sendDirection();
+    }, 100);
   }
   function keyUp(event: KeyboardEvent<HTMLElement>) {
     if (!held.current.delete(event.code)) return;

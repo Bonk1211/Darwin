@@ -300,10 +300,16 @@ class Engine:
             return
         gen_id, source_state, ctx, sel_ctx = begun
 
+        validation_attempt = 0
+
         def validate(cands: list[CandidatePlan]) -> list[str]:
-            # Repair only when no candidate is eligible; one ineligible alternative is kept with its
-            # failed checks (visible in the record) rather than discarding a valid plan.
-            if any(v.eligible for v in darwin.validate_all(cands, source_state, sel_ctx)):
+            nonlocal validation_attempt
+            validation_attempt += 1
+            checks = darwin.validate_all(cands, source_state, sel_ctx)
+            # State-ineligible alternatives remain evidence; malformed geometry/references get one repair.
+            repairable = {'OBJECTIVE_REACHABLE', 'REFERENCES_EXIST', 'SCENE_SPEC_FIT'}
+            broken = any(not check.passed and check.code in repairable for v in checks for check in v.checks)
+            if any(v.eligible for v in checks) and (not broken or validation_attempt > 1):
                 return []
             return darwin.semantic_reasons(cands, source_state, sel_ctx)
 
