@@ -26,7 +26,7 @@ test('events are deduplicated and sorted without duplicating replay effects', ()
 test('event parser rejects wrong version, wrong session and malformed envelope', () => {
   const event = fixture.events[0];
   assert.deepEqual(parseEngineEvent(JSON.stringify(event), event.session_id), event);
-  for (const bad of [null, {}, { ...event, contract_version: 2 }, { ...event, event_id: '1' }, { ...event, type: 'made.up' }]) {
+  for (const bad of [null, {}, { ...event, contract_version: 1 }, { ...event, event_id: '1' }, { ...event, type: 'made.up' }]) {
     assert.throws(() => parseEngineEvent(JSON.stringify(bad), event.session_id));
   }
   assert.throws(() => parseEngineEvent(JSON.stringify(event), 'other_session'));

@@ -19,7 +19,7 @@ export function App() {
       </div>
     </header>
     <div className="session-line"><span>{snapshot?.session_id ?? 'Connecting to session…'}</span>
-      <span>Revision {snapshot?.revision ?? '—'} · contract v1</span></div>
+      <span>Revision {snapshot?.revision ?? '—'} · contract v2</span></div>
     {error && <p role="alert" className="error">{error}</p>}
     <WorldPreview />
     <GoalInput />

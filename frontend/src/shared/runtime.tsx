@@ -39,7 +39,7 @@ export function RuntimeProvider({ children, sessionId, preview = false }: {
 }) {
   const fixtureMode = preview || (!sessionId && import.meta.env.VITE_DATA_MODE !== 'live');
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(fixtureMode ? fixture.snapshot : null);
-  const [generation, setGeneration] = useState<GenerationRecord | null>(fixtureMode ? fixture.generation : null);
+  const [generation, setGeneration] = useState<GenerationRecord | null>(fixtureMode ? fixture.generations.at(-1) ?? null : null);
   const [events, setEvents] = useState<EngineEvent[]>(fixtureMode ? fixture.events : []);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [connection, setConnection] = useState<Connection>(fixtureMode ? 'mock' : 'connecting');

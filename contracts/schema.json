@@ -69,6 +69,7 @@
         "current_revision": {
           "anyOf": [
             {
+              "maximum": 9007199254740991,
               "minimum": 0,
               "type": "integer"
             },
@@ -92,7 +93,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -159,24 +160,19 @@
           "items": {
             "$ref": "#/$defs/CollisionBox"
           },
+          "maxItems": 16,
           "title": "Collision",
           "type": "array"
         },
-        "walkable_cells": {
+        "walkable_region_ids": {
           "items": {
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array"
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
           },
-          "title": "Walkable Cells",
+          "maxItems": 8,
+          "title": "Walkable Region Ids",
           "type": "array"
         }
       },
@@ -194,7 +190,7 @@
         "transform",
         "anchors",
         "collision",
-        "walkable_cells"
+        "walkable_region_ids"
       ],
       "title": "AssetManifest",
       "type": "object"
@@ -203,11 +199,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -227,6 +224,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -438,6 +436,111 @@
       "title": "AtCellPredicate",
       "type": "object"
     },
+    "Barrier": {
+      "additionalProperties": false,
+      "description": "Axis-aligned edge segment [[x,z],[x,z]]. While closed it blocks crossing in both directions\nand the player disc may not overlap it. `entity_id` controls it (gate_1 or the guarding dragon).",
+      "properties": {
+        "barrier_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Barrier Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "gate",
+            "guard"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "entity_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "segment": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1000,
+                  "minimum": -1000,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1000,
+                  "minimum": -1000,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1000,
+                  "minimum": -1000,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1000,
+                  "minimum": -1000,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Segment",
+          "type": "array"
+        },
+        "open": {
+          "title": "Open",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "barrier_id",
+        "kind",
+        "entity_id",
+        "segment",
+        "open"
+      ],
+      "title": "Barrier",
+      "type": "object"
+    },
+    "BarrierUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "barrier_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Barrier Id",
+          "type": "string"
+        },
+        "open": {
+          "title": "Open",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "barrier_id",
+        "open"
+      ],
+      "title": "BarrierUpdate",
+      "type": "object"
+    },
     "Bounds": {
       "additionalProperties": false,
       "properties": {
@@ -576,7 +679,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -609,6 +712,7 @@
           "type": "string"
         },
         "source_revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Source Revision",
           "type": "integer"
@@ -676,6 +780,7 @@
           "type": "integer"
         },
         "triangle_count": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Triangle Count",
           "type": "integer"
@@ -726,6 +831,7 @@
           "type": "string"
         },
         "source_revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Source Revision",
           "type": "integer"
@@ -759,6 +865,7 @@
           "items": {
             "$ref": "#/$defs/Precondition"
           },
+          "maxItems": 10,
           "title": "Preconditions",
           "type": "array"
         },
@@ -766,6 +873,7 @@
           "items": {
             "$ref": "#/$defs/Entity"
           },
+          "maxItems": 4,
           "title": "Entities",
           "type": "array"
         },
@@ -799,11 +907,12 @@
               }
             ]
           },
+          "maxItems": 10,
           "title": "Interactions",
           "type": "array"
         },
         "navigation_patch": {
-          "$ref": "#/$defs/Navigation"
+          "$ref": "#/$defs/NavigationPatch"
         },
         "asset_spec": {
           "anyOf": [
@@ -819,6 +928,7 @@
           "items": {
             "$ref": "#/$defs/Dialogue"
           },
+          "maxItems": 4,
           "title": "Dialogue",
           "type": "array"
         },
@@ -887,11 +997,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -911,6 +1022,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -1092,38 +1204,16 @@
       "title": "CollisionBox",
       "type": "object"
     },
-    "CommandBase": {
-      "additionalProperties": false,
-      "properties": {
-        "command_id": {
-          "maxLength": 100,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Command Id",
-          "type": "string"
-        },
-        "expected_revision": {
-          "minimum": 0,
-          "title": "Expected Revision",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "command_id",
-        "expected_revision"
-      ],
-      "title": "CommandBase",
-      "type": "object"
-    },
     "CommandCommittedEvent": {
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -1143,6 +1233,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -1238,6 +1329,7 @@
     },
     "CommandReceipt": {
       "additionalProperties": false,
+      "description": "`accepted` is not committed success. `movement` is the movement plan after this command\n(null = standing still) at `movement_seq`. A `duplicate` replays the original receipt's data.",
       "properties": {
         "command_id": {
           "maxLength": 100,
@@ -1249,7 +1341,8 @@
         "status": {
           "enum": [
             "accepted",
-            "duplicate"
+            "duplicate",
+            "rejected"
           ],
           "title": "Status",
           "type": "string"
@@ -1267,12 +1360,63 @@
             }
           ],
           "title": "Job Id"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "movement_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Movement Seq",
+          "type": "integer"
+        },
+        "movement": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "direction": "#/$defs/DirectionMovement",
+                  "route": "#/$defs/RouteMovement"
+                },
+                "propertyName": "mode"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/RouteMovement"
+                },
+                {
+                  "$ref": "#/$defs/DirectionMovement"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Movement"
+        },
+        "rejection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandRejection"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "command_id",
         "status",
-        "job_id"
+        "job_id",
+        "revision",
+        "movement_seq",
+        "movement",
+        "rejection"
       ],
       "title": "CommandReceipt",
       "type": "object"
@@ -1281,11 +1425,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -1305,6 +1450,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -1413,6 +1559,36 @@
       "title": "CommandRejectedPayload",
       "type": "object"
     },
+    "CommandRejection": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "STALE_INPUT",
+            "INVALID_TARGET",
+            "UNREACHABLE",
+            "OUT_OF_REACH",
+            "OBSTRUCTED",
+            "UNAVAILABLE",
+            "GATE_OCCUPIED"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "CommandRejection",
+      "type": "object"
+    },
     "CreateSessionRequest": {
       "additionalProperties": false,
       "properties": {
@@ -1490,11 +1666,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -1514,6 +1691,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -1611,11 +1789,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -1635,6 +1814,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -1747,6 +1927,7 @@
           "title": "Audio Url"
         },
         "requires_revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Requires Revision",
           "type": "integer"
@@ -1770,6 +1951,92 @@
       "title": "DialogueReadyPayload",
       "type": "object"
     },
+    "DirectionMovement": {
+      "additionalProperties": false,
+      "description": "Held keyboard input. Starts at `origin`, sweeps along unit world-space `direction` [dx, dz]\n(sliding along blockers) until `expires_at` unless refreshed by a newer move_input.",
+      "properties": {
+        "mode": {
+          "const": "direction",
+          "title": "Mode",
+          "type": "string"
+        },
+        "movement_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Movement Seq",
+          "type": "integer"
+        },
+        "command_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "origin": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "direction": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": -1,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": -1,
+              "type": "number"
+            }
+          ],
+          "title": "Direction",
+          "type": "array"
+        },
+        "speed_mps": {
+          "exclusiveMinimum": 0,
+          "title": "Speed Mps",
+          "type": "number"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "movement_seq",
+        "command_id",
+        "origin",
+        "direction",
+        "speed_mps",
+        "started_at",
+        "expires_at"
+      ],
+      "title": "DirectionMovement",
+      "type": "object"
+    },
     "EmptyParameters": {
       "additionalProperties": false,
       "properties": {},
@@ -1778,6 +2045,7 @@
     },
     "Entity": {
       "additionalProperties": false,
+      "description": "A world entity. The player is not listed here; see WorldSnapshot.player.\n\n`carried` entities are held in an owner's inventory: they keep their last world position\nand are not rendered in the world.",
       "properties": {
         "entity_id": {
           "maxLength": 100,
@@ -1796,7 +2064,7 @@
             "npc",
             "bridge",
             "bell",
-            "door",
+            "gate",
             "switch"
           ],
           "title": "Template",
@@ -1827,7 +2095,8 @@
           "enum": [
             "prepared",
             "pending",
-            "active"
+            "active",
+            "carried"
           ],
           "title": "Status",
           "type": "string"
@@ -1876,6 +2145,7 @@
               }
             ]
           },
+          "maxItems": 16,
           "title": "Interactions",
           "type": "array"
         }
@@ -1909,11 +2179,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -1933,6 +2204,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -2010,6 +2282,7 @@
           "type": "string"
         },
         "source_event_id": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Source Event Id",
           "type": "integer"
@@ -2080,8 +2353,14 @@
         "snapshot": {
           "$ref": "#/$defs/WorldSnapshot"
         },
-        "generation": {
-          "$ref": "#/$defs/GenerationRecord"
+        "generations": {
+          "items": {
+            "$ref": "#/$defs/GenerationRecord"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Generations",
+          "type": "array"
         },
         "build_request": {
           "$ref": "#/$defs/BuildRequest"
@@ -2106,7 +2385,9 @@
                 "generation.started": "#/$defs/GenerationStartedEvent",
                 "generation.superseded": "#/$defs/GenerationSupersededEvent",
                 "job.updated": "#/$defs/JobUpdatedEvent",
+                "milestone.recorded": "#/$defs/MilestoneRecordedEvent",
                 "objective.completed": "#/$defs/ObjectiveCompletedEvent",
+                "outcome.committed": "#/$defs/OutcomeCommittedEvent",
                 "scene.activated": "#/$defs/SceneActivatedEvent",
                 "selection.completed": "#/$defs/SelectionCompletedEvent",
                 "system.error": "#/$defs/SystemErrorEvent",
@@ -2159,23 +2440,75 @@
               },
               {
                 "$ref": "#/$defs/SystemErrorEvent"
+              },
+              {
+                "$ref": "#/$defs/OutcomeCommittedEvent"
+              },
+              {
+                "$ref": "#/$defs/MilestoneRecordedEvent"
               }
             ]
           },
           "title": "Events",
+          "type": "array"
+        },
+        "phases": {
+          "items": {
+            "$ref": "#/$defs/FixturePhase"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Phases",
           "type": "array"
         }
       },
       "required": [
         "label",
         "snapshot",
-        "generation",
+        "generations",
         "build_request",
         "manifest",
         "job",
-        "events"
+        "events",
+        "phases"
       ],
       "title": "FixtureBundle",
+      "type": "object"
+    },
+    "FixturePhase": {
+      "additionalProperties": false,
+      "description": "Labels a contiguous slice of the MOCK fixture's event history.",
+      "properties": {
+        "phase_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Phase Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "event_ids": {
+          "items": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Event Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "phase_id",
+        "title",
+        "event_ids"
+      ],
+      "title": "FixturePhase",
       "type": "object"
     },
     "GenerationPayload": {
@@ -2223,7 +2556,7 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -2255,13 +2588,31 @@
           "title": "Branch Id",
           "type": "string"
         },
+        "trigger": {
+          "$ref": "#/$defs/GenerationTrigger"
+        },
         "source_revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Source Revision",
           "type": "integer"
         },
+        "pre_selection_revision": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pre Selection Revision"
+        },
         "source_event_ids": {
           "items": {
+            "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
           },
@@ -2275,12 +2626,6 @@
                 "type": "boolean"
               },
               {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
                 "type": "string"
               }
             ]
@@ -2290,10 +2635,12 @@
               "dragon.alive",
               "dragon.can_hear",
               "dragon.distracted",
+              "dragon.alert",
+              "gate.open",
               "seal.owner",
-              "player.escaped",
-              "door.open",
-              "player.health"
+              "route.side_entered",
+              "bridge.active",
+              "player.region"
             ]
           },
           "title": "Inherited Facts",
@@ -2350,8 +2697,22 @@
           "title": "Status",
           "type": "string"
         },
+        "superseded_reason": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Superseded Reason"
+        },
         "outcome_event_ids": {
           "items": {
+            "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
           },
@@ -2364,7 +2725,9 @@
         "generation_id",
         "parent_generation_id",
         "branch_id",
+        "trigger",
         "source_revision",
+        "pre_selection_revision",
         "source_event_ids",
         "inherited_facts",
         "evidence_ids",
@@ -2372,6 +2735,7 @@
         "validation",
         "selection",
         "status",
+        "superseded_reason",
         "outcome_event_ids"
       ],
       "title": "GenerationRecord",
@@ -2381,11 +2745,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -2405,6 +2770,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -2485,11 +2851,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -2509,6 +2876,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -2652,11 +3020,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -2676,6 +3045,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -2752,6 +3122,51 @@
       "title": "GenerationSupersededEvent",
       "type": "object"
     },
+    "GenerationTrigger": {
+      "additionalProperties": false,
+      "description": "Why a generation started. `milestone` triggers list coalesced milestone IDs and the\n`milestone.recorded` event IDs that carried them.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "session_start",
+            "milestone",
+            "goal",
+            "intervention",
+            "replay"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "milestone_ids": {
+          "items": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Milestone Ids",
+          "type": "array"
+        },
+        "source_event_ids": {
+          "items": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 32,
+          "title": "Source Event Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "milestone_ids",
+        "source_event_ids"
+      ],
+      "title": "GenerationTrigger",
+      "type": "object"
+    },
     "GoalPayload": {
       "additionalProperties": false,
       "properties": {
@@ -2781,7 +3196,7 @@
           "type": "string"
         },
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -2815,6 +3230,31 @@
         "demo_tools_enabled"
       ],
       "title": "HealthResponse",
+      "type": "object"
+    },
+    "InputCommandBase": {
+      "additionalProperties": false,
+      "description": "Movement-related commands are ordered by `input_seq` (strictly increasing per session),\nnot by `expected_revision`; a stale input_seq is rejected with STALE_INPUT.",
+      "properties": {
+        "command_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "input_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Input Seq",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command_id",
+        "input_seq"
+      ],
+      "title": "InputCommandBase",
       "type": "object"
     },
     "InspectInteraction": {
@@ -2862,9 +3302,10 @@
           "title": "Command Id",
           "type": "string"
         },
-        "expected_revision": {
-          "minimum": 0,
-          "title": "Expected Revision",
+        "input_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Input Seq",
           "type": "integer"
         },
         "type": {
@@ -2878,7 +3319,7 @@
       },
       "required": [
         "command_id",
-        "expected_revision",
+        "input_seq",
         "type",
         "payload"
       ],
@@ -2887,6 +3328,7 @@
     },
     "InteractPayload": {
       "additionalProperties": false,
+      "description": "`approach=true`: if out of reach, the server routes to the nearest valid use position and\nrechecks the interaction on arrival. `approach=false`: reject when out of reach.",
       "properties": {
         "entity_id": {
           "maxLength": 100,
@@ -2901,11 +3343,16 @@
           "pattern": "^[A-Za-z0-9_-]+$",
           "title": "Interaction Id",
           "type": "string"
+        },
+        "approach": {
+          "title": "Approach",
+          "type": "boolean"
         }
       },
       "required": [
         "entity_id",
-        "interaction_id"
+        "interaction_id",
+        "approach"
       ],
       "title": "InteractPayload",
       "type": "object"
@@ -2971,6 +3418,31 @@
       "title": "InteractionBase",
       "type": "object"
     },
+    "InteractionRef": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "interaction_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Interaction Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity_id",
+        "interaction_id"
+      ],
+      "title": "InteractionRef",
+      "type": "object"
+    },
     "InterventionRequest": {
       "additionalProperties": false,
       "properties": {
@@ -2982,6 +3454,7 @@
           "type": "string"
         },
         "expected_revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Expected Revision",
           "type": "integer"
@@ -2991,10 +3464,12 @@
             "dragon.alive",
             "dragon.can_hear",
             "dragon.distracted",
+            "dragon.alert",
+            "gate.open",
             "seal.owner",
-            "player.escaped",
-            "door.open",
-            "player.health"
+            "route.side_entered",
+            "bridge.active",
+            "player.region"
           ],
           "title": "Fact Key",
           "type": "string"
@@ -3003,12 +3478,6 @@
           "anyOf": [
             {
               "type": "boolean"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "number"
             },
             {
               "type": "string"
@@ -3165,11 +3634,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -3189,6 +3659,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -3308,64 +3779,158 @@
       "title": "JobUpdatedPayload",
       "type": "object"
     },
-    "MoveCommand": {
+    "Milestone": {
       "additionalProperties": false,
+      "description": "A committed, deduplicated gameplay milestone. IDs are stable per session (one-shot),\nso re-detection of the same milestone is a no-op. Sources are earlier persisted event IDs.",
       "properties": {
-        "command_id": {
+        "milestone_id": {
           "maxLength": 100,
           "minLength": 1,
           "pattern": "^[A-Za-z0-9_-]+$",
-          "title": "Command Id",
+          "title": "Milestone Id",
           "type": "string"
         },
-        "expected_revision": {
-          "minimum": 0,
-          "title": "Expected Revision",
+        "kind": {
+          "enum": [
+            "gate_opened",
+            "dragon_distracted",
+            "dragon_alerted",
+            "seal_collected",
+            "route_side_entered",
+            "region_entered",
+            "objective_completed",
+            "bridge_activated"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "source_event_ids": {
+          "items": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Source Event Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "milestone_id",
+        "kind",
+        "source_event_ids"
+      ],
+      "title": "Milestone",
+      "type": "object"
+    },
+    "MilestoneRecordedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": 2,
+          "title": "Contract Version",
           "type": "integer"
         },
+        "event_id": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Event Id",
+          "type": "integer"
+        },
+        "session_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "command_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command Id"
+        },
+        "generation_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Generation Id"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Job Id"
+        },
         "type": {
-          "const": "move",
+          "const": "milestone.recorded",
           "title": "Type",
           "type": "string"
         },
         "payload": {
-          "$ref": "#/$defs/MovePayload"
+          "$ref": "#/$defs/Milestone"
         }
       },
       "required": [
+        "contract_version",
+        "event_id",
+        "session_id",
+        "branch_id",
+        "revision",
+        "timestamp",
         "command_id",
-        "expected_revision",
+        "generation_id",
+        "job_id",
         "type",
         "payload"
       ],
-      "title": "MoveCommand",
+      "title": "MilestoneRecordedEvent",
       "type": "object"
     },
-    "MovePayload": {
-      "additionalProperties": false,
-      "properties": {
-        "destination_cell": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            }
-          ],
-          "title": "Destination Cell",
-          "type": "array"
-        }
-      },
-      "required": [
-        "destination_cell"
-      ],
-      "title": "MovePayload",
-      "type": "object"
-    },
-    "Movement": {
+    "MoveInputCommand": {
       "additionalProperties": false,
       "properties": {
         "command_id": {
@@ -3375,87 +3940,187 @@
           "title": "Command Id",
           "type": "string"
         },
-        "path": {
-          "items": {
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array"
-          },
-          "minItems": 2,
-          "title": "Path",
-          "type": "array"
+        "input_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Input Seq",
+          "type": "integer"
         },
-        "started_at": {
-          "format": "date-time",
-          "title": "Started At",
+        "type": {
+          "const": "move_input",
+          "title": "Type",
           "type": "string"
         },
-        "arrives_at": {
-          "format": "date-time",
-          "title": "Arrives At",
-          "type": "string"
+        "payload": {
+          "$ref": "#/$defs/MoveInputPayload"
         }
       },
       "required": [
         "command_id",
-        "path",
-        "started_at",
-        "arrives_at"
+        "input_seq",
+        "type",
+        "payload"
       ],
-      "title": "Movement",
+      "title": "MoveInputCommand",
+      "type": "object"
+    },
+    "MoveInputPayload": {
+      "additionalProperties": false,
+      "description": "World-space X/Z direction from held keys; each component in [-1, 1], not both zero. The server normalises it.",
+      "properties": {
+        "direction": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": -1,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": -1,
+              "type": "number"
+            }
+          ],
+          "title": "Direction",
+          "type": "array"
+        }
+      },
+      "required": [
+        "direction"
+      ],
+      "title": "MoveInputPayload",
+      "type": "object"
+    },
+    "MoveToCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "input_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Input Seq",
+          "type": "integer"
+        },
+        "type": {
+          "const": "move_to",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MoveToPayload"
+        }
+      },
+      "required": [
+        "command_id",
+        "input_seq",
+        "type",
+        "payload"
+      ],
+      "title": "MoveToCommand",
+      "type": "object"
+    },
+    "MoveToPayload": {
+      "additionalProperties": false,
+      "description": "Destination in world metres. The server derives Y from the surface; the client's Y is advisory.",
+      "properties": {
+        "destination": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Destination",
+          "type": "array"
+        }
+      },
+      "required": [
+        "destination"
+      ],
+      "title": "MoveToPayload",
       "type": "object"
     },
     "Navigation": {
       "additionalProperties": false,
       "properties": {
-        "walkable_cells": {
+        "regions": {
           "items": {
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array"
+            "$ref": "#/$defs/Region"
           },
-          "title": "Walkable Cells",
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Regions",
           "type": "array"
         },
-        "blocked_cells": {
+        "solid_footprints": {
           "items": {
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array"
+            "$ref": "#/$defs/SolidFootprint"
           },
-          "title": "Blocked Cells",
+          "maxItems": 32,
+          "title": "Solid Footprints",
+          "type": "array"
+        },
+        "barriers": {
+          "items": {
+            "$ref": "#/$defs/Barrier"
+          },
+          "maxItems": 16,
+          "title": "Barriers",
           "type": "array"
         }
       },
       "required": [
-        "walkable_cells",
-        "blocked_cells"
+        "regions",
+        "solid_footprints",
+        "barriers"
       ],
       "title": "Navigation",
+      "type": "object"
+    },
+    "NavigationPatch": {
+      "additionalProperties": false,
+      "description": "Applied atomically with scene activation. Activates reserved regions and/or sets barrier state.",
+      "properties": {
+        "activate_region_ids": {
+          "items": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Activate Region Ids",
+          "type": "array"
+        },
+        "barrier_updates": {
+          "items": {
+            "$ref": "#/$defs/BarrierUpdate"
+          },
+          "maxItems": 8,
+          "title": "Barrier Updates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "activate_region_ids",
+        "barrier_updates"
+      ],
+      "title": "NavigationPatch",
       "type": "object"
     },
     "Objective": {
@@ -3514,11 +4179,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -3538,6 +4204,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -3629,6 +4296,170 @@
         "objective_id"
       ],
       "title": "ObjectiveCompletedPayload",
+      "type": "object"
+    },
+    "Outcome": {
+      "additionalProperties": false,
+      "description": "A committed gameplay consequence. `entity_id` is the affected entity (e.g. gate_1, seal_1,\nplayer_1 for region changes); `region_id` is set for region/route outcomes.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "gate_opened",
+            "gate_closed",
+            "dragon_distracted",
+            "dragon_alerted",
+            "dragon_calmed",
+            "seal_collected",
+            "route_side_entered",
+            "region_entered",
+            "objective_completed",
+            "bridge_activated",
+            "entity_inspected"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "entity_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "region_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Region Id"
+        },
+        "detail": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "entity_id",
+        "region_id",
+        "detail"
+      ],
+      "title": "Outcome",
+      "type": "object"
+    },
+    "OutcomeCommittedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": 2,
+          "title": "Contract Version",
+          "type": "integer"
+        },
+        "event_id": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Event Id",
+          "type": "integer"
+        },
+        "session_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "command_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command Id"
+        },
+        "generation_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Generation Id"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Job Id"
+        },
+        "type": {
+          "const": "outcome.committed",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Outcome"
+        }
+      },
+      "required": [
+        "contract_version",
+        "event_id",
+        "session_id",
+        "branch_id",
+        "revision",
+        "timestamp",
+        "command_id",
+        "generation_id",
+        "job_id",
+        "type",
+        "payload"
+      ],
+      "title": "OutcomeCommittedEvent",
       "type": "object"
     },
     "OwnsItemParameters": {
@@ -3796,6 +4627,7 @@
     },
     "Player": {
       "additionalProperties": false,
+      "description": "Authoritative player position (metres, Y-up) at WorldSnapshot.simulated_at.\n\n`cell` is derived: [floor(x), floor(z)]. `region_id` is the navigation region containing the position.",
       "properties": {
         "entity_id": {
           "maxLength": 100,
@@ -3803,6 +4635,23 @@
           "pattern": "^[A-Za-z0-9_-]+$",
           "title": "Entity Id",
           "type": "string"
+        },
+        "position": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
         },
         "cell": {
           "maxItems": 2,
@@ -3818,6 +4667,13 @@
           "title": "Cell",
           "type": "array"
         },
+        "region_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Region Id",
+          "type": "string"
+        },
         "inventory": {
           "items": {
             "maxLength": 100,
@@ -3825,13 +4681,16 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string"
           },
+          "maxItems": 32,
           "title": "Inventory",
           "type": "array"
         }
       },
       "required": [
         "entity_id",
+        "position",
         "cell",
+        "region_id",
         "inventory"
       ],
       "title": "Player",
@@ -3839,25 +4698,25 @@
     },
     "Precondition": {
       "additionalProperties": false,
+      "description": "Typed equality on one allowlisted fact. v2 removes `gte`: no numeric facts remain.",
       "properties": {
         "fact_key": {
           "enum": [
             "dragon.alive",
             "dragon.can_hear",
             "dragon.distracted",
+            "dragon.alert",
+            "gate.open",
             "seal.owner",
-            "player.escaped",
-            "door.open",
-            "player.health"
+            "route.side_entered",
+            "bridge.active",
+            "player.region"
           ],
           "title": "Fact Key",
           "type": "string"
         },
         "op": {
-          "enum": [
-            "eq",
-            "gte"
-          ],
+          "const": "eq",
           "title": "Op",
           "type": "string"
         },
@@ -3865,12 +4724,6 @@
           "anyOf": [
             {
               "type": "boolean"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "number"
             },
             {
               "type": "string"
@@ -3885,6 +4738,86 @@
         "value"
       ],
       "title": "Precondition",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "description": "One authored walking surface. Bounds are half-open [min, max) on the metre grid.\n\nHeight at (x, z) is `height_at_z0 + grade_z * (z - z[0])`. Regions with `requires_bridge`\nare reserved: they support movement only while `active`; all other regions are always active.",
+      "properties": {
+        "region_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Region Id",
+          "type": "string"
+        },
+        "x": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            },
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            }
+          ],
+          "title": "X",
+          "type": "array"
+        },
+        "z": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            },
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            }
+          ],
+          "title": "Z",
+          "type": "array"
+        },
+        "height_at_z0": {
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Height At Z0",
+          "type": "number"
+        },
+        "grade_z": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Grade Z",
+          "type": "number"
+        },
+        "requires_bridge": {
+          "title": "Requires Bridge",
+          "type": "boolean"
+        },
+        "active": {
+          "title": "Active",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "region_id",
+        "x",
+        "z",
+        "height_at_z0",
+        "grade_z",
+        "requires_bridge",
+        "active"
+      ],
+      "title": "Region",
       "type": "object"
     },
     "ReplayRequest": {
@@ -3909,10 +4842,12 @@
             "dragon.alive",
             "dragon.can_hear",
             "dragon.distracted",
+            "dragon.alert",
+            "gate.open",
             "seal.owner",
-            "player.escaped",
-            "door.open",
-            "player.health"
+            "route.side_entered",
+            "bridge.active",
+            "player.region"
           ],
           "title": "Fact Key",
           "type": "string"
@@ -3921,12 +4856,6 @@
           "anyOf": [
             {
               "type": "boolean"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "number"
             },
             {
               "type": "string"
@@ -4013,6 +4942,89 @@
       "title": "RingParameters",
       "type": "object"
     },
+    "RouteMovement": {
+      "additionalProperties": false,
+      "description": "Click-to-move route. Waypoints carry authoritative surface heights; the player travels them\nat `speed_mps` from `started_at`. `pending_interaction` is attempted (and rechecked) on arrival.",
+      "properties": {
+        "mode": {
+          "const": "route",
+          "title": "Mode",
+          "type": "string"
+        },
+        "movement_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Movement Seq",
+          "type": "integer"
+        },
+        "command_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 256,
+          "minItems": 2,
+          "title": "Path",
+          "type": "array"
+        },
+        "speed_mps": {
+          "exclusiveMinimum": 0,
+          "title": "Speed Mps",
+          "type": "number"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "arrives_at": {
+          "format": "date-time",
+          "title": "Arrives At",
+          "type": "string"
+        },
+        "pending_interaction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InteractionRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "movement_seq",
+        "command_id",
+        "path",
+        "speed_mps",
+        "started_at",
+        "arrives_at",
+        "pending_interaction"
+      ],
+      "title": "RouteMovement",
+      "type": "object"
+    },
     "SayCommand": {
       "additionalProperties": false,
       "properties": {
@@ -4024,6 +5036,7 @@
           "type": "string"
         },
         "expected_revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Expected Revision",
           "type": "integer"
@@ -4074,11 +5087,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -4098,6 +5112,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -4210,11 +5225,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -4234,6 +5250,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -4338,16 +5355,19 @@
           "type": "string"
         },
         "goal_match": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Goal Match",
           "type": "integer"
         },
         "preference_match": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Preference Match",
           "type": "integer"
         },
         "build_units": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Build Units",
           "type": "integer"
@@ -4407,6 +5427,7 @@
           "type": "string"
         },
         "expected_revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Expected Revision",
           "type": "integer"
@@ -4429,15 +5450,121 @@
       "title": "SetGoalCommand",
       "type": "object"
     },
+    "SolidFootprint": {
+      "additionalProperties": false,
+      "description": "Non-walkable footprint (e.g. bell base, plinth, dragon body). The player disc may not overlap it.",
+      "properties": {
+        "footprint_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Footprint Id",
+          "type": "string"
+        },
+        "entity_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Entity Id"
+        },
+        "x": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            },
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            }
+          ],
+          "title": "X",
+          "type": "array"
+        },
+        "z": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            },
+            {
+              "maximum": 1000,
+              "minimum": -1000,
+              "type": "number"
+            }
+          ],
+          "title": "Z",
+          "type": "array"
+        }
+      },
+      "required": [
+        "footprint_id",
+        "entity_id",
+        "x",
+        "z"
+      ],
+      "title": "SolidFootprint",
+      "type": "object"
+    },
+    "StopCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "input_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Input Seq",
+          "type": "integer"
+        },
+        "type": {
+          "const": "stop",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyParameters"
+        }
+      },
+      "required": [
+        "command_id",
+        "input_seq",
+        "type",
+        "payload"
+      ],
+      "title": "StopCommand",
+      "type": "object"
+    },
     "SystemErrorEvent": {
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -4457,6 +5584,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -4656,11 +5784,12 @@
       "additionalProperties": false,
       "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
         "event_id": {
+          "maximum": 9007199254740991,
           "minimum": 1,
           "title": "Event Id",
           "type": "integer"
@@ -4680,6 +5809,7 @@
           "type": "string"
         },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -4760,6 +5890,7 @@
       "additionalProperties": false,
       "properties": {
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
@@ -4771,11 +5902,36 @@
       "title": "WorldChangedPayload",
       "type": "object"
     },
-    "WorldSnapshot": {
+    "WorldCommandBase": {
       "additionalProperties": false,
       "properties": {
+        "command_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "expected_revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Expected Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command_id",
+        "expected_revision"
+      ],
+      "title": "WorldCommandBase",
+      "type": "object"
+    },
+    "WorldSnapshot": {
+      "additionalProperties": false,
+      "description": "`revision` counts committed world changes; motion does not bump it. `movement_seq` counts\nchanges to the movement plan. `last_input_seq` is the highest accepted input sequence, so a\nreloaded client can continue above it. `simulated_at` is the server time the state was integrated to.",
+      "properties": {
         "contract_version": {
-          "const": 1,
+          "const": 2,
           "title": "Contract Version",
           "type": "integer"
         },
@@ -4793,15 +5949,41 @@
           "title": "Branch Id",
           "type": "string"
         },
+        "scenario_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Scenario Id",
+          "type": "string"
+        },
         "revision": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Revision",
           "type": "integer"
         },
+        "movement_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Movement Seq",
+          "type": "integer"
+        },
+        "last_input_seq": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Last Input Seq",
+          "type": "integer"
+        },
         "last_event_id": {
+          "maximum": 9007199254740991,
           "minimum": 0,
           "title": "Last Event Id",
           "type": "integer"
+        },
+        "simulated_at": {
+          "format": "date-time",
+          "title": "Simulated At",
+          "type": "string"
         },
         "active_generation_id": {
           "anyOf": [
@@ -4824,6 +6006,7 @@
           "items": {
             "$ref": "#/$defs/Entity"
           },
+          "maxItems": 64,
           "title": "Entities",
           "type": "array"
         },
@@ -4832,12 +6015,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
               },
               {
                 "type": "string"
@@ -4849,10 +6026,12 @@
               "dragon.alive",
               "dragon.can_hear",
               "dragon.distracted",
+              "dragon.alert",
+              "gate.open",
               "seal.owner",
-              "player.escaped",
-              "door.open",
-              "player.health"
+              "route.side_entered",
+              "bridge.active",
+              "player.region"
             ]
           },
           "title": "Facts",
@@ -4895,20 +6074,39 @@
         "movement": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Movement"
+              "discriminator": {
+                "mapping": {
+                  "direction": "#/$defs/DirectionMovement",
+                  "route": "#/$defs/RouteMovement"
+                },
+                "propertyName": "mode"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/RouteMovement"
+                },
+                {
+                  "$ref": "#/$defs/DirectionMovement"
+                }
+              ]
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Movement"
         }
       },
       "required": [
         "contract_version",
         "session_id",
         "branch_id",
+        "scenario_id",
         "revision",
+        "movement_seq",
+        "last_input_seq",
         "last_event_id",
+        "simulated_at",
         "active_generation_id",
         "player",
         "entities",
@@ -4927,15 +6125,23 @@
       "discriminator": {
         "mapping": {
           "interact": "#/$defs/InteractCommand",
-          "move": "#/$defs/MoveCommand",
+          "move_input": "#/$defs/MoveInputCommand",
+          "move_to": "#/$defs/MoveToCommand",
           "say": "#/$defs/SayCommand",
-          "set_goal": "#/$defs/SetGoalCommand"
+          "set_goal": "#/$defs/SetGoalCommand",
+          "stop": "#/$defs/StopCommand"
         },
         "propertyName": "type"
       },
       "oneOf": [
         {
-          "$ref": "#/$defs/MoveCommand"
+          "$ref": "#/$defs/MoveToCommand"
+        },
+        {
+          "$ref": "#/$defs/MoveInputCommand"
+        },
+        {
+          "$ref": "#/$defs/StopCommand"
         },
         {
           "$ref": "#/$defs/InteractCommand"
@@ -4961,7 +6167,9 @@
           "generation.started": "#/$defs/GenerationStartedEvent",
           "generation.superseded": "#/$defs/GenerationSupersededEvent",
           "job.updated": "#/$defs/JobUpdatedEvent",
+          "milestone.recorded": "#/$defs/MilestoneRecordedEvent",
           "objective.completed": "#/$defs/ObjectiveCompletedEvent",
+          "outcome.committed": "#/$defs/OutcomeCommittedEvent",
           "scene.activated": "#/$defs/SceneActivatedEvent",
           "selection.completed": "#/$defs/SelectionCompletedEvent",
           "system.error": "#/$defs/SystemErrorEvent",
@@ -5014,6 +6222,12 @@
         },
         {
           "$ref": "#/$defs/SystemErrorEvent"
+        },
+        {
+          "$ref": "#/$defs/OutcomeCommittedEvent"
+        },
+        {
+          "$ref": "#/$defs/MilestoneRecordedEvent"
         }
       ]
     },
@@ -5066,7 +6280,24 @@
           "$ref": "#/$defs/InspectInteraction"
         }
       ]
+    },
+    "Movement": {
+      "discriminator": {
+        "mapping": {
+          "direction": "#/$defs/DirectionMovement",
+          "route": "#/$defs/RouteMovement"
+        },
+        "propertyName": "mode"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RouteMovement"
+        },
+        {
+          "$ref": "#/$defs/DirectionMovement"
+        }
+      ]
     }
   },
-  "title": "Darwin Engine contracts v1"
+  "title": "Darwin Engine contracts v2"
 }

@@ -11,7 +11,7 @@ function MonitorApp() {
   return <main className="monitor-page">
     <div className="session-line">
       <span>{snapshot?.session_id ?? sessionId}</span>
-      <span>{snapshot ? `Revision ${snapshot.revision} · contract v1` : error ? 'Session unavailable' : 'Connecting to session…'}</span>
+      <span>{snapshot ? `Revision ${snapshot.revision} · contract v2` : error ? 'Session unavailable' : 'Connecting to session…'}</span>
     </div>
     {error && <p role="alert" className="error">{error}</p>}
     <EvolutionMonitor />

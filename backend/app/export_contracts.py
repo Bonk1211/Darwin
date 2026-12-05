@@ -15,8 +15,8 @@ def contract_schema() -> dict:
     models = [value for value in vars(contracts).values()
               if isinstance(value, type) and issubclass(value, contracts.Contract)
               and value is not contracts.Contract]
-    _, schema = models_json_schema([(model, 'validation') for model in models], title='Darwin Engine contracts v1')
-    for name in ('Command', 'EngineEvent', 'Predicate', 'Interaction'):
+    _, schema = models_json_schema([(model, 'validation') for model in models], title=f'Darwin Engine contracts v{contracts.CONTRACT_VERSION}')
+    for name in ('Command', 'EngineEvent', 'Predicate', 'Interaction', 'Movement'):
         schema['$defs'][name] = TypeAdapter(getattr(contracts, name)).json_schema(ref_template='#/$defs/{model}')
         schema['$defs'][name].pop('$defs', None)
     return {'$schema': 'https://json-schema.org/draft/2020-12/schema', **schema}

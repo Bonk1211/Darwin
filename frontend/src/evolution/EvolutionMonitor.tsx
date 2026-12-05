@@ -6,10 +6,12 @@ const factLabels: Record<FactKey, string> = {
   'dragon.alive': 'Dragon alive',
   'dragon.can_hear': 'Dragon can hear',
   'dragon.distracted': 'Dragon distracted',
+  'dragon.alert': 'Dragon alert',
+  'gate.open': 'Gate open',
   'seal.owner': 'Seal held by',
-  'player.escaped': 'Player escaped',
-  'door.open': 'Door open',
-  'player.health': 'Player health',
+  'route.side_entered': 'Side route entered',
+  'bridge.active': 'Bridge active',
+  'player.region': 'Player region',
 };
 
 function formatFact(value: boolean | number | string) {
