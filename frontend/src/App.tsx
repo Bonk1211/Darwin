@@ -12,7 +12,7 @@ import { viewModes } from './shared/state';
 
 function LocalSessionLine({ runtime }: { runtime: LocalRuntime }) {
   const runId = useSyncExternalStore(runtime.subscribe, () => runtime.getState().runId);
-  return <div className="session-line"><span>Run {runId}</span><span>local schema 1</span></div>;
+  return <details className="game-session-details"><summary>Run details</summary><div className="session-line"><span>Run {runId}</span><span>Local schema 1</span></div></details>;
 }
 
 export function App() {
@@ -27,20 +27,20 @@ export function App() {
   }
   return <main className="game-page local-app">
     <header className="app-header">
-      <div>{!isLocal && <span className="eyebrow">Server-authoritative world</span>}<h1>Darwin Engine<span className="accent">.</span></h1></div>
-      <div className="header-actions"><span className="pill">{isLocal ? 'LOCAL SCENARIO' : scriptedDirector ? 'Scripted director' : connection}</span>
+      <div><h1>Darwin Engine<span className="accent">.</span></h1></div>
+      <div className="header-actions"><span className="pill">{isLocal ? 'Local scenario' : scriptedDirector ? 'Scripted director' : connection}</span>
         {isLocal && <nav aria-label="Display mode">{viewModes.map((mode) => <button key={mode} aria-pressed={viewMode === mode}
           onClick={() => setViewMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}</nav>}
       </div>
     </header>
     {isLocal ? (local && <LocalSessionLine runtime={local} />) : <div className="session-line">
       {monitorUrl && snapshot
-        ? <a href={monitorUrl.href} target="_blank" rel="noopener" title="Open Darwin Engine dashboard">{snapshot.session_id}</a>
+        ? <a href={monitorUrl.href} target="_blank" rel="noopener" title={snapshot.session_id}>Open Darwin Engine dashboard</a>
         : <span>{snapshot?.session_id ?? 'Connecting to session…'}</span>}
-      <span>Revision {snapshot?.revision ?? '—'} · contract v{snapshot?.contract_version ?? '—'}</span></div>}
+      <span>Revision {snapshot?.revision ?? '—'}</span></div>}
     {dataMode === 'live' && <ReplayNotice />}
     {error && <p role="alert" className="error">{error}</p>}
-    {isLocal && viewMode === 'inspect' && <p className="notice">The local world continues while this tab is visible. Inspect releases movement keys and cancels pending object use.</p>}
+    {isLocal && viewMode === 'inspect' && <p className="notice">Inspecting the world. Switch to Play to move your character.</p>}
     {isLocal ? <div className={`workspace mode-${viewMode}`}>
       <div className="game-viewport" hidden={viewMode === 'inspect'}>{local ? <PlayableWorld runtime={local} /> : <p>Preparing the ruins…</p>}</div>
       <div className="game-sidebar" hidden={viewMode === 'play'}><EvolutionMonitor /></div>

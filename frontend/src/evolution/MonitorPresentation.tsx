@@ -60,10 +60,10 @@ export function MonitorPresentation({ standalone, children }: { standalone: bool
         <div className="generation-picker"><GenerationPicker /></div>
       </div>}
     </div>
-    {(!standalone || scriptedDirector) && <div className="island-context">
+    {(!standalone || scriptedDirector || snapshot) && <div className="island-context">
       {!standalone && <span role="status">{dataMode === 'local' ? 'No Game Master connected.' : connection}</span>}
       {scriptedDirector && <span className="pill">Scripted director</span>}
-      {!standalone && <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>}
+      <span>{snapshot ? `Session ${snapshot.session_id} · branch ${snapshot.branch_id}` : dataMode === 'local' ? 'Local scenario' : 'Session unavailable'}</span>
     </div>}
     <div role="tabpanel" id={panel} aria-labelledby={panel + options.indexOf(view)}>
     <div hidden={view !== 'Agent Island'}>

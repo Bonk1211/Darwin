@@ -14,7 +14,7 @@ export function GoalInput() {
     try {
       const receipt = await sendCommand({ command_id: crypto.randomUUID(), expected_revision: snapshot.revision,
         type: 'set_goal', payload: { text: text.trim() } });
-      setMessage(receipt.status === 'rejected' ? `Rejected: ${receipt.rejection?.message ?? 'No change committed.'}` : `Command ${receipt.status}. Waiting for committed server events.`);
+      setMessage(receipt.status === 'rejected' ? `Goal declined: ${receipt.rejection?.message ?? 'No changes made.'}` : 'Goal received. Waiting for the next world update.');
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Command failed.'); }
     finally { setPending(false); }
   }
@@ -27,7 +27,7 @@ export function GoalInput() {
         <button type="submit" disabled={scriptedDirector || !snapshot || pending || !text.trim()}>{pending ? 'Sending…' : 'Send goal'}</button>
       </div>
     </form>
-    <p id="goal-help" className="muted">{scriptedDirector ? 'Goal entry is disabled during scripted rehearsals.' : 'The backend validates goals and commits outcomes.'}</p>
-    <p className="caption" role="status">{message || 'Goal entry is optional; gameplay can drive the next continuation.'}</p>
+    <p id="goal-help" className="muted">{scriptedDirector ? 'Goal entry is disabled during scripted rehearsals.' : 'Optional. Your actions also guide what happens next.'}</p>
+    <p className="caption" role="status">{message}</p>
   </section>;
 }

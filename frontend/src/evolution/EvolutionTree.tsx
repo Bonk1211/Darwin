@@ -1,13 +1,13 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { GenerationRecord } from '../../../contracts/types';
 import { useRuntime } from '../shared/runtime';
 import { buildLineage, positionLineage, type TreeItem } from './treeLayout';
 import './lineage.css';
 
 interface Props { inspectProposal: (generationId: string, candidateId: string) => void }
-const column = 258, rowHeight = 94;
+const column = 258, rowHeight = 108;
 const x = (depth: number) => 24 + depth * column;
-const y = (row: number) => 56 + row * rowHeight;
+const y = (row: number) => 72 + row * rowHeight;
 
 function NodeLabel({ item }: { item: TreeItem }) {
   return <>
@@ -19,7 +19,15 @@ function NodeLabel({ item }: { item: TreeItem }) {
 
 export function EvolutionTree({ inspectProposal }: Props) {
   const { snapshot, generation, latestGeneration, historicalGenerations, selectedGenerationId, selectGeneration } = useRuntime();
-  const [list, setList] = useState(false);
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 620px)').matches);
+  const [preferredList, setPreferredList] = useState<boolean | null>(null);
+  const list = preferredList ?? narrow;
+  useEffect(() => {
+    const query = matchMedia('(max-width: 620px)');
+    const update = () => setNarrow(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   if (!snapshot) return null;
   const records = new Map<string, GenerationRecord>();
   for (const record of [...historicalGenerations, latestGeneration, generation]) {
@@ -30,7 +38,7 @@ export function EvolutionTree({ inspectProposal }: Props) {
   const inspecting = selectedGenerationId ?? summaries.at(-1)?.generation_id;
   return <section className="lineage" aria-labelledby="lineage-title">
     <header><h2 id="lineage-title">Evolution tree</h2><div className="lineage-actions">
-      <button aria-pressed={list} onClick={() => setList(!list)}>List view</button>
+      <button aria-pressed={list} onClick={() => setPreferredList(!list)}>List view</button>
     </div></header>
     <div className={'lineage-viewport' + (list ? ' lineage-list' : '')} tabIndex={0} role="region" aria-label="Storyline lineage">
       <div className="lineage-plot" style={{ width: x(maxDepth) + 228, height: y(rows - 1) + 46 }}>
@@ -43,7 +51,7 @@ export function EvolutionTree({ inspectProposal }: Props) {
           })}
         </svg>}
         {points.map(({item, depth, row}) => {
-          const style = { left: x(depth) - 12, top: y(row) - 40, '--depth': depth } as CSSProperties;
+          const style = { left: x(depth) - 12, top: y(row) - 58, '--depth': depth } as CSSProperties;
           const id = item.generationId;
           const candidate = item.candidateId;
           const label = [item.kind, item.title, item.caption].join(' · ');

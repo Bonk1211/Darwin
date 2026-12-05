@@ -3,10 +3,10 @@ import type { EngineEvent, GenerationRecord, SceneRecord, WorldSnapshot } from '
 export type IslandRole = 'director' | 'darwin' | 'builder' | 'gateway';
 export type IslandStatus = 'waiting' | 'working' | 'completed' | 'failed' | 'superseded' | 'unavailable';
 export const roleInfo = {
-  director: { name: 'Director', station: 'Map table', description: 'Proposes continuations from recorded world evidence.' },
-  darwin: { name: 'Darwin', station: 'Validation archive', description: 'Checks candidates and selects an eligible continuation.' },
-  builder: { name: 'Builder', station: 'Workshop', description: 'Prepares trusted scene recipes when new geometry is required.' },
-  gateway: { name: 'Gateway', station: 'Scene activation', description: 'Waits for game-client readiness and records backend activation.' },
+  director: { name: 'Director', station: 'Map table', description: 'Proposes next steps using recorded world events.' },
+  darwin: { name: 'Darwin', station: 'Validation archive', description: 'Checks proposals and selects an eligible next step.' },
+  builder: { name: 'Builder', station: 'Workshop', description: 'Prepares the selected scene when new geometry is needed.' },
+  gateway: { name: 'Gateway', station: 'Scene activation', description: 'Waits for the game to load the scene, then records activation.' },
 } as const;
 export const roleIds = Object.keys(roleInfo) as IslandRole[];
 export const statusInfo: Record<IslandStatus, { icon: string; label: string }> = {
@@ -42,10 +42,10 @@ export function deriveIslandState({ snapshot, generation, events, selectedGenera
   if (local || !snapshot || !generation || generation.generation_id !== expected ||
       generation.branch_id !== snapshot.branch_id || generation.source_revision > snapshot.revision) return result;
   const g = generation;
-  const scoped = events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id &&
-    e.generation_id === g.generation_id && e.revision <= snapshot.revision && e.event_id <= snapshot.last_event_id &&
-    (!e.type.startsWith('scene.') || e.scene_id === g.scene_id))
+  const generationEvents = events.filter(e => e.session_id === snapshot.session_id && e.branch_id === snapshot.branch_id &&
+    e.generation_id === g.generation_id && e.revision <= snapshot.revision && e.event_id <= snapshot.last_event_id)
     .sort((a, b) => a.event_id - b.event_id);
+  const scoped = generationEvents.filter(e => !e.type.startsWith('scene.') || e.scene_id === g.scene_id);
   const has = (type: EngineEvent['type']) => scoped.some(e => e.type === type);
   const scenes = snapshot.scene_summaries.filter(s => s.generation_id === g.generation_id && s.scene_id === g.scene_id);
   const records = sceneRecords.filter(s => s.recipe.generation_id === g.generation_id && s.recipe.branch_id === snapshot.branch_id &&
@@ -120,10 +120,15 @@ export function deriveIslandState({ snapshot, generation, events, selectedGenera
   if (connection !== 'connected') {
     roles.filter(r => r.status === 'working').forEach(r => set(r, 'unavailable', `Connection ${connection} · last recorded: ${r.stage}`));
   }
-  result.handoffs = scoped.flatMap<IslandState['handoffs'][number]>(e => {
+  // Event payloads can arrive before the refreshed generation record. Capture
+  // that handoff now; the cursor prevents replaying it when the record catches up.
+  result.handoffs = generationEvents.flatMap<IslandState['handoffs'][number]>(e => {
     if (e.type === 'candidates.proposed') return [{ eventId: e.event_id, from: 'director' as const, to: 'darwin' as const }];
-    if (e.type === 'selection.completed' && choice) return [{ eventId: e.event_id, from: 'darwin' as const, to: reuse ? 'gateway' as const : 'builder' as const }];
-    if (e.type === 'scene.prepared') return [{ eventId: e.event_id, from: 'builder' as const, to: 'gateway' as const }];
+    if (e.type === 'selection.completed') {
+      const candidate = g.candidates.find(c => c.candidate_id === e.payload.selected_candidate_id);
+      if (candidate) return [{ eventId: e.event_id, from: 'darwin', to: candidate.scene_spec === null ? 'gateway' : 'builder' }];
+    }
+    if (e.type === 'scene.prepared' && (!g.scene_id || e.scene_id === g.scene_id)) return [{ eventId: e.event_id, from: 'builder' as const, to: 'gateway' as const }];
     return [];
   });
   return result;

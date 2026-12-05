@@ -1,16 +1,16 @@
 /* Quiet Ruins applies to the standalone monitor only. */
 .monitor-page {
   --pine: #181e19;
-  --brass: #77694a;
-  --inset: #4a4632;
+  --brass: #52614e;
+  --inset: #344136;
   --ivory: #f5ecd8;
-  --muted: #d1c8ad;
+  --muted: #bdc9bb;
   --gold: #f2cb78;
   --focus: #f8dea3;
   --raised: #252b23;
-  --panel-radius: 12px;
+  --panel-radius: 8px;
   --control-radius: 8px;
-  --pad: clamp(18px, 2vw, 24px);
+  --pad: clamp(16px, 2vw, 24px);
   color: var(--ivory);
   width: 100%;
   max-width: none;
@@ -35,11 +35,11 @@
   & .session-body .goal-strip { background: transparent; border: 0; padding: 12px 0 0; }
   & .monitor { background: transparent; border: 0; overflow: visible; padding: 0; }
   & .monitor > .panel-heading { padding: 12px 0 20px; align-items: center; }
-  & h1 { margin: 0; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.16; }
-  & .workspace-counts { gap: 24px; margin: 0; }
-  & .workspace-counts > div { display: grid; gap: 4px; padding-left: 16px; border-left: 1px solid var(--inset); }
+  & h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; }
+  & .workspace-counts { gap: 16px; margin: 0; flex-wrap: wrap; }
+  & .workspace-counts > div { display: flex; align-items: baseline; gap: 8px; }
   & .workspace-counts dt { font-size: 12px; color: var(--muted); }
-  & .workspace-counts dd { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+  & .workspace-counts dd { margin: 0; font-size: 14px; line-height: 1.5; font-weight: 600; font-variant-numeric: tabular-nums; }
   & .view-bar { justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--inset); margin-bottom: 20px; flex-wrap: wrap; }
   & .view-bar .island-generation {
     margin-inline-start: auto; max-width: 100%; min-width: 0; padding: 4px 0;
@@ -56,7 +56,7 @@
   & .workspace-views { display: flex; gap: 4px; flex-wrap: wrap; }
   & .workspace-views button {
     color: var(--muted); background: transparent; border: 0; border-bottom: 2px solid transparent;
-    border-radius: 0; padding: 12px 10px; font-size: 13px; font-weight: 600;
+    border-radius: 0; padding: 12px 10px; font-size: 14px; font-weight: 600;
   }
   & .workspace-views button[aria-selected="true"] { color: var(--gold); border-bottom-color: var(--gold); }
   & .workspace-views button:hover { background: var(--raised); }
@@ -78,7 +78,7 @@
   & .agent-team { margin-block: 16px; }
   & .agent-contribution + .agent-contribution { margin-top: 12px; }
   & .agent-team pre { background: var(--pine); color: var(--muted); border-inline-start: 1px solid var(--inset); padding-inline-start: 12px; }
-  & .island-stage { padding: 12px; }
+  & .island-stage { padding: 12px 16px; border: 0; border-left: 2px solid currentColor; border-radius: 0 4px 4px 0; background: var(--raised); }
   & .candidate { font-size: 14px; }
   & .candidate p { font-size: inherit; }
   & :is(.island-layout, .island-details, .island-detail-note, .island-footer, .island-context) { border-color: var(--inset); }
@@ -111,21 +111,13 @@
   & .selection-reason { border-color: var(--brass); }
   & .candidate.selected h4 { color: var(--gold); }
 
-  /* Empty pseudo-elements supply trim without entering the accessibility tree. */
-  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"]) { position: relative; padding: var(--pad); }
+  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"]) { padding: var(--pad); }
   & .monitor-tools { margin: 0; }
-  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::before,
-  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::after { content: ''; position: absolute; inset: 5px; pointer-events: none; }
-  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::before { border: 1px solid var(--inset); border-radius: 5px; }
-  & :is(.session-body, .monitor-tools, [data-disclosure-key="proposals"])::after {
-    border: 12px solid transparent;
-    border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%2377694a' d='M.5 12V4.5h4v-4H12 M20 .5h7.5v4h4V12 M31.5 20v7.5h-4v4H20 M12 31.5H4.5v-4h-4V20'/%3E%3C/svg%3E") 12;
-  }
 
-  & :is(input, select, button):where(:not(.lineage-item, .workspace-views button)) {
+  & :where(input, select, button):where(:not(.lineage-item, .workspace-views button, .route-event-button)) {
     color: var(--ivory); background-color: var(--pine); border-color: var(--brass); border-radius: var(--control-radius);
   }
-  & button:where(:not(.lineage-item, .workspace-views button)):is(:hover, [aria-pressed="true"]) { background-color: var(--raised); }
+  & :where(button):where(:not(.lineage-item, .workspace-views button, .route-event-button)):where(:hover) { background-color: var(--raised); }
   & .lineage { --paper: var(--pine); --wire: #969785; margin-bottom: 16px; }
   & .lineage header { padding: 16px 20px; border-color: var(--inset); }
   & .lineage footer { color: var(--muted); border-color: var(--inset); }
@@ -148,7 +140,7 @@
   .monitor-page .workspace-counts { gap: 16px; }
   .monitor-page .workspace-counts > div { display: flex; align-items: baseline; gap: 8px; border: 0; padding: 0; }
   .monitor-page .workspace-counts dd { font-size: 16px; }
-  .monitor-page .workspace-views button { padding: 10px 6px; }
+  .monitor-page .workspace-views button { padding: 12px 8px; }
   .monitor-page .view-bar { row-gap: 0; }
   .monitor-page .session-body .goal-controls { flex-wrap: wrap; }
   .monitor-page .monitor-step { padding: 16px; }

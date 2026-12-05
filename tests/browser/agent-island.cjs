@@ -33,7 +33,7 @@ async function run() {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors = [];
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     const emptyRequests = [];
@@ -58,9 +58,14 @@ async function run() {
     await darwin.focus(); await page.keyboard.press('Enter');
     assert.equal(await page.locator('#island-role-name').innerText(), 'Darwin');
     assert.equal(await page.locator('#island-role-details').evaluate(el => el === document.activeElement), true);
-    // Click the Builder figure on the canvas, below its projected name label.
-    const label = await page.locator('.island-map-label').filter({ hasText: 'Builder' }).boundingBox();
-    await page.mouse.click(label.x + label.width / 2, label.y + label.height + 27);
+    // Keep picking independent of animation and label height. Switching tabs
+    // recreates the canvas; allow asynchronous shader preparation to finish.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const label = await page.locator('.island-map-label').filter({ hasText: 'Builder' }).boundingBox();
+      await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2 + 40);
+      if (await page.locator('#island-role-name').innerText() === 'Builder') break;
+      await page.waitForTimeout(100);
+    }
     assert.equal(await page.locator('#island-role-name').innerText(), 'Builder');
 
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();
@@ -141,6 +146,13 @@ async function run() {
     }
     assert.equal(requests.length, before, 'Toggling must not fetch or send commands');
     assert.equal(await p.evaluate(() => window.__streams.length), 1);
+    const keeperLabel = name => p.locator('.island-map-label').filter({ hasText: name });
+    await keeperLabel('Director').getByText('Reading evidence', { exact: true }).waitFor();
+    const plinthPosition = await keeperLabel('Director').boundingBox();
+    await keeperLabel('Director').getByText('Studying the map', { exact: true }).waitFor();
+    const mapPosition = await keeperLabel('Director').boundingBox();
+    assert.ok(Math.hypot(mapPosition.x - plinthPosition.x, mapPosition.y - plinthPosition.y) > 20, 'Director walks between evidence and map');
+    await p.screenshot({ path: path.join(artifacts, 'director-working.png'), fullPage: true });
     async function emit(event) {
       await p.evaluate(e => window.__streams.at(-1).dispatchEvent(new MessageEvent('engine_event', { data: JSON.stringify(e) })), event);
     }
@@ -151,9 +163,24 @@ async function run() {
     const proposed = { ...fixture.events.find(e => e.type === 'candidates.proposed' && e.generation_id === latest.generation_id), event_id: 28 };
     await emit(proposed);
     await p.locator('.island-role-buttons button').nth(1).filter({ hasText: 'Working' }).waitFor();
+    await keeperLabel('Darwin').getByText('Reading evidence', { exact: true }).waitFor();
+    await keeperLabel('Director').getByText('Handing over', { exact: true }).waitFor();
+    const courierLabel = await keeperLabel('Director').boundingBox();
+    const receiverLabel = await keeperLabel('Darwin').boundingBox();
+    assert.ok(courierLabel.y + courierLabel.height <= receiverLabel.y || receiverLabel.y + receiverLabel.height <= courierLabel.y ||
+      courierLabel.x + courierLabel.width <= receiverLabel.x || receiverLabel.x + receiverLabel.width <= courierLabel.x,
+    'Courier and receiver names remain readable during handoff');
+    await p.screenshot({ path: path.join(artifacts, 'handoff.png'), fullPage: true });
     const recorded = await p.locator('.island-role-buttons').innerText();
     await emit({ ...proposed, event_id: 29, generation_id: 'gen_initial', payload: { generation_id: 'gen_initial' } });
     assert.equal(await p.locator('.island-role-buttons').innerText(), recorded);
+    data.generations.at(-1).selection = structuredClone(fixture.generations.at(-1).selection);
+    data.snapshot.last_event_id = 30;
+    await emit({ ...fixture.events.find(e => e.type === 'selection.completed' && e.generation_id === latest.generation_id), event_id: 30 });
+    await p.locator('.island-role-buttons button').nth(2).filter({ hasText: 'Working' }).waitFor();
+    await keeperLabel('Builder').getByText('Gathering materials', { exact: true }).waitFor();
+    await keeperLabel('Builder').getByText('Preparing the scene', { exact: true }).waitFor();
+    await p.screenshot({ path: path.join(artifacts, 'builder-working.png'), fullPage: true });
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.getByText('Reduced motion enabled').waitFor();
     await p.waitForTimeout(150);
@@ -166,10 +193,10 @@ async function run() {
     await p.locator('.island-map-label').first().waitFor();
     await p.evaluate(() => window.dispatchEvent(new Event('offline')));
     await p.getByRole('status', { name: 'Connection: offline' }).waitFor();
-    await p.locator('.island-role-buttons button').nth(1).filter({ hasText: 'Unavailable' }).waitFor();
+    await p.locator('.island-role-buttons button').nth(2).filter({ hasText: 'Unavailable' }).waitFor();
     await p.evaluate(() => window.__streams.at(-1).onopen());
-    data = structuredClone(fixture); data.snapshot.last_event_id = 30;
-    await emit({ ...fixture.events.find(e => e.type === 'scene.prepared' && e.generation_id === latest.generation_id), event_id: 30 });
+    data = structuredClone(fixture); data.snapshot.last_event_id = 31;
+    await emit({ ...fixture.events.find(e => e.type === 'scene.prepared' && e.generation_id === latest.generation_id), event_id: 31 });
     await p.locator('.island-role-buttons button').nth(2).filter({ hasText: 'Completed' }).waitFor();
     await p.locator('.island-role-buttons button').nth(2).click();
     await p.locator('.island-details').getByText(/Persisted recipe:/).waitFor();
@@ -177,6 +204,10 @@ async function run() {
     await p.getByRole('tab', { name: 'Overview', exact: true }).click();
     await p.getByRole('tab', { name: 'Agent Island', exact: true }).click();
     assert.equal(requests.length, preparedReads, 'Both views share the same persisted scene read');
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await keeperLabel('Gateway').getByText('Awaiting activation', { exact: true }).waitFor();
+    assert.match(await p.locator('.island-role-buttons button').nth(3).innerText(), /Waiting/);
+    await p.screenshot({ path: path.join(artifacts, 'gateway-waiting.png'), fullPage: true });
     assert.ok(requests.every(r => r.startsWith('GET ')), 'Observation must not issue gameplay mutations');
     // Context loss must retain role inspection and an explicit Overview escape.
     await p.waitForFunction(() => [...window.__contexts].some(ctx => ctx.canvas === document.querySelector('.island-surface canvas')));
@@ -240,7 +271,7 @@ async function run() {
       assert.equal(await game.locator('.island-surface canvas').count(), 0);
       await local.close();
     }
-    console.log(JSON.stringify({ result: 'passed', checks: ['figure picking', 'keyboard', 'session preference', 'generation selection', 'dashboard disclosures', 'desktop and narrow layouts', 'no duplicate requests or mutations', 'live stage updates', 'team contribution cards', 'late-generation events', 'reduced motion', 'hidden tab', 'disconnection', 'WebGL context loss'], artifacts }, null, 2));
+    console.log(JSON.stringify({ result: 'passed', checks: ['figure picking', 'keyboard', 'session preference', 'generation selection', 'dashboard disclosures', 'desktop and narrow layouts', 'no duplicate requests or mutations', 'live stage updates', 'team contribution cards', 'contextual station routines', 'courier handoffs and readable labels', 'late-generation events', 'reduced motion', 'hidden tab', 'disconnection', 'WebGL context loss'], artifacts }, null, 2));
   } finally { await browser.close(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

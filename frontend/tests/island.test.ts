@@ -129,3 +129,14 @@ test('errors and scene records cannot cross generation or branch boundaries', ()
   assert.match(value.roles[2].errors[0], /unavailable/);
   assert.ok(!value.roles[2].evidence.some(e => e.startsWith('Persisted recipe')));
 });
+
+test('selection and preparation handoffs survive the event arriving before the refreshed record', () => {
+  const i = input('selecting', { selection: null, scene_id: null });
+  const previous = deriveIslandState({ ...i, snapshot: { ...i.snapshot, last_event_id: 19 } });
+  const selection: EngineEvent = { ...fixture.events[0], event_id: 20, generation_id: base.generation_id,
+    type: 'selection.completed', payload: { selected_candidate_id: base.selection!.selected_candidate_id } };
+  const prepared: EngineEvent = { ...selection, event_id: 21, type: 'scene.prepared', scene_id: base.scene_id,
+    payload: { generation_id: base.generation_id, scene_id: base.scene_id! } };
+  const current = deriveIslandState({ ...i, events: [selection, prepared] });
+  assert.deepEqual(newHandoffs(previous, current).map(h => [h.from, h.to]), [['darwin', 'builder'], ['builder', 'gateway']]);
+});

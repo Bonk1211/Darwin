@@ -34,7 +34,7 @@ export function GameHud({ state, onUse, onCancel, onReset, onRehearse, interacti
         <p role="status">{state.notice ?? state.events.at(-1)?.text ?? 'Explore the courtyard and upper ruins.'}</p>
         <div className="local-actions" role="group" aria-label="World actions">
           {state.sealOwned && <>
-            <strong>SCRIPTED CONTINUATION</strong>
+            <strong>Scripted continuation</strong>
             {state.bridge === 'absent' && interactionEnabled && <button onClick={onRehearse}>Preview scripted bridge</button>}
           </>}
           {nearby && <button className="ruin-use" onClick={() => onUse(nearby.entityId, nearby.action)}>

@@ -1,59 +1,77 @@
 .monitor-presentation { min-width: 0; container: monitor / inline-size; }
 .monitor-presentation [hidden] { display: none !important; }
 .island-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; flex-wrap: wrap; }
-.island-header h2 { font-size: clamp(25px, 3vw, 36px); margin-top: 6px; }
-.island-header nav { padding: 4px; background: #18241f; border: 1px solid #3e5144; border-radius: 10px; }
-.island-header button { border-color: transparent; font-size: 13px; }
-.island-context, .island-generation { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 11px; color: #b5c6b9; }
-.island-context { padding: 10px 0; border-block: 1px solid #34463b; overflow-wrap: anywhere; }
-.island-context > span:last-child { margin-left: auto; }
-.island-generation { justify-content: space-between; padding: 12px 0 18px; }
-.island-generation select { max-width: 100%; font: inherit; padding: 7px; border: 1px solid #415749; border-radius: 5px; background: #18241f; color: #dfebda; }
+.island-header :is(h1, h2) { font-size: clamp(24px, 3vw, 32px); margin: 0; }
+.island-header nav { padding: 4px; background: #18241f; border: 1px solid #3e5144; border-radius: 8px; }
+.island-header button { border-color: transparent; font-size: 14px; }
+.island-context, .island-generation { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #b5c6b9; }
+.island-context { padding: 10px 0; border-top: 1px solid #34463b; overflow-wrap: anywhere; }
+.island-context > span:last-child:not(:first-child) { margin-left: auto; }
+.island-generation { justify-content: space-between; padding: 4px 0 16px; }
+.island-generation select { max-width: 100%; font: inherit; padding: 8px; border: 1px solid #415749; border-radius: 4px; background: #18241f; color: #dfebda; }
 .island-generation label { margin-right: 8px; }
-.agent-island { background: #18231f; border: 1px solid #3b5043; border-radius: 12px; overflow: hidden; }
-.island-intro { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 22px 24px; }
-.island-intro h3 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(20px, 2.2vw, 28px); margin: 8px 0 0; color: #e9e4cd; }
-.island-intro p { max-width: 310px; font-size: 11px; color: #a9bfb1; }
-.island-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; border-top: 1px solid #3b5043; }
+.agent-island { background: #18231f; border: 1px solid #3b5043; border-radius: 8px; overflow: hidden; }
+.island-intro { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 16px 24px; }
+.island-intro h3 { font-weight: 600; font-size: 18px; margin: 0; color: #e9e4cd; }
+.island-intro p { margin: 0; font-size: 14px; color: #a9bfb1; }
+.island-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; border-top: 1px solid #3b5043; }
 .island-map-column { min-width: 0; }
-.island-surface { position: relative; height: 470px; background: #487d78; }
-.island-map-caption { position: absolute; z-index: 1; top: 20px; left: 22px; pointer-events: none; color: #eef0d8; font-size: 10px; letter-spacing: .16em; text-shadow: 0 1px 5px #35594e; }
-.island-map-caption > span { display: block; margin-top: 6px; letter-spacing: .04em; font-size: 10px; }
-.island-map-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; border: 1px solid #8ba696; border-radius: 4px; padding: 4px 8px; background: #253b33e8; color: #eff2dd; font-size: 10px; box-shadow: 0 3px 8px #1d352c30; }
+.island-surface { position: relative; height: 480px; background: #487d78; }
+.island-map-caption { position: absolute; z-index: 1; top: 16px; left: 24px; pointer-events: none; color: #eef0d8; font-size: 12px;  }
+.island-map-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; border: 1px solid #8ba696; border-radius: 4px; padding: 4px 8px; background: #253b33f5; color: #eff2dd; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .island-map-label.is-selected { color: #ffe7b0; border-color: #d9bb7d; }
-.island-map-legend { position: absolute; bottom: 15px; width: 100%; text-align: center; font-size: 10px; color: #e0ecda; pointer-events: none; }
-.island-role-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px; gap: 7px; }
-.island-role-buttons button { display: grid; gap: 5px; text-align: left; padding: 12px 10px; background: #1c2c24; border-color: #3d5345; min-width: 0; }
+.island-map-label small { display: block; margin-top: 4px; font-size: 12px; color: #d3dfce; }
+.island-map-legend { position: absolute; bottom: 16px; width: 100%; text-align: center; font-size: 12px; color: #e0ecda; pointer-events: none; }
+.island-role-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px; gap: 8px; }
+.island-role-buttons button { display: grid; gap: 4px; text-align: left; padding: 12px; background: transparent; border-color: transparent; min-width: 0; }
 .island-role-buttons button[aria-pressed="true"] { background: #2a3c2c; border-color: #b4c791; color: #edf0d4; }
-.island-role-number { font: 10px ui-monospace, monospace; color: #a8ba9f; }
-.island-role-buttons strong { font-size: 13px; }
-.island-role-buttons small { font-size: 9px; color: #a8bdae; }
-.island-status { font-size: 10px; margin-top: 4px; }
+.island-role-buttons strong { font-size: 14px; }
+.island-role-buttons small { font-size: 12px; color: #a8bdae; }
+.island-status { display: flex; align-items: center; gap: 4px; font-size: 12px; margin-top: 4px; }
 .status-working { color: #f4d793; } .status-waiting { color: #b9dcd8; } .status-completed { color: #c5e3aa; }
 .status-failed { color: #ffc1a9; } .status-superseded { color: #d4c7e3; } .status-unavailable { color: #b9c3bd; }
-.island-details { border-left: 1px solid #3b5043; padding: 24px 20px; font-size: 12px; overflow-wrap: anywhere; min-width: 0; max-height: 620px; overflow-y: auto; }
+.island-details { border-left: 1px solid #3b5043; padding: 24px; font-size: 14px; overflow-wrap: anywhere; min-width: 0; max-height: 640px; overflow-y: auto; }
 .island-details:focus-visible { outline: 2px solid #dfd6a4; outline-offset: -4px; }
-.island-details h3 { font-family: Georgia, serif; font-size: 30px; font-weight: 400; margin: 10px 0 0; color: #e9e4cd; }
-.island-details .island-station { margin: 5px 0 20px; color: #acbfaf; font-size: 11px; }
-.island-stage { padding: 13px; margin-top: 20px; border: 1px solid #4a5b48; background: #223128; border-radius: 6px; }
-.island-stage p { margin-bottom: 0; font-size: 11px; }
-.island-details h4 { margin: 22px 0 10px; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: #aabcab; }
-.island-details ul { padding-left: 16px; font-size: 11px; }
-.island-detail-note { border-top: 1px solid #3b5043; padding-top: 16px; margin-top: 22px; font-size: 10px; color: #a6b9aa; }
-.island-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid #3b5043; padding: 13px 20px; font-size: 10px; color: #acbfaf; }
-.island-fallback { position: absolute; inset: 30%; background: #1b3028; padding: 20px; border-radius: 8px; font-size: 13px; }
+.island-details h3 { font-size: 24px; font-weight: 600; margin: 0; color: #e9e4cd; }
+.island-details .island-station { margin: 5px 0 20px; color: #acbfaf; font-size: 12px; }
+.island-stage { padding: 12px 16px; margin-top: 20px; border-left: 2px solid currentColor; background: #223128; border-radius: 6px; }
+.island-stage p { margin-bottom: 0; font-size: 14px; }
+.island-details h4 { margin: 24px 0 8px; font-size: 14px; color: #aabcab; }
+.island-details ul { padding-left: 16px; font-size: 14px; }
+.island-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid #3b5043; padding: 12px 20px; font-size: 12px; color: #acbfaf; }
+.island-fallback { position: absolute; inset: 24%; background: #1b3028; padding: 20px; border-radius: 8px; font-size: 14px; }
 @container monitor (max-width: 1050px) {
   .island-layout { grid-template-columns: minmax(0, 1fr); }
   .island-details { border-left: 0; border-top: 1px solid #3b5043; max-height: none; }
-  .island-surface { height: 430px; }
+  .island-surface { height: 440px; }
 }
 @container monitor (max-width: 620px) {
-  .island-intro { display: block; padding: 18px; }
+  .island-intro { display: block; padding: 16px; }
   .island-intro p { margin-bottom: 0; }
   .island-context > span:last-child { margin-left: 0; width: 100%; }
   .island-role-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .island-surface { height: 360px; }
   .island-map-caption { top: 16px; left: 16px; }
-  .island-map-label { font-size: 9px; padding: 3px 5px; }
-  .island-fallback { inset: 20% 10%; }
+  .island-map-label { font-size: 12px; padding: 4px; }
+  .island-fallback { inset: 20% 8%; }
+}
+
+.island-header button[aria-pressed="true"] { color: #142119; background: #b4cf9f; border-color: #b4cf9f; }
+.island-intro { flex-wrap: wrap; gap: 12px; }
+.island-context, .island-generation, .island-footer { line-height: 1.5; }
+.island-role-buttons button { align-content: start; }
+.status-icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -.15em; }
+.island-stage small { font-size: 12px; }
+@container monitor (max-width: 620px) {
+  .island-header nav { width: 100%; }
+  .island-header button { flex: 1; }
+  .island-details { padding: 16px; }
+}
+
+.monitor-presentation .workspace-views { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
+.monitor-presentation .workspace-views button { padding: 8px 16px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #c4d2c3; font-size: 14px; }
+.monitor-presentation .workspace-views [role="tab"][aria-selected="true"] { background: #b4cf9f; color: #142119; border-color: #b4cf9f; }
+.monitor-presentation > .view-bar + .island-context { border-top: 0; }
+@container monitor (max-width: 620px) {
+  .monitor-presentation .view-bar .workspace-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 }

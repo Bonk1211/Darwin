@@ -1,4 +1,4 @@
-@import '@fontsource-variable/montserrat';
+/* Shared interface font is loaded by src/styles.css. */
 
 .monitor-page {
   font-family: 'Montserrat Variable', system-ui, sans-serif;
@@ -17,10 +17,10 @@
 }
 
 .monitor-page .lineage-label small {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .monitor-page .lineage-caption {
-  font-size: 11px;
+  font-size: 12px;
 }

@@ -33,9 +33,7 @@ function LocalMonitor({ runtime }: { runtime: LocalRuntime }) {
   const state = useSyncExternalStore(runtime.subscribe, runtime.getState);
   const observed = state.events.filter(event => event.type !== 'command.rejected');
 
-  return <section className="monitor local-monitor" aria-labelledby="monitor-title">
-    <div className="panel-heading"><h2 id="monitor-title">Overview</h2></div>
-    <p className="muted">No Game Master connected.</p>
+  return <section className="monitor local-monitor" aria-label="Overview">
     <h3>Current facts</h3>
     <dl className="facts">
       <div><dt>Dragon</dt><dd>{state.dragon}</dd></div>

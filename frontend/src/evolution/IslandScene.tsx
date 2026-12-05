@@ -3,59 +3,63 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Group, OrthographicCamera, Vector3 } from 'three';
 import { Part, SceneArtProvider, type Material } from '../game/SceneArt';
 import { newHandoffs, roleIds, type IslandRole, type IslandState } from './islandState';
+import { actionLabels, advanceKeeper, createKeeperMotion, home, keeperTask, stations, type Delivery, type KeeperTask } from './islandMotion';
 
-type Point = [number, number, number];
-const stations: Record<IslandRole, Point> = { director: [-3.2, 0, -.8], darwin: [-.3, 0, -3.3], builder: [3, 0, -.1], gateway: [.1, 0, 3.2] };
 const cloaks: Record<IslandRole, Material> = { director: 'canopy', darwin: 'hood', builder: 'dragon', gateway: 'chalk' };
-const home = (id: IslandRole): Point => [stations[id][0] - .45, .15, stations[id][2] + .8];
-type Journey = { from: IslandRole; elapsed: number };
+export type KeeperLabel = { id: IslandRole; x: number; y: number; action?: string };
 
-function Keeper({ id, selected, working, reduced, idleMotion, journey, onSelect }: {
-  id: IslandRole; selected: boolean; working: boolean; reduced: boolean; idleMotion: boolean;
-  journey: React.RefObject<Partial<Record<IslandRole, Journey>>>; onSelect: (id: IslandRole) => void;
+function Keeper({ id, selected, task, reduced, idleMotion, journey, figures, onSelect }: {
+  id: IslandRole; selected: boolean; task: KeeperTask; reduced: boolean; idleMotion: boolean;
+  journey: React.RefObject<Partial<Record<IslandRole, Delivery>>>;
+  figures: React.RefObject<Partial<Record<IslandRole, Group>>>; onSelect: (id: IslandRole) => void;
 }) {
   const figure = useRef<Group>(null);
   const body = useRef<Group>(null);
   const arm = useRef<Group>(null);
   const head = useRef<Group>(null);
-  const time = useRef(0);
+  const leftArm = useRef<Group>(null);
+  const leftFoot = useRef<Group>(null);
+  const rightFoot = useRef<Group>(null);
+  const motion = useRef(createKeeperMotion(id));
+  useLayoutEffect(() => {
+    if (figure.current) figures.current[id] = figure.current;
+    return () => { delete figures.current[id]; };
+  }, [figures, id]);
   useFrame((_, delta) => {
     if (!figure.current || !body.current || !arm.current) return;
-    time.current += Math.min(delta, .05);
-    const trip = journey.current[id];
-    let walking = false;
-    const destination = home(id);
-    if (trip && !reduced) {
-      trip.elapsed += Math.min(delta, .05);
-      const t = Math.min(1, trip.elapsed / 2.5);
-      const from = t < .5 ? home(trip.from) : [0, .15, 0];
-      const to = t < .5 ? [0, .15, 0] : destination;
-      const u = t < .5 ? t * 2 : (t - .5) * 2;
-      figure.current.position.set(from[0] + (to[0] - from[0]) * u, .15, from[2] + (to[2] - from[2]) * u);
-      figure.current.rotation.y = Math.atan2(to[0] - from[0], to[2] - from[2]);
-      walking = t < 1;
-      if (t === 1) delete journey.current[id];
-    } else {
-      figure.current.position.set(...destination);
-      figure.current.rotation.y = .35;
-    }
-    const moving = !reduced && (walking || working);
+    const m = motion.current;
+    advanceKeeper(m, task, journey.current[id], !reduced && (idleMotion || !!task), delta);
+    figure.current.position.set(...m.position);
+    figure.current.rotation.y = m.yaw;
+    figure.current.userData.action = m.action;
+    const walking = m.action === 'walk';
+    const working = !['rest', 'walk'].includes(m.action);
+    const moving = walking || working;
     // Cosmetic resting poses are independent of pipeline progress. Offset each
     // keeper's rhythm so the island feels inhabited rather than synchronized.
     const resting = !reduced && idleMotion && !moving;
-    const phase = time.current + roleIds.indexOf(id) * 1.7;
+    const phase = m.elapsed + roleIds.indexOf(id) * 1.7;
     const breath = Math.sin(phase * 1.5);
-    body.current.position.y = moving ? Math.abs(Math.sin(time.current * (walking ? 12 : 3))) * (walking ? .09 : .025) : resting ? (breath + 1) * .006 : 0;
+    const gait = Math.sin(m.elapsed * (m.delivering ? 13 : 9));
+    body.current.position.y = walking ? Math.abs(gait) * .07 : resting ? (breath + 1) * .006 : 0;
     body.current.scale.y = resting ? 1 + breath * .012 : 1;
-    body.current.rotation.z = moving ? Math.sin(time.current * 5) * .035 : resting ? Math.sin(phase * .8) * .025 : 0;
+    body.current.rotation.z = walking ? gait * .045 : resting ? Math.sin(phase * .8) * .025 : 0;
+    body.current.rotation.x = walking ? .08 : m.action === 'collect' ? .28 : m.action === 'map' ? .16 : 0;
+    if (leftFoot.current) leftFoot.current.rotation.x = walking ? gait * .65 : 0;
+    if (rightFoot.current) rightFoot.current.rotation.x = walking ? -gait * .65 : 0;
     if (head.current) {
-      head.current.rotation.y = resting ? Math.sin(phase * .55) * .13 : 0;
-      head.current.rotation.x = resting ? Math.sin(phase * .9) * .025 : 0;
+      head.current.rotation.y = m.action === 'watch' ? Math.sin(m.actionTime * 1.1) * .3 : m.action === 'map' ? Math.sin(m.actionTime) * .16 : resting ? Math.sin(phase * .55) * .13 : 0;
+      head.current.rotation.x = m.action === 'read' ? .2 : m.action === 'map' ? .13 : resting ? Math.sin(phase * .9) * .025 : 0;
     }
-    const frequency = id === 'builder' ? 9 : id === 'darwin' ? 3 : 2;
-    arm.current.rotation.x = moving ? Math.sin(time.current * (walking ? 12 : frequency)) * (id === 'builder' ? .65 : .25) : -.15 + (resting ? breath * .035 : 0);
+    const beat = m.actionTime;
+    arm.current.rotation.x = walking ? -gait * .4 : m.action === 'hammer' ? -.4 - (Math.sin(beat * 8) + 1) * .65
+      : m.action === 'read' ? -.65 + Math.sin(beat * 2) * .1 : m.action === 'collect' ? -.65
+      : m.action === 'map' ? -.55 + Math.sin(beat * 2) * .18 : m.action === 'deliver' ? -.85
+      : m.action === 'watch' ? -.25 + Math.sin(beat) * .12 : -.15 + (resting ? breath * .035 : 0);
+    arm.current.rotation.z = m.action === 'map' ? Math.sin(beat * 1.7) * .25 : 0;
+    if (leftArm.current) leftArm.current.rotation.x = walking ? gait * .5 : m.action === 'read' ? -.7 : -.12;
   });
-  return <group ref={figure} position={home(id)}>
+  return <group ref={figure} name={`keeper-${id}`} position={motion.current.position}>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .025, 0]}>
       <ringGeometry args={[.48, .53, 32]} /><meshBasicMaterial color={selected ? '#f1d797' : '#789d84'} />
     </mesh>
@@ -67,8 +71,9 @@ function Keeper({ id, selected, working, reduced, idleMotion, journey, onSelect 
         {[-.09, .09].map(x => <Part key={x} shape="ball" tint="horn" at={[x, .01, .315]} size={[.045, .045, .025]} />)}
       </group>
       <Part tint="gold" at={[0, .92, .28]} size={[.13, .13, .06]} />
-      <Part tint="leather" at={[-.16, .13, .1]} size={[.2, .17, .31]} />
-      <Part tint="leather" at={[.16, .13, .1]} size={[.2, .17, .31]} />
+      <group ref={leftFoot} position={[-.16, .28, 0]}><Part tint="leather" at={[0, -.15, .1]} size={[.2, .17, .31]} /></group>
+      <group ref={rightFoot} position={[.16, .28, 0]}><Part tint="leather" at={[0, -.15, .1]} size={[.2, .17, .31]} /></group>
+      <group ref={leftArm} position={[-.32, .76, .05]}><Part shape="post" tint={cloaks[id]} at={[0, -.1, .1]} size={[.2, .42, .2]} turn={[-.6, 0, 0]} /></group>
       <group ref={arm} position={[.32, .76, .05]}>
         <Part shape="post" tint={cloaks[id]} at={[0, -.1, .1]} size={[.2, .42, .2]} turn={[-.6, 0, 0]} />
         {id === 'director' && <><Part tint="chalk" at={[.03, -.12, .32]} size={[.32, .06, .4]} /><Part tint="gold" at={[.03, -.07, .32]} size={[.08, .025, .15]} /></>}
@@ -93,6 +98,8 @@ function Station({ id }: { id: IslandRole }) {
       <Part tint="chalk" at={[0, .7, -.1]} size={[1.15, .025, .7]} />
       <Part tint="water" at={[-.1, .73, -.1]} size={[.08, .02, .6]} turn={[0, .5, 0]} />
       <Part shape="cone" tint="gold" at={[.3, .83, -.3]} size={[.17, .2, .17]} />
+      <Part tint="sandstone" at={[-1.45, .32, .85]} size={[.6, .6, .6]} />
+      <Part tint="chalk" at={[-1.45, .65, .85]} size={[.55, .06, .45]} />
     </>}
     {id === 'darwin' && <>
       <Part tint="sandstone" at={[0, .55, -.2]} size={[1.65, 1, .6]} />
@@ -150,14 +157,52 @@ function Terrain() {
 
 export function IslandScene({ state, selected, reduced, idleMotion, onSelect, onLabels, onFailure }: {
   state: IslandState; selected: IslandRole; reduced: boolean; idleMotion: boolean; onSelect: (id: IslandRole) => void;
-  onLabels: (labels: { id: IslandRole; x: number; y: number }[]) => void; onFailure: () => void;
+  onLabels: (labels: KeeperLabel[]) => void; onFailure: () => void;
 }) {
-  const { camera, size, gl, invalidate } = useThree();
+  const { camera, size, gl, scene, invalidate } = useThree();
   const previous = useRef<IslandState | null>(null);
-  const journeys = useRef<Partial<Record<IslandRole, Journey>>>({});
+  const journeys = useRef<Partial<Record<IslandRole, Delivery>>>({});
+  const figures = useRef<Partial<Record<IslandRole, Group>>>({});
+  const labelClock = useRef(0);
+  const labelPoint = useRef(new Vector3());
+  useEffect(() => {
+    let mounted = true;
+    // Demand rendering needs a final frame after asynchronous shader compilation.
+    // Otherwise a reduced-motion or historical view can stop at an empty frame.
+    void gl.compileAsync(scene, camera).then(() => {
+      if (mounted) invalidate();
+    }).catch(() => { if (mounted) onFailure(); });
+    return () => { mounted = false; };
+  }, [gl, scene, camera, invalidate, onFailure]);
+  useFrame((_, delta) => {
+    if (reduced || !(state.live || idleMotion)) return;
+    labelClock.current += delta;
+    if (labelClock.current < .1) return;
+    labelClock.current = 0;
+    const labels = roleIds.map(id => {
+      const figure = figures.current[id];
+      const point = labelPoint.current;
+      if (figure) point.copy(figure.position); else point.set(...home(id));
+      point.y = 2.1; point.project(camera);
+      const action = figure?.userData.action as keyof typeof actionLabels | undefined;
+      return { id, x: (point.x + 1) * 50, y: (1 - point.y) * 50, action: action ? actionLabels[action] : '' };
+    });
+    // Keep names readable while a courier stands next to another keeper.
+    const width = (label: KeeperLabel) => Math.max(label.id.length, label.action?.length ?? 0) * 7.5 + 18;
+    for (let i = 1; i < labels.length; i++) {
+      for (let attempt = 0; attempt < i; attempt++) {
+        const overlap = labels.slice(0, i).find(other =>
+          Math.abs(other.x - labels[i].x) * size.width / 100 < (width(other) + width(labels[i])) / 2 + 4 &&
+          Math.abs(other.y - labels[i].y) * size.height / 100 < 48);
+        if (!overlap) break;
+        labels[i].y = overlap.y - 50 / size.height * 100;
+      }
+    }
+    onLabels(labels);
+  });
   useEffect(() => {
     if (reduced || !state.live || previous.current?.scope !== state.scope) journeys.current = {};
-    if (!reduced) for (const h of newHandoffs(previous.current, state)) journeys.current[h.to] = { from: h.from, elapsed: 0 };
+    if (!reduced) for (const h of newHandoffs(previous.current, state)) journeys.current[h.from] = { to: h.to, eventId: h.eventId };
     previous.current = state;
     invalidate();
   }, [state, reduced, invalidate]);
@@ -171,7 +216,7 @@ export function IslandScene({ state, selected, reduced, idleMotion, onSelect, on
       return { id, x: (point.x + 1) * 50, y: (1 - point.y) * 50 };
     }));
     invalidate();
-  }, [camera, size.width, size.height, onLabels, invalidate]);
+  }, [camera, size.width, size.height, onLabels, invalidate, reduced, idleMotion, state.scope]);
   useEffect(() => {
     const lost = (event: Event) => { event.preventDefault(); onFailure(); };
     gl.domElement.addEventListener('webglcontextlost', lost);
@@ -185,8 +230,8 @@ export function IslandScene({ state, selected, reduced, idleMotion, onSelect, on
       shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} shadow-normalBias={.04} />
     <SceneArtProvider><Terrain />{roleIds.map(id => <Station key={id} id={id} />)}
       {roleIds.map(id => <Keeper key={`${state.scope}/${id}`} id={id} selected={id === selected}
-        working={state.live && state.roles.find(r => r.id === id)?.status === 'working'} reduced={reduced} idleMotion={idleMotion}
-        journey={journeys} onSelect={onSelect} />)}
+        task={keeperTask(state, id)} reduced={reduced} idleMotion={idleMotion}
+        journey={journeys} figures={figures} onSelect={onSelect} />)}
     </SceneArtProvider>
   </>;
 }
