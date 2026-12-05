@@ -190,3 +190,16 @@ The old v2 MOCK process on port 8000 was stopped and replaced with the actual v3
 All 294 backend tests and both canonical schema/OpenAPI drift checks passed after the pull. No canonical contracts were modified by these follow-up monitor changes. Full completion still requires live controls and trusted Three.js rendering/readiness, Supabase integration, five real model/browser trials with timing evidence, and the labelled recording backup. No complete rehearsal is claimed here.
 
 Final frontend verification for this handoff: 107 tests and both production builds passed. The scene-state browser regression also passed after the generation-failure display change. The existing game bundle-size warning remains; no new build failure or schema drift was introduced.
+
+
+## Routed team, real OpenRouter + Supabase (5 December 2026)
+
+See [verified results and screenshots](../docs/scenarios/evidence/agent-team/verification.md). The repeatable gate is `tests/browser/agent-team-live.mjs`. Start the backend with `DARWIN_AGENT_TEAM_ENABLED=true`, real ignored credentials and the schema-version-2 migration; start game/monitor Vite servers on 5173/5174. The runner creates an explicit live session, uses actual keyboard/pointer controls and verifies readiness, crossing, objective completion, narrative delivery, persistence and read-only contribution cards.
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs \
+DARWIN_EVIDENCE_PATH=/private/tmp/darwin-agent-team.json \
+node tests/browser/agent-team-live.mjs
+```
+
+Use an already installed Playwright package and local Chrome (`CHROME_PATH` can override its path). Each invocation creates a real session and can incur model charges. Run only against an authorized test backend. `DARWIN_RUN_LABEL=baseline` allows absent team evidence for the legacy single-Director comparison; mock health is always rejected. Unknown costs remain unknown. The test observes event/readiness timing and does not force gameplay selection or write database state.

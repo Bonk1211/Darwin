@@ -37,7 +37,7 @@ Dev B: new `backend/app/agents.py` (typed briefs and pure assembly), `backend/ap
 
 Dev A: `backend/app/contracts.py`, `backend/app/engine.py`, `backend/app/main.py`, `contracts/types.ts`, generated schema/OpenAPI; evidence persistence through existing `backend/app/store.py` KV methods, avoiding a database migration. Frontend adds `frontend/src/evolution/AgentTeam.tsx` and `agentEvidence.ts` with a small integration into `EvolutionMonitor.tsx`. Use existing shared API/error handling; do not introduce a second runtime.
 
-Tests: `tests/test_model_router.py`, `test_agents.py`, `test_agent_team.py`, existing `test_director.py`, `test_engine.py`, `test_api.py`, `test_store_postgres.py`; frontend `frontend/tests/agent-evidence.test.ts`; browser `tests/browser/agent-team-live.js`. Developer A owns shared contract publication; B builds against those interfaces after Task 1.
+Tests: `tests/test_model_router.py`, `test_agents.py`, `test_agent_team.py`, existing `test_director.py`, `test_engine.py`, `test_api.py`, `test_store_postgres.py`; frontend `frontend/tests/agent-evidence.test.ts`; browser `tests/browser/agent-team-live.mjs`. Developer A owns shared contract publication; B builds against those interfaces after Task 1.
 
 Current working tree includes uncommitted generation/repair and input-heartbeat fixes. Preserve them and the unrelated `Darwin_Pitch/` folder. Record base SHA and diff before execution; never blanket-stage unrelated files. Do not rewrite old plan checkboxes as if this work has shipped.
 
@@ -89,7 +89,7 @@ Current working tree includes uncommitted generation/repair and input-heartbeat 
 - [ ] **Write tests:** `test_trace_roundtrip_without_gameplay_revision_change`; `test_agents_endpoint_is_read_only` checks unknown 404 and legacy null; `test_late_narrative_released_once` covers arrival before/after activation and repeated persistence callbacks; `test_superseded_narrative_never_delivered`; `test_restart_marks_abandoned_tasks_cancelled_without_provider_calls`; `test_agent_trace_redacts_secrets_and_bounds_size` checks malformed provider messages and oversized artifacts.
 - [ ] **Run failing tests:** `backend/.venv/bin/pytest tests/test_api.py tests/test_engine.py tests/test_store_postgres.py tests/test_contracts.py -q` against disposable Postgres.
 - [ ] **Implement persistence and narrative release:** merge task updates under Engine lock into `agent_run:<generation_id>` using existing transactional KV writes without changing gameplay revision. Store validated narrative in `agent_narrative:<generation_id>` keyed to final candidate IDs. Reuse `_ready_lines`, condition checks and dialogue event/idempotency machinery for both existing candidate dialogue and supplemental lines; allocate supplemental IDs with distinct `agent_narrative` prefix. Never mutate selected candidates. Release only after activation, selecting current branch and candidate; reject unknown speakers/predicates. Narrative failure does not fail an active scene. Persist task errors even when proposals fail; retain cancelled traces on startup recovery and never restart paid work automatically.
-- [ ] **Verify:** rerun Task 4 tests and `make check-contracts`; all pass, including old fixtures and historical generation reads. No SQL migration should be required by JSON KV storage; verify this on both fresh and existing schema.
+- [ ] **Verify:** rerun Task 4 tests and `make check-contracts`; all pass, including old fixtures and historical generation reads. Implementation ruling: the KV interface maps explicit columns, so apply the additive agent evidence migration (schema version 2); verify fresh and hosted schema.
 - [ ] **Commit task-owned changes:** `feat: persist agent evidence and conditional narrative`.
 
 ## Task 5: Display distinct contributions on the Darwin dashboard
@@ -106,7 +106,7 @@ Current working tree includes uncommitted generation/repair and input-heartbeat 
 
 ## Task 6: Measure real provider behaviour and playable impact
 
-**Files:** Create `tests/browser/agent-team-live.js`; update `tests/INTEGRATION.md`, `docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md`, `backend/.env.example` usage notes. Add sanitized JSON evidence at `docs/scenarios/evidence/agent-team-latency.json` only after real measurements exist.
+**Files:** Create `tests/browser/agent-team-live.mjs`; update `tests/INTEGRATION.md`, `docs/superpowers/plans/2026-12-05-two-dev-backend-handoff.md`, `backend/.env.example` usage notes. Add sanitized JSON evidence at `docs/scenarios/evidence/agent-team-latency.json` only after real measurements exist.
 
 **Interfaces:** browser runner accepts `DARWIN_GAME_URL`, `DARWIN_MONITOR_URL`, `DARWIN_API_URL`, `DARWIN_RUN_LABEL`, and `DARWIN_EVIDENCE_PATH`; it creates a fresh session via the existing API, plays through browser inputs and records generation/scene IDs, task timings, observed activation and final region/objective. No secrets, forced selection, direct gameplay DB edits or automatic repeated paid runs inside the script.
 
@@ -121,4 +121,4 @@ Current working tree includes uncommitted generation/repair and input-heartbeat 
 
 Coverage: role ownership and conditional delegation (2–3); Luna-only model selection and OpenRouter paths (1); repair/deadline/supersession (3–4); Supabase/recovery/narrative (4); visible contributions (5); hosted gameplay and latency evidence (6). All five Review Focus conditions have named tests. Task 2 publishes shared evidence types before Tasks 3–5 consume them. Existing APIs and fake provider fixtures remain supported.
 
-No team implementation or paid model probes are claimed by this plan. Execution starts after review and the user's choice of native or subagent-driven implementation, as required by the invoked writing-plans skill. Recommended: native, because the Engine lifecycle, trace persistence and late narrative share tightly coupled interfaces; use a whole-change reviewer after implementation.
+Native implementation was selected by the user and completed on `codex/routed-agent-team`. Tasks 1–5 are implemented and tested; Task 6 evidence is recorded in [verification](../../scenarios/evidence/agent-team/verification.md). The whole-change review and regression fix pass are complete. This plan preserves its original task checklist as the design record; use the verification report for observed results and deviations.
