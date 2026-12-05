@@ -103,7 +103,7 @@ function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEv
   const slope = Math.atan(gradeZ);
   const stairs = id === 'main_stairs';
   const columns = requiresBridge ? 6 : Math.ceil(width / 1.12);
-  const rows = stairs ? rules.stairRisers : Math.ceil(depth / 1.05);
+  const rows = requiresBridge ? 1 : stairs ? rules.stairRisers : Math.ceil(depth / 1.05);
   const tileX = width / columns;
   const tileZ = depth / rows;
   const stone: Material[] = ['chalk', 'stone', 'sandstone', 'chalk', 'stone'];
@@ -113,8 +113,14 @@ function Surface({ region, onClick }: { region: Region; onClick: (event: ThreeEv
       <planeGeometry args={[width, depth * Math.hypot(1, gradeZ)]} />
       <meshBasicMaterial visible={false} />
     </mesh>
-    {!requiresBridge && <Part tint="grout" at={[centerX, middleY - .11, centerZ]}
-      size={[width, .22, depth * Math.hypot(1, gradeZ)]} turn={[-slope, 0, 0]} />}
+    <Part tint={requiresBridge ? 'wood' : 'grout'} at={[centerX, middleY - .11, centerZ]}
+      size={[width, .22, depth * Math.hypot(1, gradeZ)]} turn={[-slope, 0, 0]} />
+    {requiresBridge && [z[0] - .1, z[1] + .1].map(railZ => <group key={railZ}>
+      <Part tint="wood" at={[centerX, middleY + .68, railZ]} size={[width, .12, .14]} />
+      <Part tint="wood" at={[centerX, middleY - .24, railZ]} size={[width, .25, .17]} />
+      {[x[0] + .14, centerX, x[1] - .14].map(postX => <Part key={postX} tint="wood"
+        at={[postX, middleY + .2, railZ]} size={[.18, .96, .16]} />)}
+    </group>)}
     {Array.from({ length: columns * rows }, (_, index) => {
       const column = index % columns;
       const row = Math.floor(index / columns);

@@ -188,7 +188,8 @@ export function PlayableWorld({ runtime }: { runtime: LocalRuntime }) {
       </div>}
       {pointerNotice && <p className="ruin-pointer-message" role="status">{pointerNotice}</p>}
     </div>
-    <GameHud state={state} interactionEnabled={canPlay} onUse={onUse} onCancel={() => send({ type: 'cancel' })} onReset={() => {
+    <GameHud state={state} interactionEnabled={canPlay} onUse={onUse} onCancel={() => send({ type: 'cancel' })}
+      onRehearse={() => send({ type: 'rehearse-bridge' })} onReset={() => {
       stopHeartbeat();
       setPointerNotice(null);
       runtime.reset(crypto.randomUUID());

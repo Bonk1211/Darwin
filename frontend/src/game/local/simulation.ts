@@ -5,6 +5,7 @@ import type { Action, Cell, EntityId, Intent, LocalCommand, LocalState, Receipt,
 const { rules, entities } = SCENARIO;
 const distancePerTick = rules.playerSpeed * rules.stepSeconds;
 const directionLifetime = 15;
+const bridgePreparationTicks = 60;
 const invalidAction = 'That action is unavailable for this target.';
 const idleMotion: LocalState['motion'] = { direction: [0, 0], expiresAtTick: 0, path: [], pendingUse: null };
 
@@ -202,7 +203,13 @@ function applyIntent(state: LocalState, intent: Intent): { state: LocalState; co
       return { state: { ...state, motion: state.motion.pendingUse
         ? idleMotion : { ...idleMotion, path: state.motion.path } } };
     case 'rehearse-bridge':
-      return { state: reject(state, 'Bridge rehearsal is unavailable.'), code: 'UNAVAILABLE' };
+      if (!state.sealOwned) {
+        return { state: reject(state, 'Recover the royal seal to preview the scripted bridge.'), code: 'UNAVAILABLE' };
+      }
+      if (state.bridge !== 'absent') return { state };
+      return { state: event({
+        ...state, bridge: 'preparing', bridgeReadyTick: state.tick + bridgePreparationTicks,
+      }, 'bridge.requested', 'Preparing the scripted bridge.') };
   }
 }
 
@@ -306,6 +313,14 @@ function step(state: LocalState): LocalState {
     next = { ...next, motion: idleMotion };
     const result = interaction(next, entityId, action, false);
     next = 'code' in result ? reject(next, result.reason) : performUse(next, entityId, action);
+  }
+  if (next.bridgeReadyTick !== null && next.tick >= next.bridgeReadyTick) {
+    next = event({ ...next, bridge: 'active', bridgeReadyTick: null, objective: 'cross' },
+      'bridge.activated', 'The scripted bridge is open.');
+  }
+  const [arrivalX, arrivalZ] = rules.arrivalCell;
+  if (next.objective === 'cross' && Math.floor(position[0]) === arrivalX && Math.floor(position[2]) === arrivalZ) {
+    next = event({ ...next, objective: 'complete' }, 'objective.completed', 'You reached the far landing.');
   }
   return next;
 }

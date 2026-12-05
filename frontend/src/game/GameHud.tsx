@@ -8,12 +8,13 @@ const objectives: Record<LocalState['objective'], string> = {
   complete: 'Far landing reached',
 };
 
-export function GameHud({ state, onUse, onCancel, onReset, interactionEnabled = true }: {
+export function GameHud({ state, onUse, onCancel, onReset, onRehearse, interactionEnabled = true }: {
   state: LocalState;
   interactionEnabled?: boolean;
   onUse: (id: EntityId, action: Action) => void;
   onCancel: () => void;
   onReset: () => void;
+  onRehearse: () => void;
 }) {
   const nearby = interactionEnabled ? nearestUse(state) : null;
   const labels = {
@@ -32,6 +33,10 @@ export function GameHud({ state, onUse, onCancel, onReset, interactionEnabled = 
       <div className="ruin-feedback">
         <p role="status">{state.notice ?? state.events.at(-1)?.text ?? 'Explore the courtyard and upper ruins.'}</p>
         <div className="local-actions" role="group" aria-label="World actions">
+          {state.sealOwned && <>
+            <strong>SCRIPTED CONTINUATION</strong>
+            {state.bridge === 'absent' && interactionEnabled && <button onClick={onRehearse}>Preview scripted bridge</button>}
+          </>}
           {nearby && <button className="ruin-use" onClick={() => onUse(nearby.entityId, nearby.action)}>
             <kbd aria-hidden="true">E</kbd> {labels[nearby.entityId]}
           </button>}
