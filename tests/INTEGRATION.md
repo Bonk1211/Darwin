@@ -1,5 +1,17 @@
 # Integration evidence
 
+## Native local PostgreSQL — 5 December 2026
+
+At the user's request, testing now uses portable PostgreSQL **17.12** on `127.0.0.1:54329`, without Docker or hosted Supabase. The official EDB archive's published SHA-256 was verified before extraction. The local cluster uses SCRAM authentication and the exact checked-in migration, with a separate restricted `darwin_local_app` login for the `darwin_local` application database. The existing setting remains named `SUPABASE_DB_URL`; no canonical schema or Store implementation was changed.
+
+- **315 backend tests passed, zero skips**, using the existing disposable-database fixtures against the local cluster (222.07 seconds). The original test run emitted a pytest-cache permission warning; the reusable `supabase/test_local_postgres.py` runner now places its cache under ignored `runtime/`. That runner also passed the existing concurrent-creation/idempotency and hosted-test-target rejection checks (2 passed).
+- Actual `Store.open()` and runtime ownership checks passed with the restricted local login. The backend health endpoint reports `status: ok`, contract v3, Three.js and configured Director; judge tools remain disabled.
+- Game 5173 and monitor 5174 attached to session `s_96465bd43a6d4f10a525` with no alerts. The real Director produced two initial proposals and an active prepared-content continuation. This proves an initial provider response, not a complete generated-scene rehearsal.
+- Backend restart preserved the same session, branch, active generation, revision 1 and event cursor 7. Both browser apps reconnected, and monitor refresh retained the session.
+- Local binaries, cluster data, generated passwords, prior connection backup and logs are under ignored `runtime/`; the server environment contains the restricted local URL. `supabase/local-postgres.ps1` manages the portable cluster without a Windows service.
+
+This resolves the earlier shared-backend connectivity blocker for local testing. **Five full real-model/browser rehearsals and the successful backup recording remain pending.** Concurrent frontend presentation edits were left untouched; this is database/startup/connection evidence, not a release assertion for that in-progress UI.
+
 ## Member 4 hosted setup and shared-backend handoff — 5 December 2026
 
 Based on main `1e5187a`. The live game, trusted renderer and Postgres Store are present; the outstanding dependency is access to the running backend, rather than missing implementation files.
