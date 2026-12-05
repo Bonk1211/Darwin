@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useRuntime } from '../shared/runtime';
 
 export function GoalInput() {
-  const { snapshot, sendCommand, isMock } = useRuntime();
+  const { snapshot, sendCommand, isMock, dataMode } = useRuntime();
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
@@ -18,6 +18,8 @@ export function GoalInput() {
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Command failed.'); }
     finally { setPending(false); }
   }
+  if (dataMode === 'local') return null;
+
   return <section className="goal-strip" aria-label="Player goal and captions">
     <form onSubmit={submit}>
       <label htmlFor="goal">Your next goal</label>

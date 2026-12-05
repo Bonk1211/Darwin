@@ -72,6 +72,69 @@ input { min-width: 0; width: 100%; background: #101813; color: #e0e9dd; border: 
 @media(max-width: 850px) { main { padding: 20px 16px 8px; } .app-header { align-items: flex-start; flex-direction: column; } .header-actions { width: 100%; } .monitor-page .candidates { grid-template-columns: minmax(0,1fr); } .canvas-wrap { height: 330px; } }
 @media(max-width: 420px) { .panel-heading { align-items: flex-start; flex-direction: column; gap: 10px; } .goal-controls { flex-direction: column; } }
 @media(prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+.local-world { margin-top: 16px; }
+.local-surface { cursor: crosshair; touch-action: manipulation; }
+.local-surface:focus-visible { outline: 3px solid #dceca9; outline-offset: -4px; }
+.local-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.local-app .workspace { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); align-items: start; }
+.local-app .workspace > div { min-width: 0; }
+.local-app { padding-top: 18px; padding-bottom: 22px; }
+.local-app .pill { color: #F0D68F; border-color: #766544; letter-spacing: .08em; font-weight: 700; }
+.local-app .session-line { color: #A6BAAD; margin: 12px 0; }
+.local-world { position: relative; margin-top: 0; display: flex; flex-direction: column; }
+.ruin-stage { position: relative; }
+.local-surface { height: clamp(410px, 64vh, 660px); background: linear-gradient(160deg, #284440, #567873 56%, #829D94); }
+.ruin-objective {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  padding: 11px 15px;
+  max-width: calc(100% - 30px);
+  border-radius: 9px;
+  border: 1px solid #B6A16D;
+  background: #171e1a;
+  color: #F2EBDD;
+  pointer-events: none;
+}
+.ruin-objective h2 { font-size: clamp(1rem, 1.55vw, 1.25rem); margin: 0; }
+.ruin-objective span { font-size: .8rem; color: #C5C5AE; }
+.ruin-objective strong { margin-left: 7px; color: #F2D18A; }
+.ruin-objective .seal-owned { color: #F2D18A; }
+.ruin-hud { padding: 4px 16px 11px; }
+.ruin-feedback, .ruin-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ruin-feedback { min-height: 52px; }
+.ruin-feedback > p { flex: 1 1 220px; }
+.ruin-help { border-top: 1px solid #35473c; color: #B9C9BC; padding-top: 5px; }
+.ruin-use { color: #F5DC9A; border-color: #8b764c; }
+.ruin-use kbd { padding: 1px 5px; margin-right: 5px; border: 1px solid #9b8b69; border-radius: 4px; font-size: .78rem; }
+.ruin-graphics-message, .ruin-pointer-message {
+  position: absolute; z-index: 2; inset-inline: 15px; bottom: 10px;
+  padding: 10px 14px; border-radius: 7px; background: #17221D; color: #EEE1BF;
+}
+.ruin-pointer-message { pointer-events: none; }
+.ruin-graphics-message p { margin-top: 0; }
+.ruin-loading { position: absolute; inset: auto 15px 10px; color: #FFF7E8; pointer-events: none; }
+.local-monitor { max-height: 680px; overflow: auto; }
+.local-monitor .panel-heading { padding-top: 14px; padding-bottom: 4px; }
+.local-monitor .facts { font-family: inherit; font-size: .875rem; }
+.local-monitor .facts > div { border-bottom: 1px solid #33433A; }
+.local-monitor .facts dd { text-align: right; }
+.mode-demo:has(.local-world) { grid-template-columns: minmax(0,3fr) minmax(260px,1fr); }
+@media (max-width: 850px) {
+  .local-app .app-header { flex-direction: row; flex-wrap: wrap; gap: 10px; }
+  .local-app .header-actions { width: auto; gap: 8px; }
+  .mode-demo:has(.local-world) { grid-template-columns: minmax(0,1fr); }
+  .local-surface { height: clamp(340px, 52vh, 525px); }
+}
+@media (max-width: 560px) {
+  .ruin-objective { order: -1; position: static; max-width: none; border-width: 0 0 1px; border-radius: 0; }
+  .local-app nav button { padding-inline: 11px; }
+}
 .monitor-tools { padding: 16px 0; border-block: 1px solid #344136; margin-bottom: 20px; overflow-wrap: anywhere; }
 .monitor-tools select { max-width: 100%; padding: 8px; color: #dfe7df; background: #18211d; border: 1px solid #64775f; border-radius: 6px; }
 .monitor-tools select:focus-visible { outline: 3px solid #dceca9; outline-offset: 3px; }

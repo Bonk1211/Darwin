@@ -44,7 +44,9 @@ def create_app() -> FastAPI:
         title="Darwin Engine — MOCK scaffold",
         version="1.0.0",
         description="Read-only fixture transport. Gameplay, persistence, AI and asset publication are not implemented.",
-        responses={code: {"model": ErrorResponse} for code in (403, 404, 409, 422, 429, 503)},
+        # Python versions use different default reason phrases for HTTP 422.
+        responses={code: {"model": ErrorResponse} for code in (403, 404, 409, 429, 503)}
+        | {422: {"model": ErrorResponse, "description": "Request validation failed."}},
     )
     fixture = FixtureBundle.model_validate_json(FIXTURE_PATH.read_text())
     gate = os.getenv("DARWIN_DEMO_TOOLS_ENABLED", "false").lower()

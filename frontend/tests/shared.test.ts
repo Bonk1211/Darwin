@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import type { FixtureBundle } from '../../contracts/types';
-import { acceptSnapshot, appendEvent } from '../src/shared/state.ts';
+import { acceptSnapshot, appendEvent, parseViewMode, resolveDataMode } from '../src/shared/state.ts';
 import { parseEngineEvent } from '../src/shared/api.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../contracts/fixtures/demo.json', import.meta.url), 'utf8')) as FixtureBundle;
@@ -30,4 +30,17 @@ test('event parser rejects wrong version, wrong session and malformed envelope',
     assert.throws(() => parseEngineEvent(JSON.stringify(bad), event.session_id));
   }
   assert.throws(() => parseEngineEvent(JSON.stringify(event), 'other_session'));
+});
+
+
+test('local view preferences do not change monitor data-source selection', () => {
+  assert.equal(parseViewMode('inspect'), 'inspect');
+  assert.equal(parseViewMode(null), 'demo');
+  assert.equal(resolveDataMode('local'), 'local');
+  assert.equal(resolveDataMode('live'), 'live');
+  assert.equal(resolveDataMode('mock'), 'mock');
+  assert.equal(resolveDataMode('local', 'session_1'), 'live');
+  assert.equal(resolveDataMode('live', undefined, true), 'mock');
+  assert.equal(resolveDataMode('local', undefined, true), 'mock');
+  assert.equal(resolveDataMode('invalid'), null);
 });

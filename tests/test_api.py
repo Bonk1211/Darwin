@@ -91,3 +91,6 @@ def test_openapi_exports_all_handoffs(client):
     assert "/api/v1/sessions/{session_id}/commands" in schema["paths"]
     assert "/api/v1/sessions/{session_id}/jobs/{job_id}/client-result" in schema["paths"]
     assert "WorldSnapshot" in schema["components"]["schemas"]
+    for path in schema["paths"].values():
+        for operation in path.values():
+            assert operation["responses"]["422"]["description"] == "Request validation failed."
